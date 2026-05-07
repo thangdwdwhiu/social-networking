@@ -9,12 +9,14 @@ quarkus:
       expose-headers: "Content-Type,Authorization"
       allow-credentials: true
       max-age: 86400
+
   datasource:
     db-kind: postgresql
     username: ${DB_USER:postgres}
-    password: ${DB_PASS:password}
+    password: ${DB_PASS:07122005}
     jdbc:
-      url: ${DB_URL}
+      url: ${DB_URL:jdbc:postgresql://localhost:5432/social_network}
+
   hibernate-orm:
     database:
       generation: update

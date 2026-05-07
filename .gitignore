@@ -12,4 +12,5 @@ target/
 # IDE / OS
 .vscode/
 .idea/
+.sql
 .DS_Store
