@@ -1,7 +1,5 @@
 package org.group17.entity;
 
-
-
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.*;
 import lombok.*;
@@ -10,7 +8,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "sessions")
-@Getter @Setter @NoArgsConstructor
+@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class Session extends PanacheEntityBase {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

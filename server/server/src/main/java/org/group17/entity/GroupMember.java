@@ -1,7 +1,5 @@
 package org.group17.entity;
 
-
-
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.*;
 import lombok.*;
@@ -10,7 +8,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "group_members")
-@Getter @Setter @NoArgsConstructor
+@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class GroupMember extends PanacheEntityBase {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -24,9 +22,8 @@ public class GroupMember extends PanacheEntityBase {
     @JoinColumn(name = "user_id")
     private User user;
 
-    // Trạng thái role: 'admin', 'member'
     @Column(nullable = false)
-    private String role;
+    private String role; // 'admin', 'member'
 
     @CreationTimestamp
     @Column(name = "joined_at", updatable = false)

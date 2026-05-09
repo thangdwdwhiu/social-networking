@@ -1,7 +1,5 @@
 package org.group17.entity;
 
-
-
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.*;
 import lombok.*;
@@ -10,7 +8,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "notifications")
-@Getter @Setter @NoArgsConstructor
+@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class Notification extends PanacheEntityBase {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -24,9 +22,8 @@ public class Notification extends PanacheEntityBase {
     @JoinColumn(name = "actor_id")
     private User actor;
 
-    // Loại thông báo: 'like', 'comment', 'friend_request'
     @Column(nullable = false)
-    private String type;
+    private String type; // 'like', 'comment', 'friend_request'
 
     @Column(name = "target_id")
     private Long targetId;

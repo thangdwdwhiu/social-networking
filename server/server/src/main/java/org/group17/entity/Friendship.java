@@ -1,7 +1,5 @@
 package org.group17.entity;
 
-
-
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.*;
 import lombok.*;
@@ -10,7 +8,7 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "friendships")
-@Getter @Setter @NoArgsConstructor
+@Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class Friendship extends PanacheEntityBase {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -24,9 +22,8 @@ public class Friendship extends PanacheEntityBase {
     @JoinColumn(name = "addressee_id")
     private User addressee;
 
-    // Các trạng thái: 'pending', 'accepted', 'blocked'
     @Column(nullable = false)
-    private String status;
+    private String status; // 'pending', 'accepted', 'blocked'
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
