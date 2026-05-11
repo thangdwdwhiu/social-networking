@@ -1,0 +1,37 @@
+package org.group17.exception;
+
+import jakarta.ws.rs.core.Response;
+
+public enum ErrorCode {
+    VALIDATION_ERROR(Response.Status.BAD_REQUEST, "VALIDATION_ERROR", "Request data is invalid"),
+    EMAIL_ALREADY_EXISTS(Response.Status.CONFLICT, "EMAIL_ALREADY_EXISTS", "Email đã tồn tại"),
+    INVALID_CREDENTIALS(Response.Status.UNAUTHORIZED, "INVALID_CREDENTIALS", "Sai tài khoản hoặc mật khẩu"),
+    MISSING_AUTH_COOKIE(Response.Status.UNAUTHORIZED, "MISSING_AUTH_COOKIE", "Missing authentication cookie"),
+    MISSING_AUTH_TOKEN(Response.Status.UNAUTHORIZED, "MISSING_AUTH_TOKEN", "Missing authentication token"),
+    INVALID_SESSION(Response.Status.UNAUTHORIZED, "INVALID_SESSION", "Invalid session"),
+    SESSION_EXPIRED(Response.Status.UNAUTHORIZED, "SESSION_EXPIRED", "Session expired"),
+    HTTP_ERROR(Response.Status.BAD_REQUEST, "HTTP_ERROR", "Invalid request"),
+    INTERNAL_ERROR(Response.Status.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Unexpected server error");
+
+    private final Response.Status status;
+    private final String code;
+    private final String defaultMessage;
+
+    ErrorCode(Response.Status status, String code, String defaultMessage) {
+        this.status = status;
+        this.code = code;
+        this.defaultMessage = defaultMessage;
+    }
+
+    public Response.Status getStatus() {
+        return status;
+    }
+
+    public String getCode() {
+        return code;
+    }
+
+    public String getDefaultMessage() {
+        return defaultMessage;
+    }
+}
