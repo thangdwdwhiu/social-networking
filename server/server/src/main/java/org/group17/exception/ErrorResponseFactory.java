@@ -10,6 +10,7 @@ public final class ErrorResponseFactory {
     private ErrorResponseFactory() {
     }
 
+
     public static ErrorResponse from(ErrorCode errorCode, String path) {
         return from(errorCode, errorCode.getDefaultMessage(), path);
     }

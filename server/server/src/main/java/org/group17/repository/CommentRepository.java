@@ -1,0 +1,29 @@
+package org.group17.repository;
+
+import io.quarkus.hibernate.orm.panache.PanacheRepository;
+import jakarta.enterprise.context.ApplicationScoped;
+import org.group17.entity.Comment;
+import org.group17.entity.Post;
+
+import java.util.List;
+
+@ApplicationScoped
+public class CommentRepository implements PanacheRepository<Comment> {
+
+    public List<Comment> listByPostsWithAuthor(List<Post> posts) {
+        if (posts == null || posts.isEmpty()) {
+            return List.of();
+        }
+
+        return getEntityManager()
+                .createQuery("""
+                        select c
+                        from Comment c
+                        join fetch c.user
+                        where c.post in :posts
+                        order by c.createdAt asc, c.id asc
+                        """, Comment.class)
+                .setParameter("posts", posts)
+                .getResultList();
+    }
+}

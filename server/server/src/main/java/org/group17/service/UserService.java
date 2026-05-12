@@ -36,6 +36,7 @@ public class UserService {
 
         List<User> users = userRepository.listAll();
 
+
         return users.stream().map(user -> UserResponse.builder()
                 .id(user.getId())
                 .bio(user.getBio())
@@ -64,7 +65,7 @@ public class UserService {
                 .fullName(request.getFullName().trim())
                 .email(normalizedEmail)
                 .passwordHash(hashPassword(request.getPassword()))
-                .avatarUrl(null)
+                .avatarUrl("/images/avatar.jpg")
                 .bio(null)
                 .build();
 

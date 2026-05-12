@@ -22,5 +22,6 @@ quarkus:
   hibernate-orm:
     database:
       generation: update
+    sql-load-script: import.sql
     log:
       sql: true
