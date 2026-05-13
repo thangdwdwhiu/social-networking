@@ -1,0 +1,115 @@
+.authContainer {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background-color: #f8f9fa; /* Light gray background */
+  padding: 1rem;
+}
+
+.authCard {
+  background: white;
+  border-radius: 15px;
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+  padding: 2rem;
+  width: 100%;
+  max-width: 450px;
+  border: 1px solid #dee2e6; /* Light gray border */
+}
+
+.authTitle {
+  font-size: 2rem;
+  font-weight: bold;
+  text-align: center;
+  margin-bottom: 1.5rem;
+  color: #495057; /* Dark gray */
+}
+
+.tabContainer {
+  margin-bottom: 2rem;
+}
+
+.navTabs {
+  border-bottom: 1px solid #dee2e6;
+}
+
+.navLink {
+  border: none;
+  background: none;
+  color: #6c757d; /* Gray */
+  font-weight: 600;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  transition: color 0.3s ease;
+}
+
+.navLink.active {
+  color: #495057; /* Darker gray */
+  border-bottom: 2px solid #6c757d; /* Gray underline */
+}
+
+.navLink:hover {
+  color: #495057;
+}
+
+.formGroup {
+  margin-bottom: 1.5rem;
+}
+
+.formLabel {
+  font-weight: 600;
+  color: #495057; /* Dark gray */
+  margin-bottom: 0.5rem;
+}
+
+.formControl {
+  border-radius: 8px;
+  border: 1px solid #ced4da;
+  padding: 0.75rem;
+  font-size: 1rem;
+  transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.formControl:focus {
+  border-color: #6c757d; /* Gray focus */
+  box-shadow: 0 0 0 0.2rem rgba(108, 117, 125, 0.25); /* Gray shadow */
+}
+
+.btnPrimary {
+  background-color: #6c757d; /* Gray */
+  border: none;
+  border-radius: 8px;
+  padding: 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  width: 100%;
+  color: white;
+  transition: background-color 0.3s ease, transform 0.2s ease-in-out;
+}
+
+.btnPrimary:hover {
+  background-color: #5a6268; /* Darker gray */
+  transform: translateY(-2px);
+}
+
+.btnPrimary:disabled {
+  opacity: 0.6;
+  transform: none;
+}
+
+.switchText {
+  text-align: center;
+  margin-top: 1rem;
+  color: #6c757d; /* Gray */
+}
+
+.switchLink {
+  color: #6c757d; /* Gray */
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.switchLink:hover {
+  text-decoration: underline;
+  color: #495057; /* Darker gray */
+}

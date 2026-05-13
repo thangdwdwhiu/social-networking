@@ -1,0 +1,23 @@
+/* Navbar.module.css */
+.navbar {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  position: relative; /* Để search absolute hoạt động */
+}
+
+.searchContainer {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: center;
+  width: auto; /* Để không chiếm toàn bộ */
+  z-index: 10; /* Trên hamburger nếu cần */
+}
+
+.navLink {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
