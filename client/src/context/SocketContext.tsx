@@ -80,6 +80,7 @@ export const SocketProvider = ({ children, userId }: { children: React.ReactNode
         emitEvent, 
         resetNotifCount 
     }}>
+      
       {children}
     </SocketContext.Provider>
   );

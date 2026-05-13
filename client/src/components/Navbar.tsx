@@ -1,19 +1,58 @@
 "use client";
 
-import Link from 'next/link';
-import styles from './Navbar.module.css';
+import Link from "next/link";
+import styles from "./Navbar.module.css";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+
+import getImageUrl from "@/util/getImageUrl";
+import authService from "@/services/auth.service";
 
 export default function Navbar() {
+  const navigate = useRouter();
+
+  const [showSetting, setShowSetting] = useState(false);
+  const [user, setUser] = useState<any>(null);
+  
+
+  useEffect(() => {
+    
+    const userJson = localStorage.getItem("user");
+
+    if (!userJson) {
+      navigate.push("/auth");
+      return;
+    }
+
+    try {
+      const parsedUser = JSON.parse(userJson);
+      setUser(parsedUser);
+    } catch (error) {
+      console.log(error);
+      navigate.push("/auth");
+    }
+  }, [navigate]);
+
+  const handleLogout =  async() => {
+      await authService.logout();
+      navigate.push("/auth")
+      localStorage.removeItem("user");
+      localStorage.removeItem("token");
+  }
+
   return (
-    <nav className={`navbar navbar-expand-lg navbar-light bg-light ${styles.navbar}`}>
+    <nav
+      className={`navbar navbar-expand-lg navbar-light bg-light ${styles.navbar}`}
+    >
       <div className="container-fluid">
-        {/* Logo bên trái */}
+
+        {/* Logo */}
         <Link className="navbar-brand" href="/">
-        <i className="bi bi-globe-asia-australia text-primary me-3"></i>
-           Mạng xã hội mini
+          <i className="bi bi-globe-asia-australia text-primary me-3"></i>
+          Mạng xã hội mini
         </Link>
 
-        {/* Thanh search ở giữa */}
+        {/* Search */}
         <div className={styles.searchContainer}>
           <form className="d-flex">
             <input
@@ -22,32 +61,77 @@ export default function Navbar() {
               placeholder="Tìm kiếm..."
               aria-label="Search"
             />
+
             <button className="btn btn-outline-primary" type="submit">
               <i className="bi bi-search"></i>
             </button>
           </form>
         </div>
 
-        {/* Nút hamburger cho mobile */}
-        <button className="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+        {/* Mobile button */}
+        <button
+          className="navbar-toggler"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#navbarNav"
+        >
           <span className="navbar-toggler-icon"></span>
         </button>
 
-        {/* Các tab bên phải - collapse trên mobile */}
+        {/* Right menu */}
         <div className="collapse navbar-collapse" id="navbarNav">
           <div className="navbar-nav ms-auto">
-            <Link className={`nav-link ${styles.navLink}`} href="/notifications">
+
+            <Link
+              className={`nav-link ${styles.navLink}`}
+              href="/notifications"
+            >
               <i className="bi bi-bell"></i> Thông báo
             </Link>
-            <Link className={`nav-link ${styles.navLink}`} href="/chat">
+
+            <Link
+              className={`nav-link ${styles.navLink}`}
+              href="/chat"
+            >
               <i className="bi bi-chat"></i> Nhắn tin
             </Link>
-            <Link className={`nav-link ${styles.navLink}`} href="/friends">
+
+            <Link
+              className={`nav-link ${styles.navLink}`}
+              href="/friends"
+            >
               <i className="bi bi-people"></i> Bạn bè
             </Link>
-            <Link className={`nav-link ${styles.navLink}`} href="/settings">
-              <i className="bi bi-gear"></i> Cài đặt
-            </Link>
+
+            <span
+              className={`nav-link ${styles.navLink}`}
+              onClick={() => setShowSetting(!showSetting)}
+            >
+              <i className={`bi bi-gear ${styles.setting}`}>
+              
+
+              {showSetting && (
+                <div className={styles.settingOp}>
+
+                  <img
+                    className="rounded-circle img-fluid w-25"
+                    src={getImageUrl(user.avatarUrl)}
+                    alt="avatar"
+
+                  />
+
+                  <p>{user?.fullName}</p>
+
+                  {/* tool */}
+                  <Link className={`nav-link ${styles.navLink}`} href={"settings"}>cài đặt tài khoản</Link>
+                  <Link  className={`nav-link ${styles.navLink}`} href={`profile/${user.id}`}>Trang cá nhân</Link>
+                  <button onClick={handleLogout} className="btn btn-danger">Đăng xuất</button>
+
+                </div>
+              )}
+              </i>{" "}Cài đặt
+            </span>
+
           </div>
         </div>
       </div>

@@ -10,6 +10,9 @@ public enum ErrorCode {
     MISSING_AUTH_TOKEN(Response.Status.UNAUTHORIZED, "MISSING_AUTH_TOKEN", "Missing authentication token"),
     INVALID_SESSION(Response.Status.UNAUTHORIZED, "INVALID_SESSION", "Invalid session"),
     SESSION_EXPIRED(Response.Status.UNAUTHORIZED, "SESSION_EXPIRED", "Session expired"),
+    POST_NOT_FOUND(Response.Status.NOT_FOUND, "POST_NOT_FOUND", "Post not found"),
+    COMMENT_NOT_FOUND(Response.Status.NOT_FOUND, "COMMENT_NOT_FOUND", "Comment not found"),
+    COMMENT_DELETE_FORBIDDEN(Response.Status.FORBIDDEN, "COMMENT_DELETE_FORBIDDEN", "You can delete only your own comment"),
     HTTP_ERROR(Response.Status.BAD_REQUEST, "HTTP_ERROR", "Invalid request"),
     INTERNAL_ERROR(Response.Status.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Unexpected server error");
 

@@ -6,9 +6,25 @@ import org.group17.entity.Comment;
 import org.group17.entity.Post;
 
 import java.util.List;
+import java.util.Optional;
 
 @ApplicationScoped
 public class CommentRepository implements PanacheRepository<Comment> {
+
+    public Optional<Comment> findByIdAndPostId(Long commentId, Long postId) {
+        return getEntityManager()
+                .createQuery("""
+                        select c
+                        from Comment c
+                        join fetch c.user
+                        where c.id = :commentId
+                        and c.post.id = :postId
+                        """, Comment.class)
+                .setParameter("commentId", commentId)
+                .setParameter("postId", postId)
+                .getResultStream()
+                .findFirst();
+    }
 
     public List<Comment> listByPostsWithAuthor(List<Post> posts) {
         if (posts == null || posts.isEmpty()) {

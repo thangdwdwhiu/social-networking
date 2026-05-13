@@ -4,6 +4,8 @@ import React, { useEffect, useState } from "react";
 import styles from "@/app/page.module.css";
 import { PostResponse, User } from "@/types/database";
 import getImageUrl from "@/util/getImageUrl";
+import { toast } from "react-toastify";
+import postService from "@/services/post.service";
 
 interface PostItemProps {
   postData: PostResponse;
@@ -12,7 +14,7 @@ interface PostItemProps {
 export default function PostItem({ postData }: PostItemProps) {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
 
-  const [likes, setLikes] = useState<{ user_id: number }[]>(postData.likes);
+  const [likes, setLikes] = useState<{ userId: number }[]>(postData.likes);
   const [comments, setComments] = useState(postData.comments);
   const [showComments, setShowComments] = useState(false);
   const [commentText, setCommentText] = useState("");
@@ -26,22 +28,46 @@ export default function PostItem({ postData }: PostItemProps) {
     }
   }, []);
 
+  // kiểm tra đã like hay chưa
   const hasLiked = currentUser
-    ? likes.some((like) => like.user_id === currentUser.id)
+    ? likes.some((like) => like.userId === currentUser.id)
     : false;
 
-  const handleLike = () => {
+  // LIKE / UNLIKE
+  const handleLike = async (postId: number) => {
     if (!currentUser) return;
 
-    if (hasLiked) {
-      setLikes(likes.filter((like) => like.user_id !== currentUser.id));
-    } else {
-      setLikes([...likes, { user_id: currentUser.id }]);
+    const isLiked = likes.some(
+      (like) => like.userId === currentUser.id
+    );
+
+    try {
+      if (isLiked) {
+        // UNLIKE
+        await postService.unlike(postId);
+
+        setLikes((prev) =>
+          prev.filter((like) => like.userId !== currentUser.id)
+        );
+      } else {
+        // LIKE
+        await postService.like(postId);
+
+        setLikes((prev) => [
+          ...prev,
+          { userId: currentUser.id },
+        ]);
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Có lỗi xảy ra khi like");
+      console.log(err);
     }
   };
 
-  const handleComment = (e: React.FormEvent) => {
+  // COMMENT
+  const handleComment = async (e: React.FormEvent) => {
     e.preventDefault();
+
     if (!commentText.trim() || !currentUser) return;
 
     const newComment = {
@@ -55,8 +81,15 @@ export default function PostItem({ postData }: PostItemProps) {
       },
     };
 
-    setComments([...comments, newComment]);
+    try {
+    await postService.comment(commentText, postData.id);
+  setComments((prev) => [...prev, newComment]);
     setCommentText("");
+    }
+    catch (err) {
+      toast.error(err.message)
+      console.log(err)
+    }
   };
 
   const timeString = new Date(postData.createdAt).toLocaleTimeString(
@@ -83,14 +116,18 @@ export default function PostItem({ postData }: PostItemProps) {
       <div className="mb-3">
         <p className="mb-2">{postData.content}</p>
         {postData.imageUrl && (
-          <img src={postData.imageUrl} alt="Post" className={styles.postImage} />
+          <img
+            src={getImageUrl(postData.imageUrl)}
+            alt="Post"
+            className={styles.postImage}
+          />
         )}
       </div>
 
       {/* Stats */}
       <div className="d-flex justify-content-between text-muted small mb-2 px-1">
         <span>
-          <i className="bi bi-hand-thumbs-up-fill text-primary"></i>{" "}
+          <i className="bi bi-hand-thumbs-up-fill text-black"></i>{" "}
           {likes.length}
         </span>
 
@@ -107,21 +144,23 @@ export default function PostItem({ postData }: PostItemProps) {
       {/* Actions */}
       <div className="d-flex justify-content-between">
         <button
-          onClick={handleLike}
+          onClick={() => handleLike(postData.id)}
           className={`btn flex-fill d-flex align-items-center justify-content-center ${
             styles.actionButton
           } ${hasLiked ? styles.actionButtonActive : ""}`}
         >
           <i
             className={`bi ${
-              hasLiked ? "bi-hand-thumbs-up-fill" : "bi-hand-thumbs-up"
+              hasLiked
+                ? "bi-hand-thumbs-up-fill"
+                : "bi-hand-thumbs-up"
             } me-2`}
           ></i>
           Thích
         </button>
 
         <button
-          onClick={() => setShowComments(!showComments)}
+          onClick={() => setShowComments((prev) => !prev)}
           className={`btn flex-fill d-flex align-items-center justify-content-center ${styles.actionButton}`}
         >
           <i className="bi bi-chat me-2"></i>
@@ -135,7 +174,10 @@ export default function PostItem({ postData }: PostItemProps) {
           {comments.map((comment) => (
             <div key={comment.id} className="d-flex mb-3">
               <img
-                src={getImageUrl(comment.author.avatarUrl) || "/avatar.jpg"}
+                src={
+                  getImageUrl(comment.author.avatarUrl) ||
+                  "/avatar.jpg"
+                }
                 className={`${styles.avatar} me-2`}
                 style={{ width: "32px", height: "32px" }}
                 alt=""
@@ -156,19 +198,24 @@ export default function PostItem({ postData }: PostItemProps) {
 
           <form onSubmit={handleComment} className="d-flex mt-2">
             <img
-              src={currentUser?.avatarUrl || "/avatar.jpg"}
+              src={
+                getImageUrl(currentUser?.avatarUrl) || "/avatar.jpg"
+              }
               className={`${styles.avatar} me-2`}
               style={{ width: "32px", height: "32px" }}
               alt=""
             />
 
-            <input
+            <div className="input-group">
+                          <input
               type="text"
               className={`form-control ${styles.createInput} flex-fill`}
               placeholder="Viết bình luận..."
               value={commentText}
               onChange={(e) => setCommentText(e.target.value)}
             />
+            <button className="btn input-group-text"><i className="bi bi-send  text-primary"></i></button>
+            </div>
           </form>
         </div>
       )}

@@ -9,6 +9,9 @@ class AuthService {
             body: JSON.stringify(payload)
         });
     }
+    async logout() {
+        return api("/users/logout", {method: "POST", credentials: "include"})
+    }
 }
 
 export default new AuthService;

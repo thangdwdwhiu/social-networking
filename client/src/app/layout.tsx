@@ -6,7 +6,7 @@ import "bootstrap-icons/font/bootstrap-icons.css";
 import "react-toastify/dist/ReactToastify.css";
 import { ToastContainer } from "react-toastify";
 import { SocketProvider } from "@/context/SocketContext";
-import Navbar from "@/components/Navbar";
+import ConditionalNavbar from "@/components/ConditionalNavbar";
 
 import { Inter } from "next/font/google";
 
@@ -37,7 +37,7 @@ export default function RootLayout({
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
 <body className={`${inter.className} bg-gray-100 min-h-screen`}>
         <SocketProvider userId={"1"}>
-          <Navbar />
+          <ConditionalNavbar />
           <main className="">
             {children}
           </main>          

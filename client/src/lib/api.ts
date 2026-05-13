@@ -1,36 +1,44 @@
-const api = async <T> (
+type ApiOptions = RequestInit & {
+  cookie?: string;
+};
+
+const api = async <T>(
   endpoint: string,
-  options?: RequestInit
+  options?: ApiOptions
 ): Promise<T> => {
 
+  const headers = new Headers(
+    options?.headers ?? {
+      "Content-Type": "application/json",
+    }
+  );
+
+  if (options?.cookie) {
+    headers.set("cookie", options.cookie);
+  }
+
   const response = await fetch(
-
     `${process.env.NEXT_PUBLIC_API_URL}${endpoint}`,
-
     {
       credentials: "include",
-
-      headers: {
-        "Content-Type":
-          "application/json",
-      },
-
+      headers,
       ...options,
     }
   );
 
-  // parse data
-  const data = await response.json();
+  let data = null;
 
-  // nếu request fail
-  if (!response.ok) {
+  const contentType = response.headers.get("content-type");
 
-    throw new Error(
-      data.message || "Something went wrong"
-    );
+  if (contentType?.includes("application/json")) {
+    data = await response.json();
   }
 
-  return data;
+  if (!response.ok) {
+    throw new Error(data?.message || "Something went wrong");
+  }
+
+  return data as T;
 };
 
 export default api;

@@ -6,9 +6,28 @@ import org.group17.entity.Like;
 import org.group17.entity.Post;
 
 import java.util.List;
+import java.util.Optional;
 
 @ApplicationScoped
 public class LikeRepository implements PanacheRepository<Like> {
+
+    public Optional<Like> findByPostIdAndUserId(Long postId, Long userId) {
+        return listByPostIdAndUserId(postId, userId).stream().findFirst();
+    }
+
+    public List<Like> listByPostIdAndUserId(Long postId, Long userId) {
+        return getEntityManager()
+                .createQuery("""
+                        select l
+                        from Like l
+                        where l.post.id = :postId
+                        and l.user.id = :userId
+                        order by l.id asc
+                        """, Like.class)
+                .setParameter("postId", postId)
+                .setParameter("userId", userId)
+                .getResultList();
+    }
 
     public List<Like> listByPostsWithUser(List<Post> posts) {
         if (posts == null || posts.isEmpty()) {

@@ -9,7 +9,7 @@ export interface User {
 
 export interface Post {
   id: number;
-  user_id: number;
+  userId: number;
   content: string;
   image_url: string | null;
   createdAt: string;
@@ -18,15 +18,15 @@ export interface Post {
 export interface Comment {
   id: number;
   post_id: number;
-  user_id: number;
+  userId: number;
   content: string;
   createdAt: string;
 }
 
 export interface Like {
   id: number;
-  post_id: number;
-  user_id: number;
+  postId: number;
+  userId: number;
   createdAt: string;
 }
 
@@ -42,11 +42,11 @@ export interface PostResponse {
     fullName: string;
     avatarUrl: string | null;
   };
-  likes: { user_id: number }[];
+  likes: { userId: number }[];
   comments: {
     id: number;
     content: string;
-    created_at: string;
+    createdAt: string;
     author: {
       id: number;
       fullName: string;
