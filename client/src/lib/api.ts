@@ -8,9 +8,9 @@ const api = async <T>(
 ): Promise<T> => {
 
   const headers = new Headers(
-    options?.headers ?? {
+    options?.headers ?? (!(options?.body instanceof FormData) ? {
       "Content-Type": "application/json",
-    }
+    } : {})
   );
 
   if (options?.cookie) {

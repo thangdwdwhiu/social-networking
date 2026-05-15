@@ -1,7 +1,9 @@
 package org.group17.exception;
 
 import jakarta.ws.rs.core.Response;
+import lombok.Getter;
 
+@Getter
 public enum ErrorCode {
     VALIDATION_ERROR(Response.Status.BAD_REQUEST, "VALIDATION_ERROR", "Request data is invalid"),
     EMAIL_ALREADY_EXISTS(Response.Status.CONFLICT, "EMAIL_ALREADY_EXISTS", "Email đã tồn tại"),

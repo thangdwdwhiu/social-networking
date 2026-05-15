@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import styles from "@/app/page.module.css";
 import { PostResponse, User } from "@/types/database";
 import getImageUrl from "@/util/getImageUrl";
+import { formatDateToVietnam } from "@/util/formatDate";
 import { toast } from "react-toastify";
 import postService from "@/services/post.service";
 
@@ -92,10 +93,7 @@ export default function PostItem({ postData }: PostItemProps) {
     }
   };
 
-  const timeString = new Date(postData.createdAt).toLocaleTimeString(
-    "vi-VN",
-    { hour: "2-digit", minute: "2-digit" }
-  );
+  const timeString = formatDateToVietnam(postData.createdAt);
 
   return (
     <div className={styles.postCard}>

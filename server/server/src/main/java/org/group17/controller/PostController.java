@@ -2,6 +2,7 @@ package org.group17.controller;
 
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
+import jakarta.ws.rs.BeanParam;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
@@ -12,6 +13,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.group17.dto.request.CreateCommentRequest;
+import org.group17.dto.request.CreatePostRequest;
 import org.group17.dto.response.FeedPostResponse;
 import org.group17.security.Authenticated;
 import org.group17.security.CurrentUser;
@@ -36,6 +38,19 @@ public class PostController {
         List<FeedPostResponse> posts = postService.getFeedPosts();
 
         return Response.ok(posts).build();
+    }
+
+    @POST
+    @Authenticated
+    @Consumes(MediaType.MULTIPART_FORM_DATA)
+    public Response createPost(@Valid @BeanParam CreatePostRequest request) {
+        FeedPostResponse post = postService.createPost(
+                currentUser.getUserId(),
+                request.getContent(),
+                request.getImage()
+        );
+
+        return Response.ok(post).build();
     }
 
     @POST

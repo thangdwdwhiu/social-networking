@@ -1,0 +1,41 @@
+"use client";
+
+import React, { useState } from "react";
+import styles from "@/app/page.module.css";
+import CreatePost from "@/app/components/CreatePost";
+import PostItem from "@/app/components/PostItem";
+import { PostResponse } from "@/types/database";
+
+interface FeedProps {
+  initialPosts: PostResponse[];
+}
+
+export default function Feed({ initialPosts }: FeedProps) {
+  const [posts, setPosts] = useState<PostResponse[]>(initialPosts);
+
+  const handlePostCreated = (newPost: PostResponse) => {
+    setPosts((prev) => [newPost, ...prev]);
+  };
+
+  return (
+    <div className={styles.feedContainer}>
+      <div className="container">
+        <div className="row justify-content-center">
+          <div className="col-12 col-md-8 col-lg-6">
+            <CreatePost onPostCreated={handlePostCreated} />
+
+            {posts.length === 0 && (
+              <div>
+                <p>Chưa có bài viết nào để hiển thị ....</p>
+              </div>
+            )}
+
+            {posts.map((postData: PostResponse) => (
+              <PostItem key={postData.id} postData={postData} />
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

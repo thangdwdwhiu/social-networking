@@ -27,6 +27,13 @@ class PostService {
       body: JSON.stringify({content})
     })
   }
+  async createPost(formData: FormData): Promise<PostResponse> {
+    return api<PostResponse>("/posts", {
+      method: "POST",
+      credentials: "include",
+      body: formData,
+    })
+  }
 }
 
 const postService = new PostService();
