@@ -3,6 +3,7 @@ package org.group17.service;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import jakarta.ws.rs.core.Response;
 import org.group17.dto.request.CreateUserRequest;
 import org.group17.dto.request.LoginUserRequest;
 import org.group17.dto.response.AuthResponse;
@@ -58,6 +59,7 @@ public class UserService {
                 .isPresent();
 
         if (emailExists) {
+
             throw new AppException(ErrorCode.EMAIL_ALREADY_EXISTS);
         }
 
