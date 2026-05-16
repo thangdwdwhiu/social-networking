@@ -9,6 +9,7 @@ import { SocketProvider } from "@/context/SocketContext";
 import ConditionalNavbar from "@/components/ConditionalNavbar";
 
 import { Inter } from "next/font/google";
+import { AuthProvider } from "@/context/AuthContext";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -36,13 +37,15 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
 <body className={`${inter.className} bg-gray-100 min-h-screen`}>
-        <SocketProvider userId={"1"}>
+  <AuthProvider>
+        <SocketProvider>
           <ConditionalNavbar />
           <main className="">
             {children}
           </main>          
           <ToastContainer />        
           </SocketProvider>
+          </AuthProvider>
       </body>
     </html>
   );

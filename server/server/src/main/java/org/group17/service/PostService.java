@@ -20,7 +20,13 @@ import org.group17.repository.CommentRepository;
 import org.group17.repository.LikeRepository;
 import org.group17.repository.PostRepository;
 import org.group17.repository.UserRepository;
+import org.group17.dto.response.NotificationResponse;
+import org.group17.service.NotificationService;
+import org.group17.websocket.ConnectionRegistry;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.jboss.logging.Logger;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -30,7 +36,10 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -39,8 +48,19 @@ import java.util.stream.Collectors;
 @ApplicationScoped
 public class PostService {
 
+    private static final Logger LOG = Logger.getLogger(PostService.class);
     private static final String POST_IMAGE_URL_PREFIX = "/images/posts/";
     private static final Set<String> ALLOWED_POST_IMAGE_EXTENSIONS = Set.of("jpg", "jpeg", "png");
+    private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
+
+    @Inject
+    ConnectionRegistry connectionRegistry;
+
+    @Inject
+    NotificationService notificationService;
+
+    @Inject
+    ObjectMapper objectMapper;
 
     @Inject
     PostRepository postRepository;
@@ -91,6 +111,50 @@ public class PostService {
 
         postRepository.persist(post);
         postRepository.flush();
+
+        // Broadcast new post notification to online friends
+        List<Long> friendIds = new ArrayList<>();
+        friendIds.addAll(user.getSentFriendRequests().stream()
+                .filter(f -> "accepted".equals(f.getStatus()))
+                .map(f -> f.getAddressee().getId())
+                .toList());
+        friendIds.addAll(user.getReceivedFriendRequests().stream()
+                .filter(f -> "accepted".equals(f.getStatus()))
+                .map(f -> f.getRequester().getId())
+                .toList());
+
+        if (!friendIds.isEmpty()) {
+            for (Long friendId : friendIds) {
+                User friend = userRepository.findByIdOptional(friendId).orElse(null);
+                if (friend != null) {
+                    notificationService.createNotification("new_post", friend, user, post.getId());
+                }
+            }
+
+            NotificationResponse event = NotificationResponse.builder()
+                    .type("new_post")
+                    .targetId(post.getId())
+                    .isRead(false)
+                    .createdAt(OffsetDateTime.now())
+                    .actor(FeedAuthorResponse.builder()
+                            .id(user.getId())
+                            .fullName(user.getFullName())
+                            .avatarUrl(user.getAvatarUrl())
+                            .build())
+                    .build();
+            try {
+                String json = objectMapper.writeValueAsString(event);
+                CompletableFuture.runAsync(() -> {
+                    try {
+                        connectionRegistry.broadcastToUsers(friendIds, json);
+                    } catch (Exception ex) {
+                        LOG.error("Failed to broadcast new post notification", ex);
+                    }
+                });
+            } catch (Exception e) {
+                LOG.error("Failed to serialize new post notification", e);
+            }
+        }
 
         return mapToFeedPost(post, List.of(), List.of());
     }
@@ -257,7 +321,7 @@ public class PostService {
     private void validatePostImageExtension(String fileName) {
         String extension = extensionOf(fileName);
         if (!ALLOWED_POST_IMAGE_EXTENSIONS.contains(extension)) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Post image must be a .jpg, .jpeg, or .png file");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "ảnh phải có dạng .jpg, .jpeg, or .png file");
         }
     }
 

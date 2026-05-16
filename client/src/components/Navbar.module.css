@@ -29,7 +29,7 @@
 .settingOp{
   position: absolute;
   top: 50px;
-  right: -60px;
+  right: 0px;
   min-width: 300px;
   height: auto;
   background-color: rgb(179, 186, 198);

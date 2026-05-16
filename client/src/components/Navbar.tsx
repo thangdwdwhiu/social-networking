@@ -7,9 +7,12 @@ import { useRouter } from "next/navigation";
 
 import getImageUrl from "@/util/getImageUrl";
 import authService from "@/services/auth.service";
+import { useSocket } from "@/context/SocketContext";
 
 export default function Navbar() {
   const navigate = useRouter();
+  const { unreadNotifCount } = useSocket();
+  console.log(`so thong bao chua doc ${unreadNotifCount}`)
 
   const [showSetting, setShowSetting] = useState(false);
   const [user, setUser] = useState<any>(null);
@@ -80,27 +83,34 @@ export default function Navbar() {
 
         {/* Right menu */}
         <div className="collapse navbar-collapse" id="navbarNav">
-          <div className="navbar-nav ms-auto">
+          <div className="navbar-nav ms-auto gap-4">
 
             <Link
-              className={`nav-link ${styles.navLink}`}
+              className={`nav-link ${styles.navLink} position-relative`}
               href="/notifications"
             >
-              <i className="bi bi-bell"></i> Thông báo
+              <i className="bi bi-bell"></i>
+              {unreadNotifCount > 0 && (
+                <span className="position-absolute top-25 start-100 translate-middle badge rounded-pill bg-danger">
+                  {unreadNotifCount}
+                  <span className="visually-hidden">unread notifications</span>
+                </span>
+              )}
+            
             </Link>
 
             <Link
               className={`nav-link ${styles.navLink}`}
               href="/chat"
             >
-              <i className="bi bi-chat"></i> Nhắn tin
+              <i className="bi bi-chat"></i>
             </Link>
 
             <Link
               className={`nav-link ${styles.navLink}`}
               href="/friends"
             >
-              <i className="bi bi-people"></i> Bạn bè
+              <i className="bi bi-people"></i> 
             </Link>
 
             <span
@@ -129,7 +139,7 @@ export default function Navbar() {
 
                 </div>
               )}
-              </i>{" "}Cài đặt
+              </i>{" "}
             </span>
 
           </div>

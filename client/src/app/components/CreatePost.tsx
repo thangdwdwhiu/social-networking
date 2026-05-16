@@ -1,31 +1,29 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState, useEffect } from "react";
 import styles from "@/app/page.module.css";
-import { User } from "@/types/database";
 import getImageUrl from "@/util/getImageUrl";
 import { toast } from "react-toastify";
 import postService from "@/services/post.service";
 import { PostResponse } from "@/types/database";
+import { useAuth } from "@/context/AuthContext"; // Đảm bảo đường dẫn import này khớp với cấu trúc dự án của bạn
 
 interface CreatePostProps {
   onPostCreated?: (newPost: PostResponse) => void;
 }
 
 export default function CreatePost({ onPostCreated }: CreatePostProps) {
+  const { currentUser } = useAuth();
+  
+  // State để xử lý lỗi Hydration Mismatch
+  const [isMounted, setIsMounted] = useState(false);
   const [content, setContent] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-
+  // Đánh dấu component đã render trên client
   useEffect(() => {
-    const userJson = localStorage.getItem("user");
-
-    if (userJson) {
-      setCurrentUser(JSON.parse(userJson));
-      console.log(JSON.parse(userJson))
-    }
+    setIsMounted(true);
   }, []);
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -57,28 +55,36 @@ export default function CreatePost({ onPostCreated }: CreatePostProps) {
       setContent("");
       setImageFile(null);
       
-      // Gọi callback để cập nhật UI
+      // Gọi callback để cập nhật UI danh sách bài viết
       onPostCreated?.(newPost);
       
-      // Reset input file
+      // Reset input file an toàn
       const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
       if (fileInput) {
         fileInput.value = "";
       }
     } catch (err: any) {
       toast.error(err?.message || "Có lỗi xảy ra khi đăng bài");
-      console.log(err);
+      console.error(err);
     } finally {
       setIsLoading(false);
     }
   };
 
+  // Tạo các biến an toàn để render UI, chỉ lấy dữ liệu User sau khi đã mount xong
+  const avatarSrc = isMounted && currentUser?.avatarUrl 
+    ? getImageUrl(currentUser.avatarUrl) 
+    : "/avatar.jpg";
+
+  const placeholderText = isMounted && currentUser?.fullName
+    ? `${currentUser.fullName} ơi, bạn đang nghĩ gì thế?`
+    : "Bạn ơi, bạn đang nghĩ gì thế?";
+
   return (
     <div className={styles.postCard}>
       <div className="d-flex align-items-center mb-3">
-
         <img
-          src={getImageUrl(currentUser?.avatarUrl) || "/avatar.jpg"}
+          src={avatarSrc}
           alt="Avatar"
           className={`${styles.avatar} me-2`}
         />
@@ -86,7 +92,7 @@ export default function CreatePost({ onPostCreated }: CreatePostProps) {
         <input
           type="text"
           className={`form-control ${styles.createInput}`}
-          placeholder={`${currentUser?.fullName} ơi ,bạn đang nghĩ gì thế?`}
+          placeholder={placeholderText}
           value={content}
           onChange={(e) => setContent(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && handlePost()}

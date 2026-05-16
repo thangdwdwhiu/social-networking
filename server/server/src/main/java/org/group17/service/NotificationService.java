@@ -1,0 +1,127 @@
+package org.group17.service;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+import org.group17.dto.response.FeedAuthorResponse;
+import org.group17.dto.response.NotificationResponse;
+import org.group17.entity.Notification;
+import org.group17.entity.User;
+import org.group17.repository.NotificationRepository;
+
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+
+@ApplicationScoped
+public class NotificationService {
+
+    @Inject
+    NotificationRepository notificationRepository;
+
+    @Transactional
+    public List<NotificationResponse> getNotifications(Long userId) {
+        return notificationRepository.findByReceiverIdOrderByCreatedAtDesc(userId).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public boolean markAsRead(Long notificationId, Long userId) {
+        Notification notification = notificationRepository.findByIdOptional(notificationId).orElse(null);
+        if (notification == null) return false;
+        if (!notification.getReceiver().getId().equals(userId)) return false;
+        notification.setIsRead(true);
+        return true;
+    }
+
+    @Transactional
+    public boolean deleteNotification(Long notificationId, Long userId) {
+        Notification notification = notificationRepository.findByIdOptional(notificationId).orElse(null);
+        if (notification == null) return false;
+        if (!notification.getReceiver().getId().equals(userId)) return false;
+        notificationRepository.delete(notification);
+        return true;
+    }
+
+    @Transactional
+    public int markAllAsRead(Long userId) {
+        List<Notification> notifications = notificationRepository.findByReceiverIdOrderByCreatedAtDesc(userId);
+        for (Notification n : notifications) {
+            n.setIsRead(true);
+        }
+        return notifications.size();
+    }
+
+    private NotificationResponse toResponse(Notification notification) {
+        return NotificationResponse.builder()
+                .id(notification.getId())
+                .type(mapType(notification.getType()))
+                .targetId(notification.getTargetId())
+                .isRead(notification.getIsRead())
+                .createdAt(toUtcOffset(notification.getCreatedAt()))
+                .actor(mapToAuthor(notification.getActor()))
+                .build();
+    }
+
+    public NotificationResponse fromEntity(Notification notification, String typeOverride) {
+        return NotificationResponse.builder()
+                .id(notification.getId())
+                .type(typeOverride != null ? typeOverride : mapType(notification.getType()))
+                .targetId(notification.getTargetId())
+                .isRead(notification.getIsRead())
+                .createdAt(toUtcOffset(notification.getCreatedAt()))
+                .actor(mapToAuthor(notification.getActor()))
+                .build();
+    }
+
+    public Notification createNotification(String type, User receiver, User actor, Long targetId) {
+        Notification notification = Notification.builder()
+                .receiver(receiver)
+                .actor(actor)
+                .type(type)
+                .targetId(targetId)
+                .isRead(false)
+                .build();
+        notification.persist();
+        return notification;
+    }
+
+    public NotificationResponse buildSocketResponse(String type, Long targetId, User actor, String content) {
+        return NotificationResponse.builder()
+                .type(type)
+                .targetId(targetId)
+                .isRead(false)
+                .createdAt(OffsetDateTime.now())
+                .actor(FeedAuthorResponse.builder()
+                        .id(actor.getId())
+                        .fullName(actor.getFullName())
+                        .avatarUrl(actor.getAvatarUrl())
+                        .build())
+                .content(content)
+                .build();
+    }
+
+    private String mapType(String type) {
+        return switch (type) {
+            case "friend_request" -> "friendRequest";
+            default -> type;
+        };
+    }
+
+    private FeedAuthorResponse mapToAuthor(User user) {
+        if (user == null) return null;
+        return FeedAuthorResponse.builder()
+                .id(user.getId())
+                .fullName(user.getFullName())
+                .avatarUrl(user.getAvatarUrl())
+                .build();
+    }
+
+    private OffsetDateTime toUtcOffset(LocalDateTime value) {
+        if (value == null) return null;
+        return value.atOffset(ZoneOffset.UTC);
+    }
+
+}

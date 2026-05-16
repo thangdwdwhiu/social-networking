@@ -1,0 +1,83 @@
+.page {
+  min-height: calc(100vh - 80px);
+  background: linear-gradient(180deg, #e7f0ff 0%, #f7f8fb 100%);
+}
+
+.header {
+  background: linear-gradient(135deg, #0066cc 0%, #4f7dc4 100%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.title {
+  color: #ffffff;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+}
+
+.notifCard {
+  border-left: 4px solid #1d6fe7;
+  background: #ffffff;
+  box-shadow: 0 12px 30px rgba(28, 63, 122, 0.08);
+  transition: all 0.3s ease;
+}
+
+.notifCard:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 40px rgba(28, 63, 122, 0.12);
+}
+
+.notifCard.unread {
+  background: rgba(13, 110, 253, 0.04);
+  border-left-color: #0d6efd;
+}
+
+.avatarWrap {
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #eff5ff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.avatarWrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatarPlaceholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #1d6fe7;
+  font-size: 1.35rem;
+}
+
+.emptyCard {
+  border: 1px dashed #c8d5ea;
+  background: rgba(255, 255, 255, 0.88);
+}
+
+@media (max-width: 768px) {
+  .header {
+    text-align: center;
+  }
+  .header .badge {
+    margin: 0 auto;
+  }
+  
+  .notifCard .ms-auto {
+    margin-left: 0 !important;
+    width: 100%;
+    justify-content: flex-start;
+  }
+}

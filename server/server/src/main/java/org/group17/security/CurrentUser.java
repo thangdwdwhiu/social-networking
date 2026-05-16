@@ -9,7 +9,7 @@ public class CurrentUser {
     private Long sessionId;
     private Long userId;
 
-    void setAuthenticatedSession(AuthenticatedSession session) {
+    public void setAuthenticatedSession(AuthenticatedSession session) {
         this.token = session.token();
         this.sessionId = session.sessionId();
         this.userId = session.userId();

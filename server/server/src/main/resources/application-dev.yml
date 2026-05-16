@@ -24,4 +24,9 @@ quarkus:
       generation: update
     sql-load-script: import.sql
     log:
-      sql: true
+      sql: false
+
+  thread-pool:
+    core-threads: 10
+    max-threads: 50
+    queue-size: 1000
