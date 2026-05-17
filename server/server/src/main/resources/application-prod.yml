@@ -1,0 +1,32 @@
+quarkus:
+  http:
+    port: ${PORT:8080}
+    cors:
+      enabled: true
+      # Bắt buộc dùng biến môi trường trên Render để chặn các domain lạ
+      origins: "${CORS_ORIGINS}"
+      methods: "GET,PUT,POST,DELETE,OPTIONS"
+      headers: "Content-Type,Authorization,X-Requested-With"
+      expose-headers: "Content-Type,Authorization"
+      allow-credentials: true
+      max-age: 86400
+
+  datasource:
+    db-kind: postgresql
+    # Ép buộc phải cấu hình biến môi trường trên Render
+    username: ${DB_USER}
+    password: ${DB_PASS}
+    jdbc:
+      url: ${DB_URL}
+
+  hibernate-orm:
+    database:
+      generation: update # Vẫn giữ update cho dự án sinh viên để tự tạo bảng
+    # Đã bỏ dòng sql-load-script để an toàn cho dữ liệu thật
+    log:
+      sql: false
+
+  thread-pool:
+    core-threads: 10
+    max-threads: 50
+    queue-size: 1000
