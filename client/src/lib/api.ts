@@ -39,6 +39,9 @@ const api = async <T>(
     data = await response.json();
   }
 
+  // Debug log
+  console.log(`API ${endpoint}: status=${response.status}, data=`, data);
+
   if(response.status === 401 && data?.code === "INVALID_SESSION") {
     if (endpoint !== "/users/logout") {
       if (typeof window !== "undefined") {
