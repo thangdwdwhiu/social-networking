@@ -4,9 +4,10 @@ import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import userService from "@/services/user.service";
-import authService from "@/services/auth.service";
+import authService, { Session } from "@/services/auth.service";
 import getImageUrl from "@/util/getImageUrl";
 import styles from "./settings.module.css";
+import { formatDateToVietnam } from "@/util/formatDate";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -23,6 +24,11 @@ export default function SettingsPage() {
   const [passwordLoading, setPasswordLoading] = useState(false);
 
   const [messages, setMessages] = useState<{ [key: string]: { type: "success" | "error"; text: string } }>({});
+
+  const [isDeviceModalOpen, setIsDeviceModalOpen] = useState(false);
+  const [sessions, setSessions] = useState<Session[]>([]);
+  const [sessionLoading, setSessionLoading] = useState(false);
+  const [confirmLogoutSessionId, setConfirmLogoutSessionId] = useState<number | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -137,6 +143,55 @@ export default function SettingsPage() {
       localStorage.removeItem("token");
       setCurrentUser(null);
       router.push("/auth");
+    }
+  };
+
+  const fetchSessions = async () => {
+    setSessionLoading(true);
+    try {
+      const data = await authService.getSessions();
+      setSessions(data);
+    } catch (error: any) {
+      showMessage("devices", "error", error.message || "Lỗi lấy danh sách thiết bị");
+    } finally {
+      setSessionLoading(false);
+    }
+  };
+
+  const openDeviceModal = () => {
+    setIsDeviceModalOpen(true);
+    fetchSessions();
+  };
+
+  const closeDeviceModal = () => {
+    setIsDeviceModalOpen(false);
+    setSessions([]);
+  };
+
+  const handleRevokeSession = async () => {
+    if (confirmLogoutSessionId === null) return;
+    try {
+      const res = await authService.revokeSession(confirmLogoutSessionId);
+      if (res.success) {
+        setSessions(prev => prev.filter(s => s.id !== confirmLogoutSessionId));
+        showMessage("devices", "success", "Đã đăng xuất thiết bị thành công!");
+      }
+    } catch (error: any) {
+      showMessage("devices", "error", error.message || "Lỗi đăng xuất thiết bị");
+    } finally {
+      setConfirmLogoutSessionId(null);
+    }
+  };
+
+  const handleLogoutAllSessions = async () => {
+    try {
+      const res = await authService.logoutAllSessions();
+      if (res.success) {
+        closeDeviceModal();
+        handleLogout();
+      }
+    } catch (error: any) {
+      showMessage("devices", "error", error.message || "Lỗi đăng xuất tất cả thiết bị");
     }
   };
 
@@ -258,12 +313,93 @@ export default function SettingsPage() {
         )}
       </div>
 
-      {/* Logout Section */}
+      {/* Devices & Logout Section */}
       <div className={styles.section} style={{ borderBottom: "none" }}>
+        <button className={styles.manageDevicesBtn} onClick={openDeviceModal}>
+          Quản lý thiết bị
+        </button>
         <button className={styles.logoutButton} onClick={handleLogout}>
           Đăng Xuất
         </button>
       </div>
+
+      {/* Device Management Modal */}
+      {isDeviceModalOpen && (
+        <div className={styles.modalOverlay}>
+          <div className={styles.modalContent}>
+            <h2 className={styles.modalTitle}>Quản lý thiết bị</h2>
+            
+            {messages.devices && (
+              <div className={`${styles.message} ${styles[messages.devices.type]} mb-3`}>
+                {messages.devices.text}
+              </div>
+            )}
+
+            {sessionLoading ? (
+              <p>Đang tải danh sách thiết bị...</p>
+            ) : (
+              <div className={styles.deviceList}>
+                {sessions.map(session => (
+                  <div key={session.id} className={styles.deviceItem}>
+                    <div className={styles.deviceInfo}>
+                      <span className={styles.deviceName}>
+                        {session.deviceInfo || "Không xác định"}
+                        {session.isCurrentDevice && (
+                          <span className={styles.currentDeviceBadge}>(Thiết bị hiện tại)</span>
+                        )}
+                      </span>
+                      <span className={styles.deviceMeta}>
+                        IP: {session.ipAddress || "N/A"}
+                      </span>
+                      <span className={styles.deviceMeta}>
+                        Hoạt động: {formatDateToVietnam(session.lastActiveAt)}
+                      </span>
+                    </div>
+                    {!session.isCurrentDevice && (
+                      <button 
+                        className={styles.logoutDeviceBtn}
+                        onClick={() => setConfirmLogoutSessionId(session.id)}
+                      >
+                        Đăng xuất
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className={styles.modalActions}>
+              <button className={styles.closeModalBtn} onClick={closeDeviceModal}>
+                Đóng
+              </button>
+              <button className={styles.logoutAllBtn} onClick={handleLogoutAllSessions}>
+                Đăng xuất tất cả
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Logout Dialog */}
+      {confirmLogoutSessionId !== null && (
+        <div className={styles.confirmDialogOverlay}>
+          <div className={styles.confirmDialog}>
+            <p>Bạn có chắc chắn muốn đăng xuất khỏi thiết bị này không?</p>
+            <div className={styles.confirmActions}>
+              <button className={styles.button} onClick={handleRevokeSession}>
+                Xác nhận
+              </button>
+              <button 
+                className={styles.closeModalBtn} 
+                onClick={() => setConfirmLogoutSessionId(null)}
+              >
+                Hủy
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

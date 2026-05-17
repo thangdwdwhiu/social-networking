@@ -11,7 +11,7 @@ import { useRouter } from 'next/navigation';
 
 import { useAuth } from '@/context/AuthContext';
 
-// Hàm lấy token từ cookies dùng document.cookie
+
 const getTokenFromCookie = (): string | null => {
   if (typeof window === 'undefined') return null;
 
@@ -98,6 +98,13 @@ export const SocketProvider = ({ children }: { children: React.ReactNode, userId
         const incomingData: ChatMessageResponse = JSON.parse(event.data) as Record<string, unknown> & Partial<Notification & SocketEvent>;
         console.log(" Socket received:", incomingData);
 
+        if ('type' in incomingData && incomingData.type === 'logout') {
+          console.log("🔴 [Socket] Received logout event from server");
+          localStorage.removeItem("user");
+          localStorage.removeItem("token");
+          window.location.href = "/auth?clear=1";
+          return;
+        }
         
         if ('actor' in incomingData && incomingData.actor && 'type' in incomingData && incomingData.type !== 'CHAT_MSG' && incomingData.type !== 'chatMessage') {
 
@@ -151,7 +158,6 @@ export const SocketProvider = ({ children }: { children: React.ReactNode, userId
             setMessages((prev) => [...prev, socketMsg]);
           }
 
-          // Tăng biến đếm tin nhắn chưa đọc
           console.log(incomingData)
           if (!window.location.pathname.includes('/chat')) {
             setUnreadChatCount(prev => prev + 1);
