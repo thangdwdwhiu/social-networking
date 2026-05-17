@@ -15,6 +15,7 @@ public enum ErrorCode {
     POST_NOT_FOUND(Response.Status.NOT_FOUND, "POST_NOT_FOUND", "Post not found"),
     COMMENT_NOT_FOUND(Response.Status.NOT_FOUND, "COMMENT_NOT_FOUND", "Comment not found"),
     COMMENT_DELETE_FORBIDDEN(Response.Status.FORBIDDEN, "COMMENT_DELETE_FORBIDDEN", "You can delete only your own comment"),
+    OLD_PASSWORD_INCORRECT(Response.Status.BAD_REQUEST, "OLD_PASSWORD_INCORRECT", "Mật khẩu cũ không đúng"),
     HTTP_ERROR(Response.Status.BAD_REQUEST, "HTTP_ERROR", "Invalid request"),
     INTERNAL_ERROR(Response.Status.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Unexpected server error");
 

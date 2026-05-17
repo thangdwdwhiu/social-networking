@@ -22,6 +22,34 @@ class UserService {
       credentials: "include",
     });
   }
+
+  async updateAvatar(formData: FormData): Promise<{ success: boolean; avatarUrl: string }> {
+    return api<{ success: boolean; avatarUrl: string }>(`/users/me/avatar`, {
+      method: "PUT",
+      body: formData,
+    });
+  }
+
+  async updateName(fullName: string): Promise<{ success: boolean; fullName: string }> {
+    return api<{ success: boolean; fullName: string }>(`/users/me/name`, {
+      method: "PUT",
+      body: JSON.stringify({ fullName }),
+    });
+  }
+
+  async updateBio(bio: string | null): Promise<{ success: boolean; bio: string | null }> {
+    return api<{ success: boolean; bio: string | null }>(`/users/me/bio`, {
+      method: "PUT",
+      body: JSON.stringify({ bio }),
+    });
+  }
+
+  async updatePassword(oldPassword: string, newPassword: string): Promise<{ success: boolean }> {
+    return api<{ success: boolean }>(`/users/me/password`, {
+      method: "PUT",
+      body: JSON.stringify({ oldPassword, newPassword }),
+    });
+  }
 }
 
 const userService = new UserService();

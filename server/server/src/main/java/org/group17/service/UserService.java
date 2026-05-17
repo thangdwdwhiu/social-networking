@@ -1,12 +1,20 @@
 package org.group17.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.group17.dto.request.CreateUserRequest;
 import org.group17.dto.request.LoginUserRequest;
 import org.group17.dto.response.AuthResponse;
+import org.group17.dto.response.AvatarUpdateResponse;
+import org.group17.dto.response.BioUpdateResponse;
+import org.group17.dto.response.NameUpdateResponse;
+import org.group17.dto.response.PasswordChangeResponse;
+import org.group17.dto.response.SessionActionResponse;
+import org.group17.dto.response.SessionResponse;
 import org.group17.dto.response.UserResponse;
 import org.group17.entity.Session;
 import org.group17.entity.User;
@@ -17,19 +25,30 @@ import org.group17.repository.FriendshipRepository;
 import org.group17.repository.SessionRepository;
 import org.group17.repository.UserRepository;
 import org.group17.security.AuthenticatedSession;
+import org.group17.websocket.ConnectionRegistry;
+import org.jboss.resteasy.reactive.multipart.FileUpload;
 import org.mindrot.jbcrypt.BCrypt;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 @ApplicationScoped
 public class UserService {
 
     private static final long SESSION_DURATION_DAYS = 7;
+    private static final String AVATAR_URL_PREFIX = "/images/avatars/";
+    private static final Set<String> ALLOWED_AVATAR_EXTENSIONS = Set.of("jpg", "jpeg", "png", "gif", "webp");
 
     @Inject
     UserRepository userRepository;
@@ -39,6 +58,15 @@ public class UserService {
 
     @Inject
     FriendshipRepository friendshipRepository;
+
+    @Inject
+    ConnectionRegistry connectionRegistry;
+
+    @Inject
+    ObjectMapper objectMapper;
+
+    @ConfigProperty(name = "app.upload.avatars-dir", defaultValue = "src/main/resources/META-INF/resources/images/avatars")
+    String avatarsDirectory;
 
     public List<UserResponse> getAllUsers() {
 
@@ -192,6 +220,139 @@ public class UserService {
                 .build();
     }
 
+    @Transactional
+    public AvatarUpdateResponse updateAvatar(Long userId, FileUpload image) {
+        User user = findUserOrThrow(userId);
+
+        String safeFileName = sanitizeFileName(image.fileName());
+        validateImageExtension(safeFileName);
+
+        Path uploadDirectory = Paths.get(avatarsDirectory).toAbsolutePath().normalize();
+
+        try {
+            Files.createDirectories(uploadDirectory);
+            String timestamp = String.valueOf(Instant.now().getEpochSecond());
+            String ext = extensionOf(safeFileName);
+            String storedFileName = timestamp + "_avatar." + ext;
+            Path targetPath = uploadDirectory.resolve(storedFileName).normalize();
+
+            Files.copy(image.filePath(), targetPath);
+
+            String avatarUrl = AVATAR_URL_PREFIX + storedFileName;
+            user.setAvatarUrl(avatarUrl);
+            userRepository.persist(user);
+
+            return AvatarUpdateResponse.builder()
+                    .success(true)
+                    .avatarUrl(avatarUrl)
+                    .build();
+        } catch (IOException exception) {
+            throw new AppException(ErrorCode.INTERNAL_ERROR, "Could not save avatar image");
+        }
+    }
+
+    @Transactional
+    public NameUpdateResponse updateName(Long userId, String fullName) {
+        User user = findUserOrThrow(userId);
+        user.setFullName(fullName.trim());
+        userRepository.persist(user);
+
+        return NameUpdateResponse.builder()
+                .success(true)
+                .fullName(user.getFullName())
+                .build();
+    }
+
+    @Transactional
+    public BioUpdateResponse updateBio(Long userId, String bio) {
+        User user = findUserOrThrow(userId);
+        user.setBio(bio == null || bio.isBlank() ? null : bio.trim());
+        userRepository.persist(user);
+
+        return BioUpdateResponse.builder()
+                .success(true)
+                .bio(user.getBio())
+                .build();
+    }
+
+    @Transactional
+    public PasswordChangeResponse changePassword(Long userId, String oldPassword, String newPassword) {
+        User user = findUserOrThrow(userId);
+
+        if (!BCrypt.checkpw(oldPassword, user.getPasswordHash())) {
+            throw new AppException(ErrorCode.OLD_PASSWORD_INCORRECT);
+        }
+
+        user.setPasswordHash(hashPassword(newPassword));
+        userRepository.persist(user);
+
+        return PasswordChangeResponse.builder()
+                .success(true)
+                .build();
+    }
+
+    public List<SessionResponse> getActiveSessions(Long userId, String currentToken) {
+        List<Session> sessions = sessionRepository.listActiveByUserId(userId);
+        return sessions.stream().map(s -> SessionResponse.builder()
+                .id(s.getId())
+                .deviceInfo(s.getDeviceInfo())
+                .ipAddress(s.getIpAddress())
+                .lastActiveAt(s.getLastActiveAt() != null ? s.getLastActiveAt().atOffset(ZoneOffset.UTC) : null)
+                .isCurrentDevice(s.getToken().equals(currentToken))
+                .build()
+        ).toList();
+    }
+
+    @Transactional
+    public SessionActionResponse revokeSession(Long userId, Long sessionId, String currentToken) {
+        Session session = sessionRepository.findByIdOptional(sessionId)
+                .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "Session not found"));
+
+        if (!session.getUser().getId().equals(userId)) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Session does not belong to user");
+        }
+
+        boolean isSelfRevoke = session.getToken().equals(currentToken);
+
+        session.setIsActive(false);
+        session.setLastActiveAt(LocalDateTime.now());
+        sessionRepository.persist(session);
+
+        sendLogoutWebSocket(userId);
+
+        return SessionActionResponse.builder()
+                .success(true)
+                .message(isSelfRevoke ? "Đã đăng xuất thiết bị này." : "Đã đăng xuất thiết bị thành công.")
+                .build();
+    }
+
+    @Transactional
+    public SessionActionResponse logoutAllSessions(Long userId, String currentToken) {
+        List<Session> otherSessions = sessionRepository.listActiveByUserIdExcludingToken(userId, currentToken);
+        LocalDateTime now = LocalDateTime.now();
+        for (Session s : otherSessions) {
+            s.setIsActive(false);
+            s.setLastActiveAt(now);
+        }
+        sessionRepository.persist(otherSessions);
+
+        sendLogoutWebSocket(userId);
+
+        return SessionActionResponse.builder()
+                .success(true)
+                .message("Đã đăng xuất khỏi tất cả các thiết bị.")
+                .build();
+    }
+
+    private void sendLogoutWebSocket(Long userId) {
+        try {
+            String json = objectMapper.writeValueAsString(Map.of("type", "logout"));
+            connectionRegistry.sendToUser(userId, json);
+        } catch (Exception e) {
+            // silently ignore
+        }
+    }
+
     public int getSessionCookieMaxAge() {
         return (int) (SESSION_DURATION_DAYS * 24 * 60 * 60);
     }
@@ -219,6 +380,40 @@ public class UserService {
 
     private String hashPassword(String rawPassword) {
         return BCrypt.hashpw(rawPassword, BCrypt.gensalt());
+    }
+
+    private User findUserOrThrow(Long userId) {
+        return userRepository.findByIdOptional(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_SESSION));
+    }
+
+    private String sanitizeFileName(String fileName) {
+        if (fileName == null) return "avatar";
+        String normalized = fileName.replace('\\', '/');
+        int separatorIndex = normalized.lastIndexOf('/');
+        if (separatorIndex >= 0) {
+            normalized = normalized.substring(separatorIndex + 1);
+        }
+        String safe = normalized.replaceAll("[^A-Za-z0-9._-]", "_");
+        while (safe.startsWith(".")) {
+            safe = safe.substring(1);
+        }
+        return safe.isBlank() ? "avatar" : safe;
+    }
+
+    private void validateImageExtension(String fileName) {
+        String ext = extensionOf(fileName);
+        if (!ALLOWED_AVATAR_EXTENSIONS.contains(ext)) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "ảnh phải có dạng .jpg, .jpeg, .png, .gif, or .webp");
+        }
+    }
+
+    private String extensionOf(String fileName) {
+        int dotIndex = fileName.lastIndexOf('.');
+        if (dotIndex < 0 || dotIndex == fileName.length() - 1) {
+            return "";
+        }
+        return fileName.substring(dotIndex + 1).toLowerCase(Locale.ROOT);
     }
 
     private String generateUniqueToken() {

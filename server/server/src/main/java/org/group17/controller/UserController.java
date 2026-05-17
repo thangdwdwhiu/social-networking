@@ -6,22 +6,32 @@ import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.NewCookie;
 import jakarta.ws.rs.core.Response;
+import org.group17.dto.request.ChangePasswordRequest;
 import org.group17.dto.request.CreateUserRequest;
 import org.group17.dto.request.LoginUserRequest;
+import org.group17.dto.request.UpdateBioRequest;
+import org.group17.dto.request.UpdateNameRequest;
 import org.group17.dto.response.AuthResponse;
+import org.group17.dto.response.AvatarUpdateResponse;
+import org.group17.dto.response.BioUpdateResponse;
 import org.group17.dto.response.FeedPostResponse;
+import org.group17.dto.response.NameUpdateResponse;
+import org.group17.dto.response.PasswordChangeResponse;
 import org.group17.dto.response.ProfileResponse;
 import org.group17.dto.response.UserResponse;
 import org.group17.security.Authenticated;
 import org.group17.security.CurrentUser;
 import org.group17.service.PostService;
 import org.group17.service.UserService;
+import org.jboss.resteasy.reactive.RestForm;
+import org.jboss.resteasy.reactive.multipart.FileUpload;
 
 import java.util.List;
 
@@ -107,6 +117,43 @@ public class UserController {
         return Response.ok()
                 .cookie(expireAuthCookie())
                 .build();
+    }
+
+    @PUT
+    @Path("/me/avatar")
+    @Authenticated
+    @Consumes(MediaType.MULTIPART_FORM_DATA)
+    public Response updateAvatar(@RestForm("image") FileUpload image) {
+        AvatarUpdateResponse response = userService.updateAvatar(currentUser.getUserId(), image);
+        return Response.ok(response).build();
+    }
+
+    @PUT
+    @Path("/me/name")
+    @Authenticated
+    public Response updateName(UpdateNameRequest request) {
+        NameUpdateResponse response = userService.updateName(currentUser.getUserId(), request.getFullName());
+        return Response.ok(response).build();
+    }
+
+    @PUT
+    @Path("/me/bio")
+    @Authenticated
+    public Response updateBio(UpdateBioRequest request) {
+        BioUpdateResponse response = userService.updateBio(currentUser.getUserId(), request.getBio());
+        return Response.ok(response).build();
+    }
+
+    @PUT
+    @Path("/me/password")
+    @Authenticated
+    public Response changePassword(ChangePasswordRequest request) {
+        PasswordChangeResponse response = userService.changePassword(
+                currentUser.getUserId(),
+                request.getOldPassword(),
+                request.getNewPassword()
+        );
+        return Response.ok(response).build();
     }
 
     private NewCookie buildAuthCookie(String token) {

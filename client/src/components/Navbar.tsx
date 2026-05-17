@@ -153,8 +153,8 @@ export default function Navbar() {
                   <p>{user?.fullName}</p>
 
                   {/* tool */}
-                  <Link className={`nav-link ${styles.navLink}`} href={"settings"}>cài đặt tài khoản</Link>
-                  <Link  className={`nav-link ${styles.navLink}`} href={`profile/${user.id}`}>Trang cá nhân</Link>
+                  <Link className={`nav-link ${styles.navLink}`} href={"/settings"}>cài đặt tài khoản</Link>
+                  <Link  className={`nav-link ${styles.navLink}`} href={`/profile/${user.id}`}>Trang cá nhân</Link>
                   <button onClick={handleLogout} className="btn btn-danger">Đăng xuất</button>
 
                 </div>

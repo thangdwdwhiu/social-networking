@@ -96,9 +96,9 @@ export const SocketProvider = ({ children }: { children: React.ReactNode, userId
     ws.current.onmessage = (event) => {
       try {
         const incomingData: ChatMessageResponse = JSON.parse(event.data) as Record<string, unknown> & Partial<Notification & SocketEvent>;
-        console.log("📨 Socket received:", incomingData);
+        console.log(" Socket received:", incomingData);
 
-        // FIX: Bỏ điều kiện incomingData.id vì server trả về id là null
+        
         if ('actor' in incomingData && incomingData.actor && 'type' in incomingData && incomingData.type !== 'CHAT_MSG' && incomingData.type !== 'chatMessage') {
 
           const notification: Notification = {

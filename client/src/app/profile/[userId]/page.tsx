@@ -141,7 +141,7 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
           />
         </div>
         <h2 className={styles.fullName}>{profile.fullName}</h2>
-        {profile.bio && <p className={styles.bio}>{profile.bio}</p>}
+        {profile.bio ? <p className={styles.bio}>{profile.bio}</p> : <small>Chưa có tiểu sử</small>}
 
         <div className={styles.actionButtons}>
           <button className="btn btn-outline-secondary" onClick={handleCopyLink}>

@@ -18,6 +18,7 @@ export function middleware(request: NextRequest) {
   // Xóa cookie nếu được yêu cầu từ quá trình xử lý INVALID_SESSION
   if (searchParams.get("clear") === "1") {
     const response = NextResponse.redirect(new URL("/auth", request.url));
+    response.cookies.set("token", "", { path: "/", maxAge: 0, expires: new Date(0) });
     response.cookies.delete("token");
     return response;
   }

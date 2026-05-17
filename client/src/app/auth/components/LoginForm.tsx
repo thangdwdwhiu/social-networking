@@ -26,7 +26,7 @@ export default function LoginForm({ onSwitchToRegister }: LoginFormProps) {
       const data: any = await authService.login({email, password})
       localStorage.setItem("user", JSON.stringify(data.user));
       setCurrentUser(data.user);
-      navigate.push("/")
+      window.location.href = "/";
 
     } catch (error) {
       console.error('Login error:', error);
