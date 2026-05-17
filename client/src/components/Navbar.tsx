@@ -45,6 +45,7 @@ export default function Navbar() {
         console.error("Logout API failed", error);
       }
       setCurrentUser(null);
+      document.cookie = "token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
       navigate.push("/auth")
       localStorage.removeItem("user");
       localStorage.removeItem("token");

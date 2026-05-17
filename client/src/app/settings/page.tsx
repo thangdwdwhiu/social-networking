@@ -139,6 +139,7 @@ export default function SettingsPage() {
     } catch (error) {
       console.error(error);
     } finally {
+      document.cookie = "token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
       localStorage.removeItem("user");
       localStorage.removeItem("token");
       setCurrentUser(null);

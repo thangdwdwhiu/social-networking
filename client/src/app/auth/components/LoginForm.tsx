@@ -25,6 +25,8 @@ export default function LoginForm({ onSwitchToRegister }: LoginFormProps) {
     try {
       const data: any = await authService.login({email, password})
       localStorage.setItem("user", JSON.stringify(data.user));
+      // Set a dummy cookie for Next.js middleware to allow access
+      document.cookie = "token=true; path=/; max-age=604800"; // 7 days
       setCurrentUser(data.user);
       window.location.href = "/";
 
