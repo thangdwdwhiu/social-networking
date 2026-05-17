@@ -13,6 +13,7 @@ import getTypeInfo from "@/util/getTypeInfo";
 export default function NotificationsPage() {
   const { notifications, unreadNotifCount, setNotifications } = useSocket();
 
+  
   const markAsViewed = async () => {
     try {
       await notificationService.markAllAsRead();

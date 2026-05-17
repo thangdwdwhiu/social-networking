@@ -5,6 +5,7 @@ export function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const searchParams = request.nextUrl.searchParams;
 
+  console.log("cookies:", request.cookies.getAll());
   // Bỏ qua middleware cho các file tĩnh và API
   if (
     pathname.startsWith("/_next") ||
