@@ -1,0 +1,49 @@
+import api from "@/lib/api";
+
+export interface RequestItem {
+  requesterId: number;
+  status: string;
+  user: { id: number; fullName: string; avatarUrl?: string };
+}
+
+export interface FriendItem {
+  friendId: number;
+  user: { id: number; fullName: string; avatarUrl?: string };
+}
+
+class FriendshipsService {
+  async getRequests(): Promise<RequestItem[]> {
+    return api<RequestItem[]>("/friendships/requests", {
+      credentials: "include",
+    });
+  }
+
+  async getFriends(): Promise<FriendItem[]> {
+    return api<FriendItem[]>("/friendships", {
+      credentials: "include",
+    });
+  }
+
+  async sendRequest(targetUserId: number) {
+    return api(`/friendships/${targetUserId}`, {
+      method: "POST",
+      credentials: "include",
+    });
+  }
+
+  async acceptRequest(requesterId: number) {
+    return api(`/friendships/${requesterId}/accept`, {
+      method: "PUT",
+      credentials: "include",
+    });
+  }
+
+  async removeFriendOrDecline(targetUserId: number) {
+    return api(`/friendships/${targetUserId}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+  }
+}
+
+export default new FriendshipsService();

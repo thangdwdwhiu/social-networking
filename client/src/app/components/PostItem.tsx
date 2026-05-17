@@ -7,6 +7,7 @@ import getImageUrl from "@/util/getImageUrl";
 import { formatDateToVietnam } from "@/util/formatDate";
 import { toast } from "react-toastify";
 import postService from "@/services/post.service";
+import { useRouter } from "next/navigation";
 
 interface PostItemProps {
   postData: PostResponse;
@@ -19,6 +20,8 @@ export default function PostItem({ postData }: PostItemProps) {
   const [comments, setComments] = useState(postData.comments);
   const [showComments, setShowComments] = useState(false);
   const [commentText, setCommentText] = useState("");
+  const navigate  = useRouter();
+
 
   // lấy user từ localStorage
   useEffect(() => {
@@ -100,6 +103,7 @@ export default function PostItem({ postData }: PostItemProps) {
       {/* Header */}
       <div className="d-flex align-items-center mb-3">
         <img
+        onClick={() => navigate.push(`profile/${postData.author.id}`)}
           src={getImageUrl(postData.author.avatarUrl) ?? "/avatar.jpg"}
           alt="Avatar"
           className={`${styles.avatar} me-2`}

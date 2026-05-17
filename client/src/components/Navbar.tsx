@@ -8,14 +8,16 @@ import { useRouter } from "next/navigation";
 import getImageUrl from "@/util/getImageUrl";
 import authService from "@/services/auth.service";
 import { useSocket } from "@/context/SocketContext";
+import { useAuth } from "@/context/AuthContext";
 
 export default function Navbar() {
   const navigate = useRouter();
-  const { unreadNotifCount } = useSocket();
+  const { unreadNotifCount, unreadChatCount } = useSocket();
   console.log(`so thong bao chua doc ${unreadNotifCount}`)
 
   const [showSetting, setShowSetting] = useState(false);
   const [user, setUser] = useState<any>(null);
+  const { setCurrentUser } = useAuth();
   
 
   useEffect(() => {
@@ -37,7 +39,12 @@ export default function Navbar() {
   }, [navigate]);
 
   const handleLogout =  async() => {
-      await authService.logout();
+      try {
+        await authService.logout();
+      } catch (error) {
+        console.error("Logout API failed", error);
+      }
+      setCurrentUser(null);
       navigate.push("/auth")
       localStorage.removeItem("user");
       localStorage.removeItem("token");
@@ -57,11 +64,18 @@ export default function Navbar() {
 
         {/* Search */}
         <div className={styles.searchContainer}>
-          <form className="d-flex">
+          <form className="d-flex" onSubmit={(e) => {
+            e.preventDefault();
+            const keyword = new FormData(e.currentTarget).get("keyword");
+            if (keyword) {
+              navigate.push(`/search?q=${encodeURIComponent(keyword as string)}`);
+            }
+          }}>
             <input
               className="form-control me-2"
               type="search"
-              placeholder="Tìm kiếm..."
+              name="keyword"
+              placeholder="Tìm kiếm tên hoặc bài viết"
               aria-label="Search"
             />
 
@@ -100,15 +114,21 @@ export default function Navbar() {
             </Link>
 
             <Link
-              className={`nav-link ${styles.navLink}`}
+              className={`nav-link ${styles.navLink} position-relative`}
               href="/chat"
             >
               <i className="bi bi-chat"></i>
+              {unreadChatCount > 0 && (
+                <span className="position-absolute top-25 start-100 translate-middle badge rounded-pill bg-danger">
+                  {unreadChatCount}
+                  <span className="visually-hidden">unread messages</span>
+                </span>
+              )}
             </Link>
 
             <Link
               className={`nav-link ${styles.navLink}`}
-              href="/friends"
+              href="/friendships"
             >
               <i className="bi bi-people"></i> 
             </Link>

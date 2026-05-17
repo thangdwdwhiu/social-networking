@@ -1,3 +1,6 @@
+import { redirect } from "next/navigation";
+import authService from "@/services/auth.service";
+
 type ApiOptions = RequestInit & {
   cookie?: string;
 };
@@ -26,6 +29,8 @@ const api = async <T>(
     }
   );
 
+
+
   let data = null;
 
   const contentType = response.headers.get("content-type");
@@ -34,6 +39,23 @@ const api = async <T>(
     data = await response.json();
   }
 
+  if(response.status === 401 && data?.code === "INVALID_SESSION") {
+    if (endpoint !== "/users/logout") {
+      if (typeof window !== "undefined") {
+        try {
+          await authService.logout();
+        } catch (error) {
+          console.error("Logout failed during invalid session handling", error);
+        }
+        localStorage.removeItem("user");
+        localStorage.removeItem("token");
+        window.location.href = "/auth?clear=1";
+        return new Promise(() => {});
+      } else {
+        redirect("/auth?clear=1");
+      }
+    }
+  }
   if (!response.ok) {
     throw new Error(data?.message || "Something went wrong");
   }

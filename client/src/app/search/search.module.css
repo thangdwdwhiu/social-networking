@@ -1,0 +1,36 @@
+.container {
+  max-width: 800px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+  background-color: #b9d2ea; /* White/light background */
+  min-height: 100vh;
+}
+
+.header {
+  margin-bottom: 2rem;
+  color: #0d6efd; /* Blue color */
+}
+
+.tabContent {
+  margin-top: 1.5rem;
+}
+
+.navPills .navLink {
+  color: #0d6efd;
+  cursor: pointer;
+  border-radius: 0.5rem;
+  padding: 0.5rem 1rem;
+  font-weight: 500;
+  transition: all 0.2s ease;
+}
+
+.navPills .navLink.active {
+  background-color: #0d6efd;
+  color: #ffffff;
+}
+
+.emptyState {
+  text-align: center;
+  padding: 3rem 0;
+  color: #6c757d;
+}

@@ -12,12 +12,16 @@ import org.group17.entity.Session;
 import org.group17.entity.User;
 import org.group17.exception.AppException;
 import org.group17.exception.ErrorCode;
+import org.group17.dto.response.ProfileResponse;
+import org.group17.repository.FriendshipRepository;
 import org.group17.repository.SessionRepository;
 import org.group17.repository.UserRepository;
 import org.group17.security.AuthenticatedSession;
 import org.mindrot.jbcrypt.BCrypt;
 
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -32,6 +36,9 @@ public class UserService {
 
     @Inject
     SessionRepository sessionRepository;
+
+    @Inject
+    FriendshipRepository friendshipRepository;
 
     public List<UserResponse> getAllUsers() {
 
@@ -116,7 +123,6 @@ public class UserService {
                 .build();
     }
 
-    @Transactional
     public AuthenticatedSession requireActiveSession(String token) {
 
         if (token == null || token.isBlank()) {
@@ -126,22 +132,11 @@ public class UserService {
         Session session = sessionRepository.findActiveByToken(token)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_SESSION));
 
-        LocalDateTime now = LocalDateTime.now();
-
-        if (session.getExpiresAt() != null && !session.getExpiresAt().isAfter(now)) {
-            session.setIsActive(false);
-            session.setLastActiveAt(now);
+        if (session.getExpiresAt() != null && !session.getExpiresAt().isAfter( LocalDateTime.now())) {
             throw new AppException(ErrorCode.SESSION_EXPIRED);
         }
 
-        session.setLastActiveAt(now);
-
-        User user = session.getUser();
-        if (user == null) {
-            throw new AppException(ErrorCode.INVALID_SESSION);
-        }
-
-        return new AuthenticatedSession(token, session.getId(), user.getId());
+        return new AuthenticatedSession(token, session.getId(), session.getUser().getId());
     }
 
     @Transactional
@@ -174,8 +169,36 @@ public class UserService {
         // bắn tín hiệu sang GlobalSocket, ép các Socket có ID tương ứng phải văng ra.
     }
 
+    public ProfileResponse getProfile(Long currentUserId, Long targetUserId) {
+        User user = userRepository.findByIdOptional(targetUserId)
+                .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "User not found"));
+
+        String friendshipStatus = friendshipRepository.findAnyBetween(currentUserId, targetUserId)
+                .map(f -> {
+                    if ("accepted".equals(f.getStatus())) return "accepted";
+                    if ("blocked".equals(f.getStatus())) return "blocked";
+                    if (f.getRequester().getId().equals(currentUserId)) return "pending";
+                    return "received";
+                })
+                .orElse("none");
+
+        return ProfileResponse.builder()
+                .id(user.getId())
+                .fullName(user.getFullName())
+                .avatarUrl(user.getAvatarUrl())
+                .bio(user.getBio())
+                .createdAt(toUtcOffset(user.getCreatedAt()))
+                .friendshipStatus(friendshipStatus)
+                .build();
+    }
+
     public int getSessionCookieMaxAge() {
         return (int) (SESSION_DURATION_DAYS * 24 * 60 * 60);
+    }
+
+    private OffsetDateTime toUtcOffset(LocalDateTime value) {
+        if (value == null) return null;
+        return value.atOffset(ZoneOffset.UTC);
     }
 
     private UserResponse mapToResponse(User user) {

@@ -29,7 +29,25 @@ export interface SocketContextType {
   messages: SocketEvent[];
   notifications: Notification[];
   unreadNotifCount: number;
+  unreadChatCount: number;
+  lastChatMessage: any | null;
   emitEvent: (type: string, payload: Partial<SocketEvent>) => void;
   resetNotifCount: () => void;
+  resetChatCount: () => void;
   setNotifications: unknown;
+}
+export interface ChatMessageResponse {
+  data: {
+    id: number;
+    content: string;
+    createdAt: string;
+
+    sender: {
+      id: number;
+      fullName: string;
+      avatarUrl: string;
+    };
+  };
+
+  type: "chatMessage";
 }

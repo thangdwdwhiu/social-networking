@@ -127,12 +127,12 @@ public class PostService {
             for (Long friendId : friendIds) {
                 User friend = userRepository.findByIdOptional(friendId).orElse(null);
                 if (friend != null) {
-                    notificationService.createNotification("new_post", friend, user, post.getId());
+                    notificationService.createNotification("newPost", friend, user, post.getId());
                 }
             }
 
             NotificationResponse event = NotificationResponse.builder()
-                    .type("new_post")
+                    .type("newPost")
                     .targetId(post.getId())
                     .isRead(false)
                     .createdAt(OffsetDateTime.now())
@@ -157,6 +157,39 @@ public class PostService {
         }
 
         return mapToFeedPost(post, List.of(), List.of());
+    }
+
+    @Transactional
+    public List<FeedPostResponse> searchPosts(String keyword) {
+        List<Post> posts = postRepository.searchByContent(keyword);
+        Map<Long, List<Comment>> commentsByPostId = commentRepository.listByPostsWithAuthor(posts).stream()
+                .collect(Collectors.groupingBy(comment -> comment.getPost().getId()));
+        Map<Long, List<Like>> likesByPostId = likeRepository.listByPostsWithUser(posts).stream()
+                .collect(Collectors.groupingBy(like -> like.getPost().getId()));
+        return posts.stream()
+                .map(post -> mapToFeedPost(post,
+                        likesByPostId.getOrDefault(post.getId(), List.of()),
+                        commentsByPostId.getOrDefault(post.getId(), List.of())))
+                .toList();
+    }
+
+    @Transactional
+    public List<FeedPostResponse> getUserPosts(Long userId) {
+        List<Post> posts = postRepository.findByUserIdOrderByCreatedAtDesc(userId);
+
+        Map<Long, List<Comment>> commentsByPostId = commentRepository.listByPostsWithAuthor(posts).stream()
+                .collect(Collectors.groupingBy(comment -> comment.getPost().getId()));
+
+        Map<Long, List<Like>> likesByPostId = likeRepository.listByPostsWithUser(posts).stream()
+                .collect(Collectors.groupingBy(like -> like.getPost().getId()));
+
+        return posts.stream()
+                .map(post -> mapToFeedPost(
+                        post,
+                        likesByPostId.getOrDefault(post.getId(), List.of()),
+                        commentsByPostId.getOrDefault(post.getId(), List.of())
+                ))
+                .toList();
     }
 
     @Transactional

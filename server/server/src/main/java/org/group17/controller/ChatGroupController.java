@@ -1,0 +1,55 @@
+package org.group17.controller;
+
+import jakarta.inject.Inject;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import org.group17.dto.request.ChatMessageRequest;
+import org.group17.dto.request.CreateChatGroupRequest;
+import org.group17.security.Authenticated;
+import org.group17.security.CurrentUser;
+import org.group17.service.ChatGroupService;
+
+@Path("/api/v1/chat-groups")
+@Consumes(MediaType.APPLICATION_JSON)
+@Produces(MediaType.APPLICATION_JSON)
+public class ChatGroupController {
+
+    @Inject
+    ChatGroupService chatGroupService;
+
+    @Inject
+    CurrentUser currentUser;
+
+    @GET
+    @Authenticated
+    public Response getChatGroups() {
+        return Response.ok(chatGroupService.getChatGroups(currentUser.getUserId())).build();
+    }
+
+    @GET
+    @Path("/{groupId}/messages")
+    @Authenticated
+    public Response getMessages(@PathParam("groupId") Long groupId) {
+        return Response.ok(chatGroupService.getMessages(groupId, currentUser.getUserId())).build();
+    }
+
+    @POST
+    @Path("/{groupId}/messages")
+    @Authenticated
+    public Response sendMessage(@PathParam("groupId") Long groupId, ChatMessageRequest request) {
+        return Response.ok(chatGroupService.sendMessage(groupId, currentUser.getUserId(), request)).build();
+    }
+
+    @POST
+    @Authenticated
+    public Response createGroup(CreateChatGroupRequest request) {
+        return Response.ok(chatGroupService.createGroup(request, currentUser.getUserId())).build();
+    }
+
+}

@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import styles from '../auth.module.css';
 import authService from '@/services/auth.service';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/context/AuthContext';
 
 interface LoginFormProps {
   onSwitchToRegister: () => void;
@@ -15,24 +16,26 @@ export default function LoginForm({ onSwitchToRegister }: LoginFormProps) {
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useRouter();
+  const { setCurrentUser } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
 
     try {
-      const data: unknown = await authService.login({email, password})
+      const data: any = await authService.login({email, password})
       localStorage.setItem("user", JSON.stringify(data.user));
+      setCurrentUser(data.user);
       navigate.push("/")
 
     } catch (error) {
-  console.error('Login error:', error);
+      console.error('Login error:', error);
 
-  if (error instanceof Error) {
-    toast.error(error.message);
-  } else {
-    toast.error("Login failed");
-  }
+      if (error instanceof Error) {
+        toast.error(error.message);
+      } else {
+        toast.error("Login failed");
+      }
     } finally {
       setLoading(false);
     }

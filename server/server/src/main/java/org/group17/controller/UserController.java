@@ -7,6 +7,7 @@ import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.NewCookie;
@@ -14,9 +15,12 @@ import jakarta.ws.rs.core.Response;
 import org.group17.dto.request.CreateUserRequest;
 import org.group17.dto.request.LoginUserRequest;
 import org.group17.dto.response.AuthResponse;
+import org.group17.dto.response.FeedPostResponse;
+import org.group17.dto.response.ProfileResponse;
 import org.group17.dto.response.UserResponse;
 import org.group17.security.Authenticated;
 import org.group17.security.CurrentUser;
+import org.group17.service.PostService;
 import org.group17.service.UserService;
 
 import java.util.List;
@@ -34,6 +38,23 @@ public class UserController {
 
     @Inject
     CurrentUser currentUser;
+
+    @Inject
+    PostService postService;
+
+    @GET
+    @Path("/{userId}")
+    @Authenticated
+    public Response getProfile(@PathParam("userId") Long userId) {
+        return Response.ok(userService.getProfile(currentUser.getUserId(), userId)).build();
+    }
+
+    @GET
+    @Path("/{userId}/posts")
+    @Authenticated
+    public Response getUserPosts(@PathParam("userId") Long userId) {
+        return Response.ok(postService.getUserPosts(userId)).build();
+    }
 
     @GET
     @Authenticated

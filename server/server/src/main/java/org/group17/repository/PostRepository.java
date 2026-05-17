@@ -9,6 +9,19 @@ import java.util.List;
 @ApplicationScoped
 public class PostRepository implements PanacheRepository<Post> {
 
+    public List<Post> findByUserIdOrderByCreatedAtDesc(Long userId) {
+        return getEntityManager()
+                .createQuery("""
+                        select p
+                        from Post p
+                        left join fetch p.user
+                        where p.user.id = :userId
+                        order by p.createdAt desc, p.id desc
+                        """, Post.class)
+                .setParameter("userId", userId)
+                .getResultList();
+    }
+
     public List<Post> listFeedPosts() {
         return getEntityManager()
                 .createQuery("""
@@ -17,6 +30,19 @@ public class PostRepository implements PanacheRepository<Post> {
                         left join fetch p.user
                         order by p.createdAt desc, p.id desc
                         """, Post.class)
+                .getResultList();
+    }
+
+    public List<Post> searchByContent(String keyword) {
+        return getEntityManager()
+                .createQuery("""
+                        select p
+                        from Post p
+                        left join fetch p.user
+                        where LOWER(p.content) LIKE LOWER(CONCAT('%', :keyword, '%'))
+                        order by p.createdAt desc, p.id desc
+                        """, Post.class)
+                .setParameter("keyword", keyword)
                 .getResultList();
     }
 }

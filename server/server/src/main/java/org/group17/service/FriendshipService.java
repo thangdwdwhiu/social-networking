@@ -1,0 +1,154 @@
+package org.group17.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+import org.group17.dto.response.FeedAuthorResponse;
+import org.group17.dto.response.FriendRequestResponse;
+import org.group17.dto.response.FriendResponse;
+import org.group17.dto.response.NotificationResponse;
+import org.group17.entity.Friendship;
+import org.group17.entity.User;
+import org.group17.exception.AppException;
+import org.group17.exception.ErrorCode;
+import org.group17.repository.FriendshipRepository;
+import org.group17.repository.UserRepository;
+import org.group17.websocket.ConnectionRegistry;
+import org.jboss.logging.Logger;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+
+@ApplicationScoped
+public class FriendshipService {
+
+    private static final Logger LOG = Logger.getLogger(FriendshipService.class);
+
+    @Inject
+    FriendshipRepository friendshipRepository;
+
+    @Inject
+    UserRepository userRepository;
+
+    @Inject
+    NotificationService notificationService;
+
+    @Inject
+    ConnectionRegistry connectionRegistry;
+
+    @Inject
+    ObjectMapper objectMapper;
+
+    @Transactional
+    public List<FriendRequestResponse> getPendingRequests(Long userId) {
+        return friendshipRepository.findPendingRequests(userId).stream()
+                .map(f -> FriendRequestResponse.builder()
+                        .requesterId(f.getRequester().getId())
+                        .status(f.getStatus())
+                        .user(mapToAuthor(f.getRequester()))
+                        .build())
+                .toList();
+    }
+
+    @Transactional
+    public List<FriendResponse> getFriends(Long userId) {
+        return friendshipRepository.findAcceptedFriends(userId).stream()
+                .map(f -> {
+                    User friend = f.getRequester().getId().equals(userId) ? f.getAddressee() : f.getRequester();
+                    return FriendResponse.builder()
+                            .friendId(friend.getId())
+                            .user(mapToAuthor(friend))
+                            .build();
+                })
+                .toList();
+    }
+
+    @Transactional
+    public Map<String, Object> sendRequest(Long currentUserId, Long targetUserId) {
+        if (currentUserId.equals(targetUserId)) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Cannot send friend request to yourself");
+        }
+
+        User target = userRepository.findByIdOptional(targetUserId)
+                .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "User not found"));
+
+        User sender = userRepository.findByIdOptional(currentUserId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_SESSION));
+
+        friendshipRepository.findAnyBetween(currentUserId, targetUserId).ifPresent(f -> {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Friend request already exists");
+        });
+
+        Friendship friendship = Friendship.builder()
+                .requester(sender)
+                .addressee(target)
+                .status("pending")
+                .build();
+        friendshipRepository.persist(friendship);
+
+        notificationService.createNotification("friendRequest", target, sender, sender.getId());
+        broadcast(targetUserId, "friendRequest", null, sender, sender.getId());
+
+        return Map.of("success", true, "status", "pending");
+    }
+
+    @Transactional
+    public Map<String, Object> acceptRequest(Long currentUserId, Long requesterId) {
+        Friendship friendship = friendshipRepository.findByRequesterAndAddressee(requesterId, currentUserId)
+                .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "Friend request not found"));
+
+        if (!"pending".equals(friendship.getStatus())) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Friend request is not pending");
+        }
+
+        friendship.setStatus("accepted");
+
+        User currentUser = userRepository.findByIdOptional(currentUserId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_SESSION));
+
+        notificationService.createNotification("friendAccepted", friendship.getRequester(), currentUser, currentUserId);
+        broadcast(requesterId, "friendAccepted", null, currentUser, currentUserId);
+
+        return Map.of("success", true, "status", "accepted");
+    }
+
+    @Transactional
+    public Map<String, Object> deleteFriendship(Long currentUserId, Long targetUserId) {
+        Friendship friendship = friendshipRepository.findAnyBetween(currentUserId, targetUserId)
+                .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "Friendship not found"));
+
+        friendshipRepository.delete(friendship);
+
+        return Map.of("success", true);
+    }
+
+    private void broadcast(Long userId, String type, String content, User actor, Long targetId) {
+        try {
+            NotificationResponse event = NotificationResponse.builder()
+                    .type(type)
+                    .targetId(targetId)
+                    .isRead(false)
+                    .createdAt(OffsetDateTime.now())
+                    .actor(mapToAuthor(actor))
+                    .content(content)
+                    .build();
+            String json = objectMapper.writeValueAsString(event);
+            CompletableFuture.runAsync(() -> connectionRegistry.sendToUser(userId, json));
+        } catch (Exception e) {
+            LOG.error("Failed to broadcast " + type, e);
+        }
+    }
+
+    private FeedAuthorResponse mapToAuthor(User user) {
+        if (user == null) return null;
+        return FeedAuthorResponse.builder()
+                .id(user.getId())
+                .fullName(user.getFullName())
+                .avatarUrl(user.getAvatarUrl())
+                .build();
+    }
+
+}

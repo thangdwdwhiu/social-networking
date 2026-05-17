@@ -18,9 +18,21 @@ const getTypeInfo = (type: string) => {
         badge: "badge bg-info text-dark",
         icon: "bi-person-plus-fill text-info",
       };
-      case "new_post" :
+      case "newPost" :
           return {
         label: "Bài đăng mới",
+        badge: "badge bg-info text-dark",
+        icon: "bi-file-post",
+      };
+      case "chatMessage" :
+          return {
+        label: "Tin nhắn mới",
+        badge: "badge bg-info text-dark",
+        icon: "bi-file-post",
+      };
+      case "friendAccepted" :
+        return {
+        label: "đã chấp nhận lời mời kết bạn",
         badge: "badge bg-info text-dark",
         icon: "bi-file-post",
       };

@@ -1,13 +1,15 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { SocketEvent, SocketContextType, Notification, Actor } from '@/types/socket';
+import { SocketEvent, SocketContextType, Notification, Actor, ChatMessageResponse } from '@/types/socket';
 import notificationService from '@/services/notification.service';
 import { toast } from 'react-toastify';
 import getTypeInfo from '@/util/getTypeInfo';
 import getImageUrl from '@/util/getImageUrl';
 import { useRouter } from 'next/navigation';
 
+
+import { useAuth } from '@/context/AuthContext';
 
 // Hàm lấy token từ cookies dùng document.cookie
 const getTokenFromCookie = (): string | null => {
@@ -35,22 +37,41 @@ const SocketContext = createContext<SocketContextType>({
   messages: [],
   notifications: [],
   unreadNotifCount: 0,
+  unreadChatCount: 0,
+  lastChatMessage: null,
   emitEvent: () => { },
   resetNotifCount: () => { },
+  resetChatCount: () => { },
   setNotifications: () => { }
 });
 
 export const SocketProvider = ({ children }: { children: React.ReactNode, userId: string }) => {
   const [messages, setMessages] = useState<SocketEvent[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [unreadChatCount, setUnreadChatCount] = useState(0);
+  const [lastChatMessage, setLastChatMessage] = useState<any | null>(null);
   const [isConnected, setIsConnected] = useState(false);
   const navigate = useRouter();
+  const { currentUser } = useAuth();
+  
   // Tính unreadNotifCount từ notifications
   const unreadNotifCount = notifications.filter(n => !n.isRead).length;
 
   const ws = useRef<WebSocket | null>(null);
 
   useEffect(() => {
+    // Nếu không có currentUser thì ngắt kết nối Socket và dọn dẹp state
+    if (!currentUser) {
+      if (ws.current) {
+        ws.current.close();
+        ws.current = null;
+      }
+      setIsConnected(false);
+      setNotifications([]);
+      setMessages([]);
+      return;
+    }
+
     // Load notifications từ API khi component mount
     const loadNotifications = async () => {
       try {
@@ -63,7 +84,6 @@ export const SocketProvider = ({ children }: { children: React.ReactNode, userId
 
     loadNotifications();
 
-    const token = getTokenFromCookie();
     const finalUrl = `${process.env.NEXT_PUBLIC_WS_URL}`;
 
     ws.current = new WebSocket(finalUrl);
@@ -75,11 +95,11 @@ export const SocketProvider = ({ children }: { children: React.ReactNode, userId
 
     ws.current.onmessage = (event) => {
       try {
-        const incomingData = JSON.parse(event.data) as Record<string, unknown> & Partial<Notification & SocketEvent>;
+        const incomingData: ChatMessageResponse = JSON.parse(event.data) as Record<string, unknown> & Partial<Notification & SocketEvent>;
         console.log("📨 Socket received:", incomingData);
 
         // FIX: Bỏ điều kiện incomingData.id vì server trả về id là null
-        if ('actor' in incomingData && incomingData.actor && 'type' in incomingData && incomingData.type !== 'CHAT_MSG') {
+        if ('actor' in incomingData && incomingData.actor && 'type' in incomingData && incomingData.type !== 'CHAT_MSG' && incomingData.type !== 'chatMessage') {
 
           const notification: Notification = {
             // FIX: Cấp 1 id tạm thời bằng Date.now() nếu server trả về null để tránh lỗi React key
@@ -116,16 +136,46 @@ export const SocketProvider = ({ children }: { children: React.ReactNode, userId
           );
           console.log("✅ Notification added to list");
 
-        } else if ('type' in incomingData && incomingData.type === 'CHAT_MSG') {
-          const socketMsg: SocketEvent = {
-            type: incomingData.type as string,
-            targetId: incomingData.targetId as number,
-            content: incomingData.content as string,
-            senderName: incomingData.senderName as string,
-            avatarUrl: incomingData.avatarUrl as string,
-            timestamp: incomingData.timestamp as string,
-          };
-          setMessages((prev) => [...prev, socketMsg]);
+        } else if ('type' in incomingData && (incomingData.type === 'CHAT_MSG' || incomingData.type === 'chatMessage')) {
+          if (incomingData.type === 'chatMessage' && incomingData.data) {
+            setLastChatMessage(incomingData.data);
+          } else {
+            const socketMsg: SocketEvent = {
+              type: incomingData.type as string,
+              targetId: incomingData.targetId as number,
+              content: incomingData.content as string,
+              senderName: incomingData.senderName as string,
+              avatarUrl: incomingData.avatarUrl as string,
+              timestamp: incomingData.timestamp as string,
+            };
+            setMessages((prev) => [...prev, socketMsg]);
+          }
+
+          // Tăng biến đếm tin nhắn chưa đọc
+          console.log(incomingData)
+          if (!window.location.pathname.includes('/chat')) {
+            setUnreadChatCount(prev => prev + 1);
+            toast(
+              <div className="d-flex align-items-center gap-2" onClick={() => navigate.push(`/notifications`)}>
+                <img
+                  src={getImageUrl(incomingData.data.sender.avatarUrl)}
+                  alt=""
+                  width={40}
+                  height={40}
+                  style={{
+                    borderRadius: "50%",
+                    objectFit: "cover",
+                  }}
+                />
+
+                <div>
+                  <strong>{incomingData.data.sender.fullName}</strong>
+                  <div>{incomingData.data.content}</div>
+                  {/* <div>{t.label}</div> */}
+                </div>
+              </div>
+            );
+          }
         }
       } catch (e) {
         console.error("Lỗi parse dữ liệu Socket:", e);
@@ -142,7 +192,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode, userId
         ws.current.close();
       }
     };
-  }, []);
+  }, [currentUser, navigate]);
 
   const emitEvent = (type: string, payload: Partial<SocketEvent>) => {
     if (ws.current && ws.current.readyState === WebSocket.OPEN) {
@@ -163,6 +213,10 @@ export const SocketProvider = ({ children }: { children: React.ReactNode, userId
     }
   };
 
+  const resetChatCount = () => {
+    setUnreadChatCount(0);
+  };
+
   return (
     <SocketContext.Provider value={{
       isConnected,
@@ -170,8 +224,11 @@ export const SocketProvider = ({ children }: { children: React.ReactNode, userId
       notifications,
       setNotifications,
       unreadNotifCount,
+      unreadChatCount,
+      lastChatMessage,
       emitEvent,
-      resetNotifCount
+      resetNotifCount,
+      resetChatCount
     }}>
       {children}
     </SocketContext.Provider>

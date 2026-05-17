@@ -7,6 +7,7 @@ import { toast } from "react-toastify";
 import postService from "@/services/post.service";
 import { PostResponse } from "@/types/database";
 import { useAuth } from "@/context/AuthContext"; // Đảm bảo đường dẫn import này khớp với cấu trúc dự án của bạn
+import { useRouter } from "next/navigation";
 
 interface CreatePostProps {
   onPostCreated?: (newPost: PostResponse) => void;
@@ -20,11 +21,12 @@ export default function CreatePost({ onPostCreated }: CreatePostProps) {
   const [content, setContent] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const navigate  = useRouter();
 
   // Đánh dấu component đã render trên client
   useEffect(() => {
     setIsMounted(true);
-  }, []);
+  }, [currentUser]);
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -84,6 +86,7 @@ export default function CreatePost({ onPostCreated }: CreatePostProps) {
     <div className={styles.postCard}>
       <div className="d-flex align-items-center mb-3">
         <img
+          onClick={() => navigate.push(`profile/${currentUser.id}`)}
           src={avatarSrc}
           alt="Avatar"
           className={`${styles.avatar} me-2`}
