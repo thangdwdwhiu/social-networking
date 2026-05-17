@@ -27,7 +27,7 @@ export default function UserSearchItem({ user }: Props) {
       <div className="card-body d-flex align-items-center gap-3">
         <Link href={`/profile/${user.id}`}>
           <img
-            src={getImageUrl(user.avatarUrl) || "/avatar.jpg"}
+            src={user.avatarUrl ? getImageUrl(user.avatarUrl) : "/avatar.jpg"}
             alt={user.fullName}
             className="rounded-circle"
             style={{ width: "60px", height: "60px", objectFit: "cover" }}

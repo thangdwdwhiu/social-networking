@@ -30,3 +30,7 @@ quarkus:
     core-threads: 10
     max-threads: 50
     queue-size: 1000
+
+app:
+  cookie:
+    secure: false  # false = SameSite=Lax (cho dev localhost)

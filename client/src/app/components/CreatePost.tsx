@@ -86,7 +86,7 @@ export default function CreatePost({ onPostCreated }: CreatePostProps) {
     <div className={styles.postCard}>
       <div className="d-flex align-items-center mb-3">
         <img
-          onClick={() => navigate.push(`profile/${currentUser.id}`)}
+          onClick={() => navigate.push(`profile/${currentUser?.id}`)}
           src={avatarSrc}
           alt="Avatar"
           className={`${styles.avatar} me-2`}

@@ -45,7 +45,7 @@ const SocketContext = createContext<SocketContextType>({
   setNotifications: () => { }
 });
 
-export const SocketProvider = ({ children }: { children: React.ReactNode, userId: string }) => {
+export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   const [messages, setMessages] = useState<SocketEvent[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
@@ -95,7 +95,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode, userId
 
     ws.current.onmessage = (event) => {
       try {
-        const incomingData: ChatMessageResponse = JSON.parse(event.data) as Record<string, unknown> & Partial<Notification & SocketEvent>;
+        const incomingData = JSON.parse(event.data) as Record<string, unknown>;
         console.log(" Socket received:", incomingData);
 
         if ('type' in incomingData && incomingData.type === 'logout') {
@@ -125,7 +125,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode, userId
           toast(
             <div className="d-flex align-items-center gap-2" onClick={() => navigate.push(`/notifications`)}>
               <img
-                src={getImageUrl(notification.actor.avatarUrl)}
+                src={notification?.actor?.avatarUrl ? getImageUrl(notification.actor.avatarUrl) : "/avatar.jpg"}
                 alt=""
                 width={40}
                 height={40}
@@ -161,10 +161,11 @@ export const SocketProvider = ({ children }: { children: React.ReactNode, userId
           console.log(incomingData)
           if (!window.location.pathname.includes('/chat')) {
             setUnreadChatCount(prev => prev + 1);
+            const data = incomingData.data as any;
             toast(
               <div className="d-flex align-items-center gap-2" onClick={() => navigate.push(`/notifications`)}>
                 <img
-                  src={getImageUrl(incomingData.data.sender.avatarUrl)}
+                  src={data.sender.avatarUrl ? getImageUrl(data.sender.avatarUrl) : "/avatar.jpg"}
                   alt=""
                   width={40}
                   height={40}
@@ -175,8 +176,8 @@ export const SocketProvider = ({ children }: { children: React.ReactNode, userId
                 />
 
                 <div>
-                  <strong>{incomingData.data.sender.fullName}</strong>
-                  <div>{incomingData.data.content}</div>
+                  <strong>{data.sender.fullName}</strong>
+                  <div>{data.content}</div>
                   {/* <div>{t.label}</div> */}
                 </div>
               </div>

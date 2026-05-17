@@ -1,4 +1,5 @@
 // src/types/socket.ts
+import { Dispatch, SetStateAction } from 'react';
 
 export interface Actor {
   id: number;
@@ -8,7 +9,7 @@ export interface Actor {
 
 export interface Notification {
   id: number;
-  type: "like" | "comment" | "friendRequest";
+  type: "like" | "comment" | "friendRequest" | "NEW_POST";
   targetId: number;
   isRead: boolean;
   createdAt: string;
@@ -34,7 +35,7 @@ export interface SocketContextType {
   emitEvent: (type: string, payload: Partial<SocketEvent>) => void;
   resetNotifCount: () => void;
   resetChatCount: () => void;
-  setNotifications: unknown;
+  setNotifications: Dispatch<SetStateAction<Notification[]>>;
 }
 export interface ChatMessageResponse {
   data: {

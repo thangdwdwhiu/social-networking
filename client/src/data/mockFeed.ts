@@ -34,13 +34,13 @@ export const mockPostResponses: PostResponse[] = [
       avatarUrl: "https://ui-avatars.com/api/?name=Thắng+Đào&background=0D8ABC&color=fff"
     },
     likes: [
-      { user_id: 2 }
+      { userId: 2 }
     ],
     comments: [
       {
         id: 1,
         content: "Đợi tí tui chạy ra ngay!",
-        created_at: "2026-05-12T10:35:00Z",
+        createdAt: "2026-05-12T10:35:00Z",
         author: {
           id: 2,
           fullName: "Nguyễn Văn A",

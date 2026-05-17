@@ -12,7 +12,9 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.NewCookie;
+import jakarta.ws.rs.core.NewCookie.SameSite;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.group17.dto.request.ChangePasswordRequest;
 import org.group17.dto.request.CreateUserRequest;
 import org.group17.dto.request.LoginUserRequest;
@@ -51,6 +53,9 @@ public class UserController {
 
     @Inject
     PostService postService;
+
+    @ConfigProperty(name = "app.cookie.secure", defaultValue = "false")
+    boolean cookieSecure;
 
     @GET
     @Path("/{userId}")
@@ -157,25 +162,27 @@ public class UserController {
     }
 
     private NewCookie buildAuthCookie(String token) {
+        SameSite sameSite = cookieSecure ? SameSite.NONE : SameSite.LAX;
 
         return new NewCookie.Builder(AUTH_COOKIE_NAME)
                 .value(token)
                 .path(AUTH_COOKIE_PATH)
                 .httpOnly(true)
-                .secure(false) // localhost để false
-                .sameSite(NewCookie.SameSite.LAX)
+                .secure(cookieSecure)
+                .sameSite(sameSite)
                 .maxAge(userService.getSessionCookieMaxAge())
                 .build();
     }
 
     private NewCookie expireAuthCookie() {
+        SameSite sameSite = cookieSecure ? SameSite.NONE : SameSite.LAX;
 
         return new NewCookie.Builder(AUTH_COOKIE_NAME)
                 .value("")
                 .path(AUTH_COOKIE_PATH)
                 .httpOnly(true)
-                .secure(false)
-                .sameSite(NewCookie.SameSite.LAX)
+                .secure(cookieSecure)
+                .sameSite(sameSite)
                 .maxAge(0)
                 .build();
     }

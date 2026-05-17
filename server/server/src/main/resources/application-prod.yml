@@ -30,3 +30,9 @@ quarkus:
     core-threads: 10
     max-threads: 50
     queue-size: 1000
+
+app:
+  cookie:
+    # true = SameSite=None, Secure=true (cho production HTTPS cross-domain)
+    # false = SameSite=Lax, Secure=false (cho dev localhost)
+    secure: true

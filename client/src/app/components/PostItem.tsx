@@ -20,8 +20,7 @@ export default function PostItem({ postData }: PostItemProps) {
   const [comments, setComments] = useState(postData.comments);
   const [showComments, setShowComments] = useState(false);
   const [commentText, setCommentText] = useState("");
-  const navigate  = useRouter();
-
+  const navigate = useRouter();
 
   // lấy user từ localStorage
   useEffect(() => {
@@ -41,9 +40,7 @@ export default function PostItem({ postData }: PostItemProps) {
   const handleLike = async (postId: number) => {
     if (!currentUser) return;
 
-    const isLiked = likes.some(
-      (like) => like.userId === currentUser.id
-    );
+    const isLiked = likes.some((like) => like.userId === currentUser.id);
 
     try {
       if (isLiked) {
@@ -57,10 +54,7 @@ export default function PostItem({ postData }: PostItemProps) {
         // LIKE
         await postService.like(postId);
 
-        setLikes((prev) => [
-          ...prev,
-          { userId: currentUser.id },
-        ]);
+        setLikes((prev) => [...prev, { userId: currentUser.id }]);
       }
     } catch (err: any) {
       toast.error(err?.message || "Có lỗi xảy ra khi like");
@@ -77,7 +71,7 @@ export default function PostItem({ postData }: PostItemProps) {
     const newComment = {
       id: Date.now(),
       content: commentText,
-      created_at: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
       author: {
         id: currentUser.id,
         fullName: currentUser.fullName,
@@ -86,13 +80,12 @@ export default function PostItem({ postData }: PostItemProps) {
     };
 
     try {
-    await postService.comment(commentText, postData.id);
-  setComments((prev) => [...prev, newComment]);
-    setCommentText("");
-    }
-    catch (err) {
-      toast.error(err.message)
-      console.log(err)
+      await postService.comment(commentText, postData.id);
+      setComments((prev) => [...prev, newComment]);
+      setCommentText("");
+    } catch (err: any) { 
+      toast.error(err?.message || "Có lỗi xảy ra khi bình luận");
+      console.log(err);
     }
   };
 
@@ -103,13 +96,21 @@ export default function PostItem({ postData }: PostItemProps) {
       {/* Header */}
       <div className="d-flex align-items-center mb-3">
         <img
-        onClick={() => navigate.push(`profile/${postData.author.id}`)}
-          src={getImageUrl(postData.author.avatarUrl) ?? "/avatar.jpg"}
+          onClick={() => navigate.push(`profile/${postData.author.id}`)}
+          // ✅ Đã fix: Kiểm tra null trước khi gọi hàm getImageUrl
+          src={postData.author.avatarUrl ? getImageUrl(postData.author.avatarUrl) : "/avatar.jpg"}
           alt="Avatar"
           className={`${styles.avatar} me-2`}
+          style={{ cursor: "pointer" }}
         />
         <div>
-          <h6 className="mb-0 fw-bold">{postData.author.fullName}</h6>
+          <h6 
+            className="mb-0 fw-bold" 
+            style={{ cursor: "pointer" }}
+            onClick={() => navigate.push(`profile/${postData.author.id}`)}
+          >
+            {postData.author.fullName}
+          </h6>
           <small className="text-muted">{timeString}</small>
         </div>
       </div>
@@ -153,9 +154,7 @@ export default function PostItem({ postData }: PostItemProps) {
         >
           <i
             className={`bi ${
-              hasLiked
-                ? "bi-hand-thumbs-up-fill"
-                : "bi-hand-thumbs-up"
+              hasLiked ? "bi-hand-thumbs-up-fill" : "bi-hand-thumbs-up"
             } me-2`}
           ></i>
           Thích
@@ -176,47 +175,46 @@ export default function PostItem({ postData }: PostItemProps) {
           {comments.map((comment) => (
             <div key={comment.id} className="d-flex mb-3">
               <img
-                src={
-                  getImageUrl(comment.author.avatarUrl) ||
-                  "/avatar.jpg"
-                }
+                // ✅ Đã fix: Kiểm tra null trước khi gọi hàm
+                src={comment.author.avatarUrl ? getImageUrl(comment.author.avatarUrl) : "/avatar.jpg"}
                 className={`${styles.avatar} me-2`}
-                style={{ width: "32px", height: "32px" }}
+                style={{ width: "32px", height: "32px", cursor: "pointer" }}
+                onClick={() => navigate.push(`profile/${comment.author.id}`)}
                 alt=""
               />
               <div className={styles.commentBox}>
                 <strong
                   className="d-block text-dark"
-                  style={{ fontSize: "0.85rem" }}
+                  style={{ fontSize: "0.85rem", cursor: "pointer" }}
+                  onClick={() => navigate.push(`profile/${comment.author.id}`)}
                 >
                   {comment.author.fullName}
                 </strong>
-                <span style={{ fontSize: "0.9rem" }}>
-                  {comment.content}
-                </span>
+                <span style={{ fontSize: "0.9rem" }}>{comment.content}</span>
               </div>
             </div>
           ))}
 
           <form onSubmit={handleComment} className="d-flex mt-2">
             <img
-              src={
-                getImageUrl(currentUser?.avatarUrl) || "/avatar.jpg"
-              }
+              // ✅ Đã fix: Kiểm tra null trước khi gọi hàm
+              src={currentUser?.avatarUrl ? getImageUrl(currentUser.avatarUrl) : "/avatar.jpg"}
               className={`${styles.avatar} me-2`}
               style={{ width: "32px", height: "32px" }}
               alt=""
             />
 
             <div className="input-group">
-                          <input
-              type="text"
-              className={`form-control ${styles.createInput} flex-fill`}
-              placeholder="Viết bình luận..."
-              value={commentText}
-              onChange={(e) => setCommentText(e.target.value)}
-            />
-            <button className="btn input-group-text"><i className="bi bi-send  text-primary"></i></button>
+              <input
+                type="text"
+                className={`form-control ${styles.createInput} flex-fill`}
+                placeholder="Viết bình luận..."
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+              />
+              <button className="btn input-group-text" type="submit">
+                <i className="bi bi-send text-primary"></i>
+              </button>
             </div>
           </form>
         </div>
