@@ -5,7 +5,7 @@ node_modules/
 .env
 
 # Java / Quarkus
-target/
+# target/
 *.log
 .env
 

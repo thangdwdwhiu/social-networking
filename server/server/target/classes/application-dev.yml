@@ -1,0 +1,32 @@
+quarkus:
+  http:
+    port: ${PORT:8080}
+    cors:
+
+      enabled: true
+      origins: ${CORS_ORIGINS:http://localhost:3000}
+      methods: "GET,PUT,POST,DELETE,OPTIONS"
+      headers: "Content-Type,Authorization,X-Requested-With"
+      expose-headers: "Content-Type,Authorization"
+      allow-credentials: true
+      max-age: 86400
+
+
+  datasource:
+    db-kind: postgresql
+    username: ${DB_USER:postgres}
+    password: ${DB_PASS:07122005}
+    jdbc:
+      url: ${DB_URL:jdbc:postgresql://localhost:5432/social_network}
+
+  hibernate-orm:
+    database:
+      generation: update
+    sql-load-script: import.sql
+    log:
+      sql: false
+
+  thread-pool:
+    core-threads: 10
+    max-threads: 50
+    queue-size: 1000
