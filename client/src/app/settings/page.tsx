@@ -8,6 +8,7 @@ import authService, { Session } from "@/services/auth.service";
 import getImageUrl from "@/util/getImageUrl";
 import styles from "./settings.module.css";
 import { formatDateToVietnam } from "@/util/formatDate";
+import { CLIENT_AUTH_COOKIE, LEGACY_AUTH_COOKIE, getExpiredCookieHeader } from "@/lib/authCookies";
 
 export default function SettingsPage() {
   const router = useRouter();
@@ -139,7 +140,8 @@ export default function SettingsPage() {
     } catch (error) {
       console.error(error);
     } finally {
-      document.cookie = "token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+      document.cookie = getExpiredCookieHeader(CLIENT_AUTH_COOKIE);
+      document.cookie = getExpiredCookieHeader(LEGACY_AUTH_COOKIE);
       localStorage.removeItem("user");
       localStorage.removeItem("token");
       setCurrentUser(null);

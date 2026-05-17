@@ -4,18 +4,16 @@ import { useState } from 'react';
 import { toast } from 'react-toastify';
 import styles from '../auth.module.css';
 import authService from '@/services/auth.service';
-import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
+import { getClientAuthCookieHeader } from '@/lib/authCookies';
 
 interface LoginFormProps {
   onSwitchToRegister: () => void;
 }
-const baseUrl = process.env.NEXT_PUBLIC_API_URL;
 export default function LoginForm({ onSwitchToRegister }: LoginFormProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const navigate = useRouter();
   const { setCurrentUser } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -23,10 +21,9 @@ export default function LoginForm({ onSwitchToRegister }: LoginFormProps) {
     setLoading(true);
 
     try {
-      const data: any = await authService.login({email, password})
+      const data = await authService.login({email, password})
       localStorage.setItem("user", JSON.stringify(data.user));
-      // Set a dummy cookie for Next.js middleware to allow access
-      document.cookie = "token=true; path=/; max-age=604800"; // 7 days
+      document.cookie = getClientAuthCookieHeader();
       setCurrentUser(data.user);
       window.location.href = "/";
 

@@ -9,6 +9,7 @@ import getImageUrl from "@/util/getImageUrl";
 import authService from "@/services/auth.service";
 import { useSocket } from "@/context/SocketContext";
 import { useAuth } from "@/context/AuthContext";
+import { CLIENT_AUTH_COOKIE, LEGACY_AUTH_COOKIE, getExpiredCookieHeader } from "@/lib/authCookies";
 
 export default function Navbar() {
   const navigate = useRouter();
@@ -45,7 +46,8 @@ export default function Navbar() {
         console.error("Logout API failed", error);
       }
       setCurrentUser(null);
-      document.cookie = "token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+      document.cookie = getExpiredCookieHeader(CLIENT_AUTH_COOKIE);
+      document.cookie = getExpiredCookieHeader(LEGACY_AUTH_COOKIE);
       navigate.push("/auth")
       localStorage.removeItem("user");
       localStorage.removeItem("token");

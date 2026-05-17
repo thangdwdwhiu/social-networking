@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import authService from "@/services/auth.service";
+import { CLIENT_AUTH_COOKIE, LEGACY_AUTH_COOKIE, getExpiredCookieHeader } from "@/lib/authCookies";
 
 type ApiOptions = RequestInit & {
   cookie?: string;
@@ -52,6 +53,8 @@ const api = async <T>(
         }
         localStorage.removeItem("user");
         localStorage.removeItem("token");
+        document.cookie = getExpiredCookieHeader(CLIENT_AUTH_COOKIE);
+        document.cookie = getExpiredCookieHeader(LEGACY_AUTH_COOKIE);
         window.location.href = "/auth?clear=1";
         return new Promise(() => {});
       } else {

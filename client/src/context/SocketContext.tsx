@@ -7,6 +7,7 @@ import { toast } from 'react-toastify';
 import getTypeInfo from '@/util/getTypeInfo';
 import getImageUrl from '@/util/getImageUrl';
 import { useRouter } from 'next/navigation';
+import { CLIENT_AUTH_COOKIE, LEGACY_AUTH_COOKIE, getExpiredCookieHeader } from '@/lib/authCookies';
 
 
 import { useAuth } from '@/context/AuthContext';
@@ -102,6 +103,8 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
           console.log("🔴 [Socket] Received logout event from server");
           localStorage.removeItem("user");
           localStorage.removeItem("token");
+          document.cookie = getExpiredCookieHeader(CLIENT_AUTH_COOKIE);
+          document.cookie = getExpiredCookieHeader(LEGACY_AUTH_COOKIE);
           window.location.href = "/auth?clear=1";
           return;
         }

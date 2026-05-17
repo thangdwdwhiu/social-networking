@@ -1,4 +1,5 @@
 import api from "@/lib/api";
+import { User } from "@/types/database";
 
 export interface Session {
   id: number;
@@ -8,9 +9,13 @@ export interface Session {
   isCurrentDevice: boolean;
 }
 
+export interface LoginResponse {
+    user: User;
+}
+
 class AuthService {
-    async login(payload: unknown) {
-        return api("/users/login", {
+    async login(payload: unknown): Promise<LoginResponse> {
+        return api<LoginResponse>("/users/login", {
             method: "POST",
             body: JSON.stringify(payload)
         });
