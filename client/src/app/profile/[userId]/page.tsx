@@ -4,11 +4,15 @@ import React, { useEffect, useState, use } from "react";
 import styles from "./profile.module.css";
 import userService, { UserProfileResponse } from "@/services/user.service";
 import friendshipsService from "@/services/friendships.service";
-import { PostResponse } from "@/types/database";
+import { PostResponse, User } from "@/types/database";
 import PostItem from "@/app/components/PostItem";
 import getImageUrl from "@/util/getImageUrl";
 import { toast } from "react-toastify";
 import { useRouter } from "next/navigation";
+
+const getErrorMessage = (error: unknown, fallback: string) => {
+  return error instanceof Error ? error.message : fallback;
+};
 
 export default function ProfilePage({ params }: { params: Promise<{ userId: string }> }) {
   const resolvedParams = use(params);
@@ -18,7 +22,7 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
   const [profile, setProfile] = useState<UserProfileResponse | null>(null);
   const [posts, setPosts] = useState<PostResponse[]>([]);
   const [loading, setLoading] = useState(true);
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
 
   useEffect(() => {
     const userJson = localStorage.getItem("user");
@@ -39,8 +43,8 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
         ]);
         setProfile(profileData);
         setPosts(postsData);
-      } catch (error: any) {
-        toast.error(error.message || "Lỗi khi tải thông tin người dùng");
+      } catch (error) {
+        toast.error(getErrorMessage(error, "Lỗi khi tải thông tin người dùng"));
       } finally {
         setLoading(false);
       }
@@ -54,6 +58,16 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
   const handleCopyLink = () => {
     navigator.clipboard.writeText(window.location.href);
     toast.success("Đã sao chép liên kết trang cá nhân!");
+  };
+
+  const handlePostDeleted = (postId: number) => {
+    setPosts((prev) => prev.filter((post) => post.id !== postId));
+  };
+
+  const handlePostUpdated = (postId: number, content: string) => {
+    setPosts((prev) =>
+      prev.map((post) => (post.id === postId ? { ...post, content } : post))
+    );
   };
 
   const handleFriendAction = async () => {
@@ -73,8 +87,8 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
         setProfile({ ...profile, friendshipStatus: "none" });
         toast.info("Đã hủy kết bạn");
       }
-    } catch (error: any) {
-      toast.error(error.message || "Có lỗi xảy ra");
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Có lỗi xảy ra"));
     }
   };
 
@@ -155,7 +169,14 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
       <h4 className="mb-4">Bài viết</h4>
       <div className={styles.timeline}>
         {posts.length > 0 ? (
-          posts.map((post) => <PostItem key={post.id} postData={post} />)
+          posts.map((post) => (
+            <PostItem
+              key={post.id}
+              postData={post}
+              onPostDeleted={handlePostDeleted}
+              onPostUpdated={handlePostUpdated}
+            />
+          ))
         ) : (
           <div className={styles.emptyState}>
             <i className="bi bi-journal-x"></i>

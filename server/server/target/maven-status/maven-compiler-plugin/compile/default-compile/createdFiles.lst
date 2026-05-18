@@ -27,6 +27,7 @@ org\group17\dto\response\FeedAuthorResponse.class
 org\group17\service\CloudinaryService$MultipartBody.class
 org\group17\dto\request\CreateChatGroupRequest.class
 org\group17\dto\response\SessionResponse$SessionResponseBuilder.class
+org\group17\dto\response\ActionMessageResponse$ActionMessageResponseBuilder.class
 org\group17\dto\response\AvatarUpdateResponse.class
 org\group17\dto\response\ChatMessageResponse.class
 org\group17\entity\Message.class
@@ -83,6 +84,7 @@ org\group17\dto\response\FriendRequestResponse$FriendRequestResponseBuilder.clas
 org\group17\entity\Notification$NotificationBuilder.class
 org\group17\dto\response\FeedAuthorResponse$FeedAuthorResponseBuilder.class
 org\group17\security\AuthenticatedSession.class
+org\group17\dto\request\UpdatePostRequest.class
 org\group17\dto\response\ProfileResponse.class
 org\group17\entity\GroupMember.class
 org\group17\entity\Friendship.class
@@ -101,6 +103,7 @@ org\group17\dto\response\FriendRequestResponse.class
 org\group17\entity\User$UserBuilder.class
 org\group17\security\CurrentUser.class
 org\group17\entity\Session.class
+org\group17\dto\response\PostUpdateResponse.class
 org\group17\controller\PostController.class
 org\group17\service\CloudinaryService$CloudinaryConfig.class
 org\group17\dto\response\PasswordChangeResponse.class
@@ -114,8 +117,10 @@ org\group17\entity\Comment.class
 org\group17\dto\response\PostLikeActionResponse.class
 org\group17\controller\PostLikeController.class
 org\group17\dto\response\FeedLikeResponse$FeedLikeResponseBuilder.class
+org\group17\dto\response\PostUpdateResponse$PostUpdateResponseBuilder.class
 org\group17\controller\AuthController.class
 org\group17\dto\response\FriendResponse.class
 org\group17\dto\response\SessionResponse.class
 org\group17\entity\GroupMember$GroupMemberBuilder.class
 org\group17\service\SearchService.class
+org\group17\dto\response\ActionMessageResponse.class

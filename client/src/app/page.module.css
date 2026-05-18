@@ -63,3 +63,122 @@
   display: inline-block;
   max-width: 100%;
 }
+
+.postOwnerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-left: 12px;
+}
+
+.postActionTextButton {
+  border: 0;
+  background: transparent;
+  color: #65676b;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.postActionTextButton:hover:not(:disabled) {
+  background-color: #f0f2f5;
+  color: #1877f2;
+}
+
+.postActionTextButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.dangerAction {
+  color: #dc3545;
+}
+
+.dangerAction:hover:not(:disabled) {
+  color: #b02a37;
+}
+
+.editPostForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.editPostTextarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 86px;
+  border: 1px solid #d8dadf;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font: inherit;
+}
+
+.editPostTextarea:focus {
+  border-color: #1877f2;
+  box-shadow: 0 0 0 3px rgba(24, 119, 242, 0.12);
+  outline: none;
+}
+
+.editPostActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.commentRow {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+}
+
+.commentContentArea {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.deleteCommentButton {
+  border: 0;
+  background: transparent;
+  color: #dc3545;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 2px 4px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s ease, visibility 0.15s ease;
+  white-space: nowrap;
+}
+
+.commentRow:hover .deleteCommentButton,
+.deleteCommentButton:focus-visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.deleteCommentButton:hover:not(:disabled) {
+  color: #b02a37;
+  text-decoration: underline;
+}
+
+.deleteCommentButton:disabled {
+  cursor: not-allowed;
+  opacity: 1;
+  visibility: visible;
+}
+
+@media (max-width: 575.98px) {
+  .postOwnerActions {
+    width: 100%;
+    margin: 8px 0 0;
+    justify-content: flex-start;
+  }
+}

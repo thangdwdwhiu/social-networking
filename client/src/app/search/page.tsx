@@ -9,6 +9,10 @@ import UserSearchItem from "./components/UserSearchItem";
 import styles from "./search.module.css";
 import { toast } from "react-toastify";
 
+const getErrorMessage = (error: unknown, fallback: string) => {
+  return error instanceof Error ? error.message : fallback;
+};
+
 function SearchContent() {
   const searchParams = useSearchParams();
   const q = searchParams.get("q") || "";
@@ -17,6 +21,16 @@ function SearchContent() {
   const [users, setUsers] = useState<SearchUserResponse[]>([]);
   const [posts, setPosts] = useState<PostResponse[]>([]);
   const [loading, setLoading] = useState(false);
+
+  const handlePostDeleted = (postId: number) => {
+    setPosts((prev) => prev.filter((post) => post.id !== postId));
+  };
+
+  const handlePostUpdated = (postId: number, content: string) => {
+    setPosts((prev) =>
+      prev.map((post) => (post.id === postId ? { ...post, content } : post))
+    );
+  };
 
   useEffect(() => {
     if (!q) return;
@@ -31,8 +45,8 @@ function SearchContent() {
           const data = await searchService.searchPosts(q);
           setPosts(data);
         }
-      } catch (error: any) {
-        toast.error(error.message || "Có lỗi xảy ra khi tìm kiếm");
+      } catch (error) {
+        toast.error(getErrorMessage(error, "Có lỗi xảy ra khi tìm kiếm"));
       } finally {
         setLoading(false);
       }
@@ -45,7 +59,7 @@ function SearchContent() {
     <div className={styles.container}>
       <h3 className={styles.header}>
         <i className="bi bi-search me-2"></i>
-        Kết quả tìm kiếm cho: <span className="text-dark">"{q}"</span>
+        Kết quả tìm kiếm cho: <span className="text-dark">&quot;{q}&quot;</span>
       </h3>
 
       {/* Tabs */}
@@ -99,7 +113,12 @@ function SearchContent() {
             <div className="row justify-content-center">
               <div className="col-12 col-md-8">
                 {posts.map((post) => (
-                  <PostItem key={post.id} postData={post} />
+                  <PostItem
+                    key={post.id}
+                    postData={post}
+                    onPostDeleted={handlePostDeleted}
+                    onPostUpdated={handlePostUpdated}
+                  />
                 ))}
               </div>
             </div>

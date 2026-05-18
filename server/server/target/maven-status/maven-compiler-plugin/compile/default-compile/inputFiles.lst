@@ -15,6 +15,8 @@ D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\requ
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\request\LoginUserRequest.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\request\UpdateBioRequest.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\request\UpdateNameRequest.java
+D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\request\UpdatePostRequest.java
+D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\ActionMessageResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\AuthResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\AvatarUpdateResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\BioUpdateResponse.java
@@ -32,6 +34,7 @@ D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\resp
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\NotificationResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\PasswordChangeResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\PostLikeActionResponse.java
+D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\PostUpdateResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\ProfileResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\SearchUserResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\SessionActionResponse.java

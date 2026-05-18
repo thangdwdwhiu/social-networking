@@ -109,7 +109,7 @@ export default function Navbar() {
       <div className="container-fluid">
         <Link className="navbar-brand" href="/">
           <i className="bi bi-globe-asia-australia text-primary me-3"></i>
-          Mạng xã hội mini
+            WEB VIP
         </Link>
 
         <div className={styles.searchContainer}>

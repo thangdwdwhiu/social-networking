@@ -6,6 +6,7 @@ import jakarta.ws.rs.BeanParam;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -14,6 +15,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.group17.dto.request.CreateCommentRequest;
 import org.group17.dto.request.CreatePostRequest;
+import org.group17.dto.request.UpdatePostRequest;
 import org.group17.dto.response.FeedPostResponse;
 import org.group17.security.Authenticated;
 import org.group17.security.CurrentUser;
@@ -51,6 +53,23 @@ public class PostController {
         );
 
         return Response.ok(post).build();
+    }
+
+    @PATCH
+    @Path("/{postId}")
+    @Authenticated
+    public Response updatePost(
+            @PathParam("postId") Long postId,
+            @Valid UpdatePostRequest request
+    ) {
+        return Response.ok(postService.updatePostContent(postId, currentUser.getUserId(), request.getContent())).build();
+    }
+
+    @DELETE
+    @Path("/{postId}")
+    @Authenticated
+    public Response deletePost(@PathParam("postId") Long postId) {
+        return Response.ok(postService.deletePost(postId, currentUser.getUserId())).build();
     }
 
     @POST

@@ -45,4 +45,11 @@ public class LikeRepository implements PanacheRepository<Like> {
                 .setParameter("posts", posts)
                 .getResultList();
     }
+
+    public int deleteByPostId(Long postId) {
+        return getEntityManager()
+                .createQuery("delete from Like l where l.post.id = :postId")
+                .setParameter("postId", postId)
+                .executeUpdate();
+    }
 }

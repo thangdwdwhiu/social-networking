@@ -3,12 +3,13 @@ package org.group17.service;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
-import org.group17.dto.response.CommentActionResponse;
+import org.group17.dto.response.ActionMessageResponse;
 import org.group17.dto.response.FeedAuthorResponse;
 import org.group17.dto.response.FeedCommentResponse;
 import org.group17.dto.response.FeedLikeResponse;
 import org.group17.dto.response.FeedPostResponse;
 import org.group17.dto.response.PostLikeActionResponse;
+import org.group17.dto.response.PostUpdateResponse;
 import org.group17.entity.Comment;
 import org.group17.entity.Like;
 import org.group17.entity.Post;
@@ -206,6 +207,7 @@ public class PostService {
                     .build();
 
             likeRepository.persist(like);
+            notifyPostOwner(post, user, "like", null);
         }
 
         return PostLikeActionResponse.builder()
@@ -229,6 +231,39 @@ public class PostService {
     }
 
     @Transactional
+    public PostUpdateResponse updatePostContent(Long postId, Long userId, String content) {
+        Long authenticatedUserId = requireAuthenticatedUserId(userId);
+        Post post = findPostOrThrow(postId);
+        requirePostOwner(post, authenticatedUserId);
+
+        String normalizedContent = normalizePostContent(content);
+        post.setContent(normalizedContent);
+        postRepository.persist(post);
+
+        return PostUpdateResponse.builder()
+                .success(true)
+                .id(post.getId())
+                .content(post.getContent())
+                .build();
+    }
+
+    @Transactional
+    public ActionMessageResponse deletePost(Long postId, Long userId) {
+        Long authenticatedUserId = requireAuthenticatedUserId(userId);
+        Post post = findPostOrThrow(postId);
+        requirePostOwner(post, authenticatedUserId);
+
+        likeRepository.deleteByPostId(postId);
+        commentRepository.deleteByPostId(postId);
+        postRepository.delete(post);
+
+        return ActionMessageResponse.builder()
+                .success(true)
+                .message("\u0110\u00e3 x\u00f3a b\u00e0i vi\u1ebft th\u00e0nh c\u00f4ng")
+                .build();
+    }
+
+    @Transactional
     public FeedCommentResponse createComment(Long postId, Long userId, String content) {
         Long authenticatedUserId = requireAuthenticatedUserId(userId);
         Post post = findPostOrThrow(postId);
@@ -243,11 +278,13 @@ public class PostService {
         commentRepository.persist(comment);
         commentRepository.flush();
 
+        notifyPostOwner(post, user, "comment", comment.getContent());
+
         return mapToComment(comment);
     }
 
     @Transactional
-    public CommentActionResponse deleteComment(Long postId, Long commentId, Long userId) {
+    public ActionMessageResponse deleteComment(Long postId, Long commentId, Long userId) {
         Long authenticatedUserId = requireAuthenticatedUserId(userId);
         findPostOrThrow(postId);
 
@@ -261,9 +298,9 @@ public class PostService {
 
         commentRepository.delete(comment);
 
-        return CommentActionResponse.builder()
+        return ActionMessageResponse.builder()
                 .success(true)
-                .action("deleted")
+                .message("\u0110\u00e3 x\u00f3a b\u00ecnh lu\u1eadn th\u00e0nh c\u00f4ng")
                 .build();
     }
 
@@ -281,6 +318,13 @@ public class PostService {
         }
 
         return content.trim();
+    }
+
+    private void requirePostOwner(Post post, Long userId) {
+        User postOwner = post.getUser();
+        if (postOwner == null || !userId.equals(postOwner.getId())) {
+            throw new AppException(ErrorCode.POST_MODIFY_FORBIDDEN);
+        }
     }
 
     private String storePostImage(Long userId, FileUpload image) {
@@ -305,6 +349,37 @@ public class PostService {
                 && image.fileName() != null
                 && !image.fileName().isBlank()
                 && image.size() > 0;
+    }
+
+    private void notifyPostOwner(Post post, User actor, String type, String content) {
+        User postOwner = post.getUser();
+        if (postOwner == null
+                || postOwner.getId() == null
+                || actor == null
+                || actor.getId() == null
+                || postOwner.getId().equals(actor.getId())) {
+            return;
+        }
+
+        var notification = notificationService.createNotification(type, postOwner, actor, post.getId());
+
+        NotificationResponse event = NotificationResponse.builder()
+                .id(notification.getId())
+                .type(type)
+                .targetId(post.getId())
+                .isRead(false)
+                .createdAt(OffsetDateTime.now())
+                .actor(mapToAuthor(actor))
+                .content(content)
+                .build();
+
+        try {
+            String json = objectMapper.writeValueAsString(event);
+            Long ownerId = postOwner.getId();
+            CompletableFuture.runAsync(() -> connectionRegistry.sendToUser(ownerId, json));
+        } catch (Exception exception) {
+            LOG.error("Failed to broadcast " + type + " notification", exception);
+        }
     }
 
     private String sanitizeFileName(String fileName) {

@@ -84,7 +84,8 @@ public class NotificationService {
                 .targetId(targetId)
                 .isRead(false)
                 .build();
-        notification.persist();
+        notificationRepository.persist(notification);
+        notificationRepository.flush();
         return notification;
     }
 

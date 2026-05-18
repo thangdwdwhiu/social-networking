@@ -13,6 +13,7 @@ public enum ErrorCode {
     INVALID_SESSION(Response.Status.UNAUTHORIZED, "INVALID_SESSION", "Invalid session"),
     SESSION_EXPIRED(Response.Status.UNAUTHORIZED, "SESSION_EXPIRED", "Session expired"),
     POST_NOT_FOUND(Response.Status.NOT_FOUND, "POST_NOT_FOUND", "Post not found"),
+    POST_MODIFY_FORBIDDEN(Response.Status.FORBIDDEN, "POST_MODIFY_FORBIDDEN", "You can modify only your own post"),
     COMMENT_NOT_FOUND(Response.Status.NOT_FOUND, "COMMENT_NOT_FOUND", "Comment not found"),
     COMMENT_DELETE_FORBIDDEN(Response.Status.FORBIDDEN, "COMMENT_DELETE_FORBIDDEN", "You can delete only your own comment"),
     OLD_PASSWORD_INCORRECT(Response.Status.BAD_REQUEST, "OLD_PASSWORD_INCORRECT", "Mật khẩu cũ không đúng"),

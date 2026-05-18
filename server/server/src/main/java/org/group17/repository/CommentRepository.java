@@ -42,4 +42,11 @@ public class CommentRepository implements PanacheRepository<Comment> {
                 .setParameter("posts", posts)
                 .getResultList();
     }
+
+    public int deleteByPostId(Long postId) {
+        return getEntityManager()
+                .createQuery("delete from Comment c where c.post.id = :postId")
+                .setParameter("postId", postId)
+                .executeUpdate();
+    }
 }

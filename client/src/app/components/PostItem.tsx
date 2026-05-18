@@ -1,42 +1,66 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import styles from "@/app/page.module.css";
-import { PostResponse, User } from "@/types/database";
+import { PostResponse } from "@/types/database";
 import getImageUrl from "@/util/getImageUrl";
 import { formatDateToVietnam } from "@/util/formatDate";
 import { toast } from "react-toastify";
 import postService from "@/services/post.service";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/context/AuthContext";
 
 interface PostItemProps {
   postData: PostResponse;
+  onPostDeleted?: (postId: number) => void;
+  onPostUpdated?: (postId: number, content: string) => void;
 }
 
-export default function PostItem({ postData }: PostItemProps) {
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+type CommentItem = PostResponse["comments"][number];
 
-  const [likes, setLikes] = useState<{ userId: number }[]>(postData.likes);
-  const [comments, setComments] = useState(postData.comments);
-  const [showComments, setShowComments] = useState(false);
-  const [commentText, setCommentText] = useState("");
+const getErrorMessage = (error: unknown, fallback: string) => {
+  return error instanceof Error ? error.message : fallback;
+};
+
+const getCreatedComment = (data: unknown): CommentItem | null => {
+  if (!data || typeof data !== "object") return null;
+
+  const response = data as Partial<CommentItem> & { comment?: CommentItem };
+
+  if (response.comment) return response.comment;
+  if (typeof response.id === "number" && typeof response.content === "string" && response.author) {
+    return response as CommentItem;
+  }
+
+  return null;
+};
+
+export default function PostItem({
+  postData,
+  onPostDeleted,
+  onPostUpdated,
+}: PostItemProps) {
+  const { currentUser } = useAuth();
   const navigate = useRouter();
 
-  // lấy user từ localStorage
-  useEffect(() => {
-    const userJson = localStorage.getItem("user");
+  const [content, setContent] = useState(postData.content);
+  const [editingContent, setEditingContent] = useState(postData.content);
+  const [likes, setLikes] = useState<{ userId: number }[]>(postData.likes);
+  const [comments, setComments] = useState<CommentItem[]>(postData.comments);
+  const [showComments, setShowComments] = useState(false);
+  const [commentText, setCommentText] = useState("");
+  const [isEditing, setIsEditing] = useState(false);
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [isDeletingPost, setIsDeletingPost] = useState(false);
+  const [deletingCommentId, setDeletingCommentId] = useState<number | null>(null);
+  const [isPostDeleted, setIsPostDeleted] = useState(false);
 
-    if (userJson) {
-      setCurrentUser(JSON.parse(userJson));
-    }
-  }, []);
-
-  // kiểm tra đã like hay chưa
+  const isOwnPost = currentUser?.id === postData.author.id;
   const hasLiked = currentUser
     ? likes.some((like) => like.userId === currentUser.id)
     : false;
+  const timeString = formatDateToVietnam(postData.createdAt);
 
-  // LIKE / UNLIKE
   const handleLike = async (postId: number) => {
     if (!currentUser) return;
 
@@ -44,33 +68,27 @@ export default function PostItem({ postData }: PostItemProps) {
 
     try {
       if (isLiked) {
-        // UNLIKE
         await postService.unlike(postId);
-
-        setLikes((prev) =>
-          prev.filter((like) => like.userId !== currentUser.id)
-        );
+        setLikes((prev) => prev.filter((like) => like.userId !== currentUser.id));
       } else {
-        // LIKE
         await postService.like(postId);
-
         setLikes((prev) => [...prev, { userId: currentUser.id }]);
       }
-    } catch (err: any) {
-      toast.error(err?.message || "Có lỗi xảy ra khi like");
-      console.log(err);
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Có lỗi xảy ra khi like"));
+      console.log(error);
     }
   };
 
-  // COMMENT
-  const handleComment = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleComment = async (event: React.FormEvent) => {
+    event.preventDefault();
 
-    if (!commentText.trim() || !currentUser) return;
+    const nextCommentText = commentText.trim();
+    if (!nextCommentText || !currentUser) return;
 
-    const newComment = {
+    const optimisticComment: CommentItem = {
       id: Date.now(),
-      content: commentText,
+      content: nextCommentText,
       createdAt: new Date().toISOString(),
       author: {
         id: currentUser.id,
@@ -80,44 +98,179 @@ export default function PostItem({ postData }: PostItemProps) {
     };
 
     try {
-      await postService.comment(commentText, postData.id);
-      setComments((prev) => [...prev, newComment]);
+      const response = await postService.comment(nextCommentText, postData.id);
+      setComments((prev) => [...prev, getCreatedComment(response) ?? optimisticComment]);
       setCommentText("");
-    } catch (err: any) { 
-      toast.error(err?.message || "Có lỗi xảy ra khi bình luận");
-      console.log(err);
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Có lỗi xảy ra khi bình luận"));
+      console.log(error);
     }
   };
 
-  const timeString = formatDateToVietnam(postData.createdAt);
+  const handleStartEdit = () => {
+    setEditingContent(content);
+    setIsEditing(true);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingContent(content);
+    setIsEditing(false);
+  };
+
+  const handleSaveEdit = async (event: React.FormEvent) => {
+    event.preventDefault();
+
+    const nextContent = editingContent.trim();
+    if (!nextContent) {
+      toast.error("Nội dung bài viết không được để trống");
+      return;
+    }
+
+    if (nextContent === content) {
+      setIsEditing(false);
+      return;
+    }
+
+    setIsSavingEdit(true);
+
+    try {
+      const response = await postService.editPostContent(postData.id, nextContent);
+      setContent(response.content);
+      setEditingContent(response.content);
+      setIsEditing(false);
+      onPostUpdated?.(postData.id, response.content);
+      toast.success("Đã cập nhật bài viết");
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Có lỗi xảy ra khi chỉnh sửa bài viết"));
+      console.log(error);
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
+  const handleDeletePost = async () => {
+    if (!window.confirm("Bạn có chắc muốn xóa bài viết này không?")) return;
+
+    setIsDeletingPost(true);
+
+    try {
+      await postService.deletePost(postData.id);
+      setIsPostDeleted(true);
+      onPostDeleted?.(postData.id);
+      toast.success("Đã xóa bài viết");
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Có lỗi xảy ra khi xóa bài viết"));
+      console.log(error);
+    } finally {
+      setIsDeletingPost(false);
+    }
+  };
+
+  const handleDeleteComment = async (commentId: number) => {
+    if (!window.confirm("Bạn có chắc muốn xóa bình luận này không?")) return;
+
+    setDeletingCommentId(commentId);
+
+    try {
+      await postService.deleteComment(postData.id, commentId);
+      setComments((prev) => prev.filter((comment) => comment.id !== commentId));
+      toast.success("Đã xóa bình luận");
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Có lỗi xảy ra khi xóa bình luận"));
+      console.log(error);
+    } finally {
+      setDeletingCommentId(null);
+    }
+  };
+
+  if (isPostDeleted) return null;
 
   return (
     <div className={styles.postCard}>
-      {/* Header */}
-      <div className="d-flex align-items-center mb-3">
-        <img
-          onClick={() => navigate.push(`profile/${postData.author.id}`)}
-          // ✅ Đã fix: Kiểm tra null trước khi gọi hàm getImageUrl
-          src={postData.author.avatarUrl ? getImageUrl(postData.author.avatarUrl) : "/avatar.jpg"}
-          alt="Avatar"
-          className={`${styles.avatar} me-2`}
-          style={{ cursor: "pointer" }}
-        />
-        <div>
-          <h6 
-            className="mb-0 fw-bold" 
+      <div className="d-flex align-items-start justify-content-between gap-2 flex-wrap mb-3">
+        <div className="d-flex align-items-center">
+          <img
+            onClick={() => navigate.push(`/profile/${postData.author.id}`)}
+            src={
+              postData.author.avatarUrl
+                ? getImageUrl(postData.author.avatarUrl)
+                : "/avatar.jpg"
+            }
+            alt="Avatar"
+            className={`${styles.avatar} me-2`}
             style={{ cursor: "pointer" }}
-            onClick={() => navigate.push(`profile/${postData.author.id}`)}
-          >
-            {postData.author.fullName}
-          </h6>
-          <small className="text-muted">{timeString}</small>
+          />
+          <div>
+            <h6
+              className="mb-0 fw-bold"
+              style={{ cursor: "pointer" }}
+              onClick={() => navigate.push(`/profile/${postData.author.id}`)}
+            >
+              {postData.author.fullName}
+            </h6>
+            <small className="text-muted">{timeString}</small>
+          </div>
         </div>
+
+        {isOwnPost && (
+          <div className={styles.postOwnerActions}>
+            {!isEditing && (
+              <button
+                type="button"
+                className={styles.postActionTextButton}
+                onClick={handleStartEdit}
+                disabled={isDeletingPost}
+              >
+                <i className="bi bi-pencil-square"></i>
+                Chỉnh sửa
+              </button>
+            )}
+            <button
+              type="button"
+              className={`${styles.postActionTextButton} ${styles.dangerAction}`}
+              onClick={handleDeletePost}
+              disabled={isDeletingPost || isSavingEdit}
+            >
+              <i className="bi bi-trash"></i>
+              {isDeletingPost ? "Đang xóa..." : "Xóa"}
+            </button>
+          </div>
+        )}
       </div>
 
-      {/* Content */}
       <div className="mb-3">
-        <p className="mb-2">{postData.content}</p>
+        {isEditing ? (
+          <form onSubmit={handleSaveEdit} className={styles.editPostForm}>
+            <textarea
+              className={styles.editPostTextarea}
+              value={editingContent}
+              onChange={(event) => setEditingContent(event.target.value)}
+              disabled={isSavingEdit}
+              rows={3}
+              autoFocus
+            />
+            <div className={styles.editPostActions}>
+              <button
+                type="button"
+                className="btn btn-sm btn-light"
+                onClick={handleCancelEdit}
+                disabled={isSavingEdit}
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                className="btn btn-sm btn-primary"
+                disabled={isSavingEdit}
+              >
+                {isSavingEdit ? "Đang lưu..." : "Lưu"}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <p className="mb-2">{content}</p>
+        )}
+
         {postData.imageUrl && (
           <img
             src={getImageUrl(postData.imageUrl)}
@@ -127,11 +280,9 @@ export default function PostItem({ postData }: PostItemProps) {
         )}
       </div>
 
-      {/* Stats */}
       <div className="d-flex justify-content-between text-muted small mb-2 px-1">
         <span>
-          <i className="bi bi-hand-thumbs-up-fill text-black"></i>{" "}
-          {likes.length}
+          <i className="bi bi-hand-thumbs-up-fill text-black"></i> {likes.length}
         </span>
 
         <span
@@ -144,7 +295,6 @@ export default function PostItem({ postData }: PostItemProps) {
 
       <hr className="text-muted opacity-25 my-2" />
 
-      {/* Actions */}
       <div className="d-flex justify-content-between">
         <button
           onClick={() => handleLike(postData.id)}
@@ -169,36 +319,58 @@ export default function PostItem({ postData }: PostItemProps) {
         </button>
       </div>
 
-      {/* Comments */}
       {showComments && (
         <div className="mt-3 pt-3 border-top">
-          {comments.map((comment) => (
-            <div key={comment.id} className="d-flex mb-3">
-              <img
-                // ✅ Đã fix: Kiểm tra null trước khi gọi hàm
-                src={comment.author.avatarUrl ? getImageUrl(comment.author.avatarUrl) : "/avatar.jpg"}
-                className={`${styles.avatar} me-2`}
-                style={{ width: "32px", height: "32px", cursor: "pointer" }}
-                onClick={() => navigate.push(`profile/${comment.author.id}`)}
-                alt=""
-              />
-              <div className={styles.commentBox}>
-                <strong
-                  className="d-block text-dark"
-                  style={{ fontSize: "0.85rem", cursor: "pointer" }}
-                  onClick={() => navigate.push(`profile/${comment.author.id}`)}
-                >
-                  {comment.author.fullName}
-                </strong>
-                <span style={{ fontSize: "0.9rem" }}>{comment.content}</span>
+          {comments.map((comment) => {
+            const isOwnComment = currentUser?.id === comment.author.id;
+
+            return (
+              <div key={comment.id} className={styles.commentRow}>
+                <img
+                  src={
+                    comment.author.avatarUrl
+                      ? getImageUrl(comment.author.avatarUrl)
+                      : "/avatar.jpg"
+                  }
+                  className={`${styles.avatar} me-2`}
+                  style={{ width: "32px", height: "32px", cursor: "pointer" }}
+                  onClick={() => navigate.push(`/profile/${comment.author.id}`)}
+                  alt=""
+                />
+                <div className={styles.commentContentArea}>
+                  <div className={styles.commentBox}>
+                    <strong
+                      className="d-block text-dark"
+                      style={{ fontSize: "0.85rem", cursor: "pointer" }}
+                      onClick={() => navigate.push(`/profile/${comment.author.id}`)}
+                    >
+                      {comment.author.fullName}
+                    </strong>
+                    <span style={{ fontSize: "0.9rem" }}>{comment.content}</span>
+                  </div>
+
+                  {isOwnComment && (
+                    <button
+                      type="button"
+                      className={styles.deleteCommentButton}
+                      onClick={() => handleDeleteComment(comment.id)}
+                      disabled={deletingCommentId === comment.id}
+                    >
+                      {deletingCommentId === comment.id ? "Đang xóa..." : "Xóa"}
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
 
           <form onSubmit={handleComment} className="d-flex mt-2">
             <img
-              // ✅ Đã fix: Kiểm tra null trước khi gọi hàm
-              src={currentUser?.avatarUrl ? getImageUrl(currentUser.avatarUrl) : "/avatar.jpg"}
+              src={
+                currentUser?.avatarUrl
+                  ? getImageUrl(currentUser.avatarUrl)
+                  : "/avatar.jpg"
+              }
               className={`${styles.avatar} me-2`}
               style={{ width: "32px", height: "32px" }}
               alt=""
@@ -210,7 +382,7 @@ export default function PostItem({ postData }: PostItemProps) {
                 className={`form-control ${styles.createInput} flex-fill`}
                 placeholder="Viết bình luận..."
                 value={commentText}
-                onChange={(e) => setCommentText(e.target.value)}
+                onChange={(event) => setCommentText(event.target.value)}
               />
               <button className="btn input-group-text" type="submit">
                 <i className="bi bi-send text-primary"></i>

@@ -44,6 +44,16 @@ export default function Feed({ initialPosts }: FeedProps) {
     setPosts((prev) => [newPost, ...prev]);
   };
 
+  const handlePostDeleted = (postId: number) => {
+    setPosts((prev) => prev.filter((post) => post.id !== postId));
+  };
+
+  const handlePostUpdated = (postId: number, content: string) => {
+    setPosts((prev) =>
+      prev.map((post) => (post.id === postId ? { ...post, content } : post))
+    );
+  };
+
   return (
     <div className={styles.feedContainer}>
       <div className="container">
@@ -64,7 +74,12 @@ export default function Feed({ initialPosts }: FeedProps) {
             )}
 
             {posts.map((postData: PostResponse) => (
-              <PostItem key={postData.id} postData={postData} />
+              <PostItem
+                key={postData.id}
+                postData={postData}
+                onPostDeleted={handlePostDeleted}
+                onPostUpdated={handlePostUpdated}
+              />
             ))}
           </div>
         </div>

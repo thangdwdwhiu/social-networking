@@ -2,13 +2,13 @@ const getTypeInfo = (type: string) => {
   switch (type) {
     case "like":
       return {
-        label: "Like mới",
+        label: "Thích bài viết của bạn",
         badge: "badge bg-success",
         icon: "bi-heart-fill text-danger",
       };
     case "comment":
       return {
-        label: "Bình luận mới",
+        label: "Bình luận mới về bài viết của bạn",
         badge: "badge bg-primary",
         icon: "bi-chat-fill text-primary",
       };
