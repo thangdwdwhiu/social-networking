@@ -38,4 +38,4 @@ app:
   cookie:
     secure: false  # false = SameSite=Lax (cho dev localhost)
   user:
-    default-avatar-url: "${DEFAULT_AVATAR_URL:https://ui-avatars.com/api/?name=User&background=e5e7eb&color=111827}"
+    default-avatar-url: ${DEFAULT_AVATAR_URL:https://symbols.vn/wp-content/uploads/2022/01/Hinh-Songoku-Luc-Nho-dang-yeu.jpg}

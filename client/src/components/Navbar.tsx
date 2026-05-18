@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import styles from "./Navbar.module.css";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 
 import getImageUrl from "@/util/getImageUrl";
@@ -11,69 +11,119 @@ import { useSocket } from "@/context/SocketContext";
 import { useAuth } from "@/context/AuthContext";
 import { CLIENT_AUTH_COOKIE, LEGACY_AUTH_COOKIE, getExpiredCookieHeader } from "@/lib/authCookies";
 
+type NavbarUser = {
+  id?: string | number;
+  avatarUrl?: string;
+  fullName?: string;
+};
+
+const getServerUserSnapshot = () => null;
+let cachedUserJson: string | null | undefined;
+let cachedUserSnapshot: NavbarUser | null = null;
+
+const readUserFromStorage = (): NavbarUser | null => {
+  if (typeof window === "undefined") return null;
+
+  const userJson = window.localStorage.getItem("user");
+  if (userJson === cachedUserJson) return cachedUserSnapshot;
+
+  cachedUserJson = userJson;
+
+  if (!userJson) {
+    cachedUserSnapshot = null;
+    return cachedUserSnapshot;
+  }
+
+  try {
+    cachedUserSnapshot = JSON.parse(userJson) as NavbarUser;
+  } catch (error) {
+    console.log(error);
+    cachedUserSnapshot = null;
+  }
+
+  return cachedUserSnapshot;
+};
+
+const subscribeToUserStorage = (onStoreChange: () => void) => {
+  if (typeof window === "undefined") return () => {};
+
+  window.addEventListener("storage", onStoreChange);
+
+  return () => {
+    window.removeEventListener("storage", onStoreChange);
+  };
+};
+
 export default function Navbar() {
   const navigate = useRouter();
   const { unreadNotifCount, unreadChatCount } = useSocket();
-  console.log(`so thong bao chua doc ${unreadNotifCount}`)
 
   const [showSetting, setShowSetting] = useState(false);
-  const [user, setUser] = useState<any>(null);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const user = useSyncExternalStore(
+    subscribeToUserStorage,
+    readUserFromStorage,
+    getServerUserSnapshot
+  );
   const { setCurrentUser } = useAuth();
-  
 
   useEffect(() => {
-    
-    const userJson = localStorage.getItem("user");
-
-    if (!userJson) {
-      navigate.push("/auth");
-      return;
-    }
-
-    try {
-      const parsedUser = JSON.parse(userJson);
-      setUser(parsedUser);
-    } catch (error) {
-      console.log(error);
+    if (!readUserFromStorage()) {
       navigate.push("/auth");
     }
   }, [navigate]);
 
-  const handleLogout =  async() => {
-      try {
-        await authService.logout();
-      } catch (error) {
-        console.error("Logout API failed", error);
-      }
-      setCurrentUser(null);
-      document.cookie = getExpiredCookieHeader(CLIENT_AUTH_COOKIE);
-      document.cookie = getExpiredCookieHeader(LEGACY_AUTH_COOKIE);
-      navigate.push("/auth")
-      localStorage.removeItem("user");
-      localStorage.removeItem("token");
-  }
+  useEffect(() => {
+    if (!isMobileMenuOpen) return;
+
+    const originalOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.body.style.overflow = originalOverflow;
+    };
+  }, [isMobileMenuOpen]);
+
+  const closeMobileMenu = () => {
+    setIsMobileMenuOpen(false);
+  };
+
+  const handleLogout = async () => {
+    try {
+      await authService.logout();
+    } catch (error) {
+      console.error("Logout API failed", error);
+    }
+
+    setCurrentUser(null);
+    document.cookie = getExpiredCookieHeader(CLIENT_AUTH_COOKIE);
+    document.cookie = getExpiredCookieHeader(LEGACY_AUTH_COOKIE);
+    localStorage.removeItem("user");
+    localStorage.removeItem("token");
+    closeMobileMenu();
+    navigate.push("/auth");
+  };
 
   return (
-    <nav
-      className={`navbar navbar-expand-lg navbar-light bg-light ${styles.navbar}`}
-    >
+    <nav className={`navbar navbar-expand-lg navbar-light bg-light ${styles.navbar}`}>
       <div className="container-fluid">
-
-        {/* Logo */}
         <Link className="navbar-brand" href="/">
           <i className="bi bi-globe-asia-australia text-primary me-3"></i>
           Mạng xã hội mini
         </Link>
 
-        {/* Search */}
         <div className={styles.searchContainer}>
-          <form className="d-flex" onSubmit={(e) => {
-            e.preventDefault();
-            const keyword = new FormData(e.currentTarget).get("keyword");
-            if (keyword) {
-              navigate.push(`/search?q=${encodeURIComponent(keyword as string)}`);
-            }
-          }}>
+          <form
+            className="d-flex"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const keyword = new FormData(event.currentTarget).get("keyword");
+
+              if (keyword) {
+                navigate.push(`/search?q=${encodeURIComponent(keyword as string)}`);
+              }
+            }}
+          >
             <input
               className="form-control me-2"
               type="search"
@@ -88,20 +138,19 @@ export default function Navbar() {
           </form>
         </div>
 
-        {/* Mobile button */}
         <button
           className="navbar-toggler"
           type="button"
-          data-bs-toggle="collapse"
-          data-bs-target="#navbarNav"
+          aria-label="Mở menu"
+          aria-controls="mobileNav"
+          aria-expanded={isMobileMenuOpen}
+          onClick={() => setIsMobileMenuOpen(true)}
         >
           <span className="navbar-toggler-icon"></span>
         </button>
 
-        {/* Right menu */}
         <div className="collapse navbar-collapse" id="navbarNav">
           <div className="navbar-nav ms-auto gap-4">
-
             <Link
               className={`nav-link ${styles.navLink} position-relative`}
               href="/notifications"
@@ -113,7 +162,6 @@ export default function Navbar() {
                   <span className="visually-hidden">unread notifications</span>
                 </span>
               )}
-            
             </Link>
 
             <Link
@@ -129,45 +177,126 @@ export default function Navbar() {
               )}
             </Link>
 
-            <Link
-              className={`nav-link ${styles.navLink}`}
-              href="/friendships"
-            >
-              <i className="bi bi-people"></i> 
+            <Link className={`nav-link ${styles.navLink}`} href="/friendships">
+              <i className="bi bi-people"></i>
             </Link>
 
             <span
               className={`nav-link ${styles.navLink}`}
               onClick={() => setShowSetting(!showSetting)}
             >
-              <i className={`bi bi-gear ${styles.setting}`}>
-              
-
+              <i className={`bi bi-gear ${styles.setting}`}></i>
               {showSetting && (
                 <div className={styles.settingOp}>
-
                   <img
                     className="rounded-circle img-fluid w-25"
-                    src={getImageUrl(user.avatarUrl)}
+                    src={getImageUrl(user?.avatarUrl || "")}
                     alt="avatar"
-
                   />
 
                   <p>{user?.fullName}</p>
 
-                  {/* tool */}
-                  <Link className={`nav-link ${styles.navLink}`} href={"/settings"}>cài đặt tài khoản</Link>
-                  <Link  className={`nav-link ${styles.navLink}`} href={`/profile/${user.id}`}>Trang cá nhân</Link>
-                  <button onClick={handleLogout} className="btn btn-danger">Đăng xuất</button>
-
+                  <Link className={`nav-link ${styles.navLink}`} href="/settings">
+                    Cài đặt tài khoản
+                  </Link>
+                  {user?.id && (
+                    <Link className={`nav-link ${styles.navLink}`} href={`/profile/${user.id}`}>
+                      Trang cá nhân
+                    </Link>
+                  )}
+                  <button onClick={handleLogout} className="btn btn-danger">
+                    Đăng xuất
+                  </button>
                 </div>
               )}
-              </i>{" "}
             </span>
-
           </div>
         </div>
       </div>
+
+      {isMobileMenuOpen && (
+        <button
+          className={styles.mobileOverlay}
+          type="button"
+          aria-label="Đóng menu"
+          onClick={closeMobileMenu}
+        />
+      )}
+
+      <aside
+        id="mobileNav"
+        className={`${styles.mobileDrawer} ${isMobileMenuOpen ? styles.mobileDrawerOpen : ""}`}
+        aria-hidden={!isMobileMenuOpen}
+      >
+        <div className={styles.mobileDrawerHeader}>
+          <div className={styles.mobileUser}>
+            {user?.avatarUrl && (
+              <img
+                className={styles.mobileAvatar}
+                src={getImageUrl(user.avatarUrl)}
+                alt="avatar"
+              />
+            )}
+            <div>
+              <p className={styles.mobileTitle}>Menu</p>
+              {user?.fullName && <p className={styles.mobileName}>{user.fullName}</p>}
+            </div>
+          </div>
+
+          <button
+            className={styles.mobileClose}
+            type="button"
+            aria-label="Đóng menu"
+            onClick={closeMobileMenu}
+          >
+            <i className="bi bi-x-lg"></i>
+          </button>
+        </div>
+
+        <div className={styles.mobileLinks}>
+          <Link
+            className={styles.mobileLink}
+            href="/notifications"
+            onClick={closeMobileMenu}
+          >
+            <span>
+              <i className="bi bi-bell"></i>
+              Thông báo
+            </span>
+            {unreadNotifCount > 0 && (
+              <span className={styles.mobileBadge}>{unreadNotifCount}</span>
+            )}
+          </Link>
+
+          <Link className={styles.mobileLink} href="/chat" onClick={closeMobileMenu}>
+            <span>
+              <i className="bi bi-chat"></i>
+              Nhắn tin
+            </span>
+            {unreadChatCount > 0 && (
+              <span className={styles.mobileBadge}>{unreadChatCount}</span>
+            )}
+          </Link>
+
+          <Link
+            className={styles.mobileLink}
+            href="/friendships"
+            onClick={closeMobileMenu}
+          >
+            <span>
+              <i className="bi bi-people"></i>
+              Bạn bè
+            </span>
+          </Link>
+
+          <Link className={styles.mobileLink} href="/settings" onClick={closeMobileMenu}>
+            <span>
+              <i className="bi bi-gear"></i>
+              Cài đặt
+            </span>
+          </Link>
+        </div>
+      </aside>
     </nav>
   );
 }
