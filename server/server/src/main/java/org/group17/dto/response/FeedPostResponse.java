@@ -23,4 +23,6 @@ public class FeedPostResponse {
     private List<FeedLikeResponse> likes;
 
     private List<FeedCommentResponse> comments;
+
+    private Double trendingScore;
 }

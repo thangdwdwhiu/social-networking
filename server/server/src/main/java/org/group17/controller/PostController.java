@@ -36,9 +36,11 @@ public class PostController {
 
     @GET
     @Authenticated
-    public Response getFeedPosts() {
+    public Response getFeedPosts(@jakarta.ws.rs.QueryParam("sort") String sort) {
+        if ("trending".equalsIgnoreCase(sort)) {
+            return Response.ok(postService.getTrendingPosts()).build();
+        }
         List<FeedPostResponse> posts = postService.getFeedPosts();
-
         return Response.ok(posts).build();
     }
 

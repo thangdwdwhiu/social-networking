@@ -4,6 +4,7 @@ import io.quarkus.hibernate.orm.panache.PanacheRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.group17.entity.Post;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @ApplicationScoped
@@ -30,6 +31,19 @@ public class PostRepository implements PanacheRepository<Post> {
                         left join fetch p.user
                         order by p.createdAt desc, p.id desc
                         """, Post.class)
+                .getResultList();
+    }
+
+    public List<Post> findPostsSince(LocalDateTime since) {
+        return getEntityManager()
+                .createQuery("""
+                        select p
+                        from Post p
+                        left join fetch p.user
+                        where p.createdAt >= :since
+                        order by p.createdAt desc, p.id desc
+                        """, Post.class)
+                .setParameter("since", since)
                 .getResultList();
     }
 

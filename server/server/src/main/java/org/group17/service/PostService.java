@@ -48,6 +48,8 @@ public class PostService {
     private static final String POST_CLOUDINARY_FOLDER = "social-network/posts";
     private static final Set<String> ALLOWED_POST_IMAGE_EXTENSIONS = Set.of("jpg", "jpeg", "png");
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
+    private static final double HN_GRAVITY = 1.8;
+    private static final int TRENDING_LOOKBACK_DAYS = 7;
 
     @Inject
     ConnectionRegistry connectionRegistry;
@@ -89,6 +91,51 @@ public class PostService {
                         likesByPostId.getOrDefault(post.getId(), List.of()),
                         commentsByPostId.getOrDefault(post.getId(), List.of())
                 ))
+                .toList();
+    }
+
+    @Transactional
+    public List<FeedPostResponse> getTrendingPosts() {
+        LocalDateTime since = LocalDateTime.now().minusDays(TRENDING_LOOKBACK_DAYS);
+        List<Post> posts = postRepository.findPostsSince(since);
+
+        if (posts.isEmpty()) return List.of();
+
+        Map<Long, List<Comment>> commentsByPostId = commentRepository.listByPostsWithAuthor(posts).stream()
+                .collect(Collectors.groupingBy(comment -> comment.getPost().getId()));
+
+        Map<Long, List<Like>> likesByPostId = likeRepository.listByPostsWithUser(posts).stream()
+                .collect(Collectors.groupingBy(like -> like.getPost().getId()));
+
+        LocalDateTime now = LocalDateTime.now();
+
+        return posts.stream()
+                .map(post -> {
+                    int likeCount = likesByPostId.getOrDefault(post.getId(), List.of()).size();
+                    int commentCount = commentsByPostId.getOrDefault(post.getId(), List.of()).size();
+                    double score = computeHnScore(likeCount, commentCount, post.getCreatedAt(), now);
+                    FeedPostResponse response = mapToFeedPost(
+                            post,
+                            likesByPostId.getOrDefault(post.getId(), List.of()),
+                            commentsByPostId.getOrDefault(post.getId(), List.of())
+                    );
+                    return Map.entry(post, Map.entry(score, response));
+                })
+                .sorted((a, b) -> Double.compare(b.getValue().getKey(), a.getValue().getKey()))
+                .map(entry -> {
+                    var pair = entry.getValue();
+                    FeedPostResponse resp = pair.getValue();
+                    return FeedPostResponse.builder()
+                            .id(resp.getId())
+                            .content(resp.getContent())
+                            .imageUrl(resp.getImageUrl())
+                            .createdAt(resp.getCreatedAt())
+                            .author(resp.getAuthor())
+                            .likes(resp.getLikes())
+                            .comments(resp.getComments())
+                            .trendingScore(pair.getKey())
+                            .build();
+                })
                 .toList();
     }
 
@@ -302,6 +349,13 @@ public class PostService {
                 .success(true)
                 .message("\u0110\u00e3 x\u00f3a b\u00ecnh lu\u1eadn th\u00e0nh c\u00f4ng")
                 .build();
+    }
+
+    private double computeHnScore(int likeCount, int commentCount, LocalDateTime createdAt, LocalDateTime now) {
+        long ageInHours = java.time.Duration.between(createdAt, now).toHours();
+        double numerator = likeCount + (commentCount * 3.0);
+        double denominator = Math.pow(ageInHours + 2, HN_GRAVITY);
+        return denominator > 0 ? numerator / denominator : 0.0;
     }
 
     private Long requireAuthenticatedUserId(Long userId) {
