@@ -424,6 +424,7 @@ export default function ChatPage() {
               <i className="bi bi-list fs-4"></i>
             </button>
             <img
+            onClick={() => navigate.push(`/profile/${activeGroup.id ? messages[1].sender.id : ""}`)}
               src={renderAvatar(activeGroup.avatarUrl, activeGroup.name)}
               alt={activeGroup.name}
               className={styles.avatar}
