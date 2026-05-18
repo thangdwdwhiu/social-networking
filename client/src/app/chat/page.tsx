@@ -31,6 +31,7 @@ export default function ChatPage() {
   const [selectedFriendIds, setSelectedFriendIds] = useState<number[]>([]);
   const navigate  = useRouter();
 
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   const fetchFriendsList = async () => {
     try {
@@ -193,8 +194,26 @@ export default function ChatPage() {
 
   return (
     <div className={styles.chatContainer}>
+      {/* Mobile Toggle Button */}
+      {!isMobileSidebarOpen && (
+        <button 
+          className={`btn btn-primary d-md-none ${styles.mobileToggleBtn}`} 
+          onClick={() => setIsMobileSidebarOpen(true)}
+        >
+          <i className="bi bi-chevron-right"></i>
+        </button>
+      )}
+
+      {/* Mobile Overlay */}
+      {isMobileSidebarOpen && (
+        <div 
+          className={styles.mobileOverlay} 
+          onClick={() => setIsMobileSidebarOpen(false)}
+        ></div>
+      )}
+
       {/* Left Sidebar */}
-      <div className={styles.sidebar}>
+      <div className={`${styles.sidebar} ${isMobileSidebarOpen ? styles.sidebarOpen : ""}`}>
         <div className={styles.sidebarHeader}>
           <div className="d-flex justify-content-between align-items-center">
             <h5 className="mb-0 fw-bold">Đoạn chat</h5>
@@ -315,7 +334,7 @@ export default function ChatPage() {
               <div
                 key={group.id}
                 className={`${styles.chatItem} ${activeGroup?.id === group.id ? styles.active : ""}`}
-                onClick={() => setActiveGroup(group)}
+                onClick={() => { setActiveGroup(group); setIsMobileSidebarOpen(false); }}
               >
                 <img
                   src={renderAvatar(group.avatarUrl, group.name)}
@@ -339,6 +358,9 @@ export default function ChatPage() {
         <div className={styles.chatMain}>
           {/* Header */}
           <div className={styles.chatHeader}>
+            <button className={`btn btn-light me-2 d-md-none`} onClick={() => setIsMobileSidebarOpen(true)}>
+              <i className="bi bi-list fs-4"></i>
+            </button>
             <img
               src={renderAvatar(activeGroup.avatarUrl, activeGroup.name)}
               alt={activeGroup.name}
@@ -407,7 +429,10 @@ export default function ChatPage() {
         </div>
       ) : (
         <div className={styles.emptyState}>
-          <i className="bi bi-chat-dots fs-1 mb-3 text-primary"></i>
+          <button className={`btn btn-primary rounded-circle mb-3 d-md-none shadow`} style={{ width: '60px', height: '60px' }} onClick={() => setIsMobileSidebarOpen(true)}>
+            <i className="bi bi-chat-left-text fs-4"></i>
+          </button>
+          <i className="bi bi-chat-dots fs-1 mb-3 text-primary d-none d-md-block"></i>
           <h4>Chọn một đoạn chat để bắt đầu trò chuyện</h4>
         </div>
       )}

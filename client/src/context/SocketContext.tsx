@@ -99,6 +99,11 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
         const incomingData = JSON.parse(event.data) as Record<string, unknown>;
         console.log(" Socket received:", incomingData);
 
+        const playNotificationSound = () => {
+          const audio = new Audio('/notification.wav');
+          audio.play().catch(e => console.log("Audio play failed:", e));
+        };
+
         if ('type' in incomingData && incomingData.type === 'logout') {
           console.log("🔴 [Socket] Received logout event from server");
           localStorage.removeItem("user");
@@ -123,6 +128,8 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
 
           // Thêm notification mới lên trên cùng
           setNotifications((prev) => [notification, ...prev]);
+
+          playNotificationSound();
 
           const t = getTypeInfo(notification.type);
           toast(
@@ -164,6 +171,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
           console.log(incomingData)
           if (!window.location.pathname.includes('/chat')) {
             setUnreadChatCount(prev => prev + 1);
+            playNotificationSound();
             const data = incomingData.data as any;
             toast(
               <div className="d-flex align-items-center gap-2" onClick={() => navigate.push(`/notifications`)}>
