@@ -24,6 +24,7 @@ org\group17\exception\FieldErrorResponse.class
 org\group17\dto\response\PostLikeActionResponse$PostLikeActionResponseBuilder.class
 org\group17\exception\WebApplicationExceptionMapper.class
 org\group17\dto\response\FeedAuthorResponse.class
+org\group17\service\CloudinaryService$MultipartBody.class
 org\group17\dto\request\CreateChatGroupRequest.class
 org\group17\dto\response\SessionResponse$SessionResponseBuilder.class
 org\group17\dto\response\AvatarUpdateResponse.class
@@ -62,6 +63,7 @@ org\group17\dto\response\FeedCommentResponse.class
 org\group17\security\AuthenticationFilter.class
 org\group17\dto\request\ChangePasswordRequest.class
 org\group17\exception\AppException.class
+org\group17\service\CloudinaryService.class
 org\group17\dto\request\CreateUserRequest.class
 org\group17\controller\UserController.class
 org\group17\dto\request\ChatMessageRequest.class
@@ -100,6 +102,7 @@ org\group17\entity\User$UserBuilder.class
 org\group17\security\CurrentUser.class
 org\group17\entity\Session.class
 org\group17\controller\PostController.class
+org\group17\service\CloudinaryService$CloudinaryConfig.class
 org\group17\dto\response\PasswordChangeResponse.class
 org\group17\dto\response\PasswordChangeResponse$PasswordChangeResponseBuilder.class
 org\group17\entity\Message$MessageBuilder.class

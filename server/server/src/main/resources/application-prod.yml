@@ -31,8 +31,13 @@ quarkus:
     max-threads: 50
     queue-size: 1000
 
+cloudinary:
+  url: ${CLOUDINARY_URL:}
+
 app:
   cookie:
     # true = SameSite=None, Secure=true (cho production HTTPS cross-domain)
     # false = SameSite=Lax, Secure=false (cho dev localhost)
     secure: true
+  user:
+    default-avatar-url: "${DEFAULT_AVATAR_URL:https://ui-avatars.com/api/?name=User&background=e5e7eb&color=111827}"

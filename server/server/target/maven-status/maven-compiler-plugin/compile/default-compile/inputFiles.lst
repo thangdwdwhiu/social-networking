@@ -75,6 +75,7 @@ D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\security
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\security\AuthenticationFilter.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\security\CurrentUser.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\service\ChatGroupService.java
+D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\service\CloudinaryService.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\service\FriendshipService.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\service\NotificationService.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\service\PostService.java

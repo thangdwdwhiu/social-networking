@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
-import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.group17.dto.request.CreateUserRequest;
 import org.group17.dto.request.LoginUserRequest;
@@ -29,11 +28,6 @@ import org.group17.websocket.ConnectionRegistry;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
 import org.mindrot.jbcrypt.BCrypt;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -47,7 +41,7 @@ import java.util.UUID;
 public class UserService {
 
     private static final long SESSION_DURATION_DAYS = 7;
-    private static final String AVATAR_URL_PREFIX = "/images/avatars/";
+    private static final String AVATAR_CLOUDINARY_FOLDER = "social-network/avatars";
     private static final Set<String> ALLOWED_AVATAR_EXTENSIONS = Set.of("jpg", "jpeg", "png", "gif", "webp");
 
     @Inject
@@ -65,8 +59,11 @@ public class UserService {
     @Inject
     ObjectMapper objectMapper;
 
-    @ConfigProperty(name = "app.upload.avatars-dir", defaultValue = "src/main/resources/META-INF/resources/images/avatars")
-    String avatarsDirectory;
+    @Inject
+    CloudinaryService cloudinaryService;
+
+    @ConfigProperty(name = "app.user.default-avatar-url", defaultValue = "https://ui-avatars.com/api/?name=User&background=e5e7eb&color=111827")
+    String defaultAvatarUrl;
 
     public List<UserResponse> getAllUsers() {
 
@@ -102,7 +99,7 @@ public class UserService {
                 .fullName(request.getFullName().trim())
                 .email(normalizedEmail)
                 .passwordHash(hashPassword(request.getPassword()))
-                .avatarUrl("/images/avatar.jpg")
+                .avatarUrl(defaultAvatarUrl)
                 .bio(null)
                 .build();
 
@@ -224,31 +221,27 @@ public class UserService {
     public AvatarUpdateResponse updateAvatar(Long userId, FileUpload image) {
         User user = findUserOrThrow(userId);
 
+        if (!hasAvatarImage(image)) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Avatar image is required");
+        }
+
         String safeFileName = sanitizeFileName(image.fileName());
         validateImageExtension(safeFileName);
 
-        Path uploadDirectory = Paths.get(avatarsDirectory).toAbsolutePath().normalize();
+        String avatarUrl = cloudinaryService.uploadImage(
+                image,
+                AVATAR_CLOUDINARY_FOLDER,
+                "user-" + userId + "-" + UUID.randomUUID(),
+                safeFileName
+        );
 
-        try {
-            Files.createDirectories(uploadDirectory);
-            String timestamp = String.valueOf(Instant.now().getEpochSecond());
-            String ext = extensionOf(safeFileName);
-            String storedFileName = timestamp + "_avatar." + ext;
-            Path targetPath = uploadDirectory.resolve(storedFileName).normalize();
+        user.setAvatarUrl(avatarUrl);
+        userRepository.persist(user);
 
-            Files.copy(image.filePath(), targetPath);
-
-            String avatarUrl = AVATAR_URL_PREFIX + storedFileName;
-            user.setAvatarUrl(avatarUrl);
-            userRepository.persist(user);
-
-            return AvatarUpdateResponse.builder()
-                    .success(true)
-                    .avatarUrl(avatarUrl)
-                    .build();
-        } catch (IOException exception) {
-            throw new AppException(ErrorCode.INTERNAL_ERROR, "Could not save avatar image");
-        }
+        return AvatarUpdateResponse.builder()
+                .success(true)
+                .avatarUrl(avatarUrl)
+                .build();
     }
 
     @Transactional
@@ -399,6 +392,14 @@ public class UserService {
             safe = safe.substring(1);
         }
         return safe.isBlank() ? "avatar" : safe;
+    }
+
+    private boolean hasAvatarImage(FileUpload image) {
+        return image != null
+                && image.filePath() != null
+                && image.fileName() != null
+                && !image.fileName().isBlank()
+                && image.size() > 0;
     }
 
     private void validateImageExtension(String fileName) {
