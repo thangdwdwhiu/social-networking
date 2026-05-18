@@ -14,12 +14,14 @@ D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\requ
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\request\CreateUserRequest.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\request\LoginUserRequest.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\request\UpdateBioRequest.java
+D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\request\UpdateChatGroupNameRequest.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\request\UpdateNameRequest.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\request\UpdatePostRequest.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\ActionMessageResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\AuthResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\AvatarUpdateResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\BioUpdateResponse.java
+D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\ChatGroupNameUpdateResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\ChatGroupResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\ChatMessageResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\CommentActionResponse.java

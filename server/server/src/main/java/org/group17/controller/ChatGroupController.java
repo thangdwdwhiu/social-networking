@@ -3,6 +3,7 @@ package org.group17.controller;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -11,6 +12,7 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.group17.dto.request.ChatMessageRequest;
 import org.group17.dto.request.CreateChatGroupRequest;
+import org.group17.dto.request.UpdateChatGroupNameRequest;
 import org.group17.security.Authenticated;
 import org.group17.security.CurrentUser;
 import org.group17.service.ChatGroupService;
@@ -50,6 +52,13 @@ public class ChatGroupController {
     @Authenticated
     public Response createGroup(CreateChatGroupRequest request) {
         return Response.ok(chatGroupService.createGroup(request, currentUser.getUserId())).build();
+    }
+
+    @PATCH
+    @Path("/{groupId}/name")
+    @Authenticated
+    public Response updateGroupName(@PathParam("groupId") Long groupId, UpdateChatGroupNameRequest request) {
+        return Response.ok(chatGroupService.updateGroupName(groupId, currentUser.getUserId(), request)).build();
     }
 
 }

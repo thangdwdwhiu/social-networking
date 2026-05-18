@@ -19,6 +19,13 @@ export interface ChatMessage {
   };
 }
 
+export interface UpdateChatGroupNameResponse {
+  success: boolean;
+  id: number;
+  name: string;
+  isPrivate: boolean;
+}
+
 class ChatService {
   async getChatGroups(): Promise<ChatGroup[]> {
     return api<ChatGroup[]>("/chat-groups", {
@@ -37,6 +44,14 @@ class ChatService {
       method: "POST",
       credentials: "include",
       body: JSON.stringify({ name, isPrivate, memberIds }),
+    });
+  }
+
+  async updateChatGroupName(groupId: number, name: string): Promise<UpdateChatGroupNameResponse> {
+    return api<UpdateChatGroupNameResponse>(`/chat-groups/${groupId}/name`, {
+      method: "PATCH",
+      credentials: "include",
+      body: JSON.stringify({ name }),
     });
   }
 

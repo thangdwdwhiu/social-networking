@@ -1,5 +1,11 @@
 const getTypeInfo = (type: string) => {
   switch (type) {
+    case "changeNameGroup":
+      return {
+        label: "Đã đổi tên nhóm",
+        badge: "badge bg-success",
+        icon: "bi-heart-fill text-danger",
+      };
     case "like":
       return {
         label: "Thích bài viết của bạn",

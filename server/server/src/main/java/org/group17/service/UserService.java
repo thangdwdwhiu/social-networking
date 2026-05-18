@@ -123,8 +123,7 @@ public class UserService {
 
         LocalDateTime now = LocalDateTime.now();
 
-        //  Khóa các session cũ trên cùng một thiết bị trước khi cấp cái mới
-        // Việc này ngăn chặn tình trạng rác Session khi user login đi login lại nhiều lần
+
         sessionRepository.update("isActive = false, lastActiveAt = ?1 WHERE user = ?2 AND deviceInfo = ?3 AND isActive = true",
                 now, user, deviceInfo);
 
@@ -190,8 +189,7 @@ public class UserService {
 
         System.out.println("Đã đóng " + deactivatedCount + " phiên đăng nhập lạ của user " + currentUser.getId());
 
-        // Ghi chú: Nếu bạn dùng WebSocket, bạn có thể gọi Event Bus ở đây để
-        // bắn tín hiệu sang GlobalSocket, ép các Socket có ID tương ứng phải văng ra.
+
     }
 
     public ProfileResponse getProfile(Long currentUserId, Long targetUserId) {

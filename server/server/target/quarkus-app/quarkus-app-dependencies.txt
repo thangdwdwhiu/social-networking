@@ -29,10 +29,6 @@ io.netty:netty-resolver::jar:4.1.132.Final
 io.netty:netty-transport-native-unix-common::jar:4.1.132.Final
 io.netty:netty-transport::jar:4.1.132.Final
 io.quarkus.arc:arc::jar:3.34.2
-io.quarkus.http:quarkus-http-core::jar:5.4.0
-io.quarkus.http:quarkus-http-http-core::jar:5.4.0
-io.quarkus.http:quarkus-http-servlet::jar:5.4.0
-io.quarkus.http:quarkus-http-vertx-backend::jar:5.4.0
 io.quarkus.resteasy.reactive:resteasy-reactive-common-types::jar:3.34.2
 io.quarkus.resteasy.reactive:resteasy-reactive-common::jar:3.34.2
 io.quarkus.resteasy.reactive:resteasy-reactive-jackson::jar:3.34.2
@@ -74,7 +70,6 @@ io.quarkus:quarkus-smallrye-context-propagation::jar:3.34.2
 io.quarkus:quarkus-tls-registry-spi::jar:3.34.2
 io.quarkus:quarkus-tls-registry::jar:3.34.2
 io.quarkus:quarkus-transaction-annotations::jar:3.34.2
-io.quarkus:quarkus-undertow::jar:3.34.2
 io.quarkus:quarkus-value-registry::jar:3.34.2
 io.quarkus:quarkus-vertx-http::jar:3.34.2
 io.quarkus:quarkus-vertx-latebound-mdc-provider::jar:3.34.2
@@ -135,7 +130,6 @@ jakarta.interceptor:jakarta.interceptor-api::jar:2.2.0
 jakarta.json:jakarta.json-api::jar:2.1.3
 jakarta.persistence:jakarta.persistence-api::jar:3.2.0
 jakarta.resource:jakarta.resource-api::jar:2.1.0
-jakarta.servlet:jakarta.servlet-api::jar:6.0.0
 jakarta.transaction:jakarta.transaction-api::jar:2.0.1
 jakarta.validation:jakarta.validation-api::jar:3.1.1
 jakarta.ws.rs:jakarta.ws.rs-api::jar:3.1.0

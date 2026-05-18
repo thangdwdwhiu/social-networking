@@ -91,6 +91,61 @@
   background-color: #ffffff;
 }
 
+.chatHeaderInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.chatTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.chatTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.renameGroupButton,
+.renameGroupAction {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 34px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.renameGroupForm {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  width: 100%;
+  max-width: 520px;
+}
+
+.renameGroupInput {
+  flex: 1;
+  min-width: 160px;
+  border: 1px solid #ced4da;
+  border-radius: 8px;
+  padding: 0.45rem 0.75rem;
+  font-weight: 600;
+}
+
+.renameGroupInput:focus {
+  outline: none;
+  border-color: #86b7fe;
+  box-shadow: 0 0 0 0.2rem rgba(13, 110, 253, 0.18);
+}
+
 .messagesArea {
   flex: 1;
   padding: 1.5rem;
@@ -277,5 +332,13 @@
 
   .sidebarOpen {
     left: 0;
+  }
+
+  .renameGroupForm {
+    max-width: none;
+  }
+
+  .renameGroupInput {
+    min-width: 0;
   }
 }

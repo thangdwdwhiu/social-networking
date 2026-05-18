@@ -31,10 +31,12 @@ org\group17\dto\response\ActionMessageResponse$ActionMessageResponseBuilder.clas
 org\group17\dto\response\AvatarUpdateResponse.class
 org\group17\dto\response\ChatMessageResponse.class
 org\group17\entity\Message.class
+org\group17\dto\request\UpdateChatGroupNameRequest.class
 org\group17\dto\response\SearchUserResponse$SearchUserResponseBuilder.class
 org\group17\dto\response\SessionActionResponse.class
 org\group17\entity\Post$PostBuilder.class
 org\group17\entity\User.class
+org\group17\dto\response\ChatGroupNameUpdateResponse.class
 org\group17\entity\Comment$CommentBuilder.class
 org\group17\exception\AppExceptionMapper.class
 org\group17\repository\CommentRepository.class
@@ -105,6 +107,7 @@ org\group17\security\CurrentUser.class
 org\group17\entity\Session.class
 org\group17\dto\response\PostUpdateResponse.class
 org\group17\controller\PostController.class
+org\group17\dto\response\ChatGroupNameUpdateResponse$ChatGroupNameUpdateResponseBuilder.class
 org\group17\service\CloudinaryService$CloudinaryConfig.class
 org\group17\dto\response\PasswordChangeResponse.class
 org\group17\dto\response\PasswordChangeResponse$PasswordChangeResponseBuilder.class

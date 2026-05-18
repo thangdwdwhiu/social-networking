@@ -6,6 +6,8 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.group17.dto.request.ChatMessageRequest;
 import org.group17.dto.request.CreateChatGroupRequest;
+import org.group17.dto.request.UpdateChatGroupNameRequest;
+import org.group17.dto.response.ChatGroupNameUpdateResponse;
 import org.group17.dto.response.ChatGroupResponse;
 import org.group17.dto.response.FeedAuthorResponse;
 import org.group17.dto.response.GroupMessageResponse;
@@ -125,6 +127,43 @@ public class ChatGroupService {
                 .avatarUrl(null)
                 .latestMessage(null)
                 .build();
+    }
+
+    @Transactional
+    public ChatGroupNameUpdateResponse updateGroupName(Long groupId, Long userId, UpdateChatGroupNameRequest request) {
+        if (request == null || request.getName() == null || request.getName().isBlank()) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Group name is required");
+        }
+
+        if (!groupMemberRepository.existsByGroupIdAndUserId(groupId, userId)) {
+            throw new AppException(ErrorCode.CHAT_GROUP_ACCESS_FORBIDDEN);
+        }
+
+        ChatGroup group = ChatGroup.findById(groupId);
+        if (group == null) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Group not found");
+        }
+
+        if (Boolean.TRUE.equals(group.getIsPrivate())) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Không thể đổi tên đối với cuộc trò chuyện cá nhân");
+        }
+
+        group.setName(request.getName().trim());
+        group.persist();
+
+        ChatGroupNameUpdateResponse response = ChatGroupNameUpdateResponse.builder()
+                .success(true)
+                .id(group.getId())
+                .name(group.getName())
+                .isPrivate(group.getIsPrivate())
+                .build();
+
+        List<Long> memberIds = group.getMembers().stream()
+                .map(m -> m.getUser().getId())
+                .toList();
+        broadcastGroupNameChanged(memberIds, response);
+
+        return response;
     }
 
     private ChatGroupResponse createOrGetPrivateChat(Long userId, Long otherId, User creator) {
@@ -282,6 +321,15 @@ public class ChatGroupService {
             CompletableFuture.runAsync(() -> connectionRegistry.broadcastToUsers(memberIds, json));
         } catch (Exception e) {
             LOG.error("Failed to broadcast new group", e);
+        }
+    }
+
+    private void broadcastGroupNameChanged(List<Long> memberIds, ChatGroupNameUpdateResponse response) {
+        try {
+            String json = objectMapper.writeValueAsString(Map.of("type", "changeNameGroup", "data", response));
+            CompletableFuture.runAsync(() -> connectionRegistry.broadcastToUsers(memberIds, json));
+        } catch (Exception e) {
+            LOG.error("Failed to broadcast group name change", e);
         }
     }
 

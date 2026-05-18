@@ -28,6 +28,9 @@ export default function ChatPage() {
   const [friends, setFriends] = useState<FriendItem[]>([]);
   const [searchFriendText, setSearchFriendText] = useState("");
   const [newGroupName, setNewGroupName] = useState("");
+  const [editingGroupName, setEditingGroupName] = useState("");
+  const [isEditingGroupName, setIsEditingGroupName] = useState(false);
+  const [isSavingGroupName, setIsSavingGroupName] = useState(false);
   const [selectedFriendIds, setSelectedFriendIds] = useState<number[]>([]);
   const navigate  = useRouter();
 
@@ -97,6 +100,11 @@ export default function ChatPage() {
   }, [activeGroup]);
 
   useEffect(() => {
+    setIsEditingGroupName(false);
+    setEditingGroupName(activeGroup?.name ?? "");
+  }, [activeGroup?.id, activeGroup?.name]);
+
+  useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
@@ -148,6 +156,60 @@ export default function ChatPage() {
       setSelectedFriendIds([]);
     } catch (error: any) {
       toast.error(error.message || "Lỗi tạo nhóm");
+    }
+  };
+
+  const handleStartRenameGroup = () => {
+    if (!activeGroup || activeGroup.isPrivate) return;
+    setEditingGroupName(activeGroup.name);
+    setIsEditingGroupName(true);
+  };
+
+  const handleCancelRenameGroup = () => {
+    setEditingGroupName(activeGroup?.name ?? "");
+    setIsEditingGroupName(false);
+  };
+
+  const handleSaveGroupName = async (event: React.FormEvent) => {
+    event.preventDefault();
+
+    if (!activeGroup || activeGroup.isPrivate) return;
+
+    const nextName = editingGroupName.trim();
+    if (!nextName) {
+      toast.error("Vui lòng nhập tên nhóm");
+      return;
+    }
+
+    if (nextName === activeGroup.name) {
+      setIsEditingGroupName(false);
+      return;
+    }
+
+    setIsSavingGroupName(true);
+
+    try {
+      const updatedGroup = await chatService.updateChatGroupName(activeGroup.id, nextName);
+
+      setChatGroups((prevGroups) =>
+        prevGroups.map((group) =>
+          group.id === updatedGroup.id
+            ? { ...group, name: updatedGroup.name, isPrivate: updatedGroup.isPrivate }
+            : group
+        )
+      );
+      setActiveGroup((prevGroup) =>
+        prevGroup?.id === updatedGroup.id
+          ? { ...prevGroup, name: updatedGroup.name, isPrivate: updatedGroup.isPrivate }
+          : prevGroup
+      );
+      setEditingGroupName(updatedGroup.name);
+      setIsEditingGroupName(false);
+      toast.success("Đã cập nhật tên nhóm");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "Lỗi cập nhật tên nhóm");
+    } finally {
+      setIsSavingGroupName(false);
     }
   };
 
@@ -367,7 +429,54 @@ export default function ChatPage() {
               className={styles.avatar}
               style={{ width: "40px", height: "40px" }}
             />
-            <h5 className="mb-0 fw-bold">{activeGroup.name}</h5>
+            <div className={styles.chatHeaderInfo}>
+              {isEditingGroupName ? (
+                <form className={styles.renameGroupForm} onSubmit={handleSaveGroupName}>
+                  <input
+                    type="text"
+                    className={styles.renameGroupInput}
+                    value={editingGroupName}
+                    onChange={(event) => setEditingGroupName(event.target.value)}
+                    disabled={isSavingGroupName}
+                    autoFocus
+                  />
+                  <button
+                    type="submit"
+                    className={`btn btn-primary btn-sm ${styles.renameGroupAction}`}
+                    title="Xác nhận đổi tên nhóm"
+                    disabled={isSavingGroupName || !editingGroupName.trim()}
+                  >
+                    <i className={`bi ${isSavingGroupName ? "bi-hourglass-split" : "bi-check-lg"}`}></i>
+                  </button>
+                  <button
+                    type="button"
+                    className={`btn btn-light btn-sm ${styles.renameGroupAction}`}
+                    onClick={handleCancelRenameGroup}
+                    title="Hủy đổi tên nhóm"
+                    disabled={isSavingGroupName}
+                  >
+                    <i className="bi bi-x-lg"></i>
+                  </button>
+                </form>
+              ) : (
+                <div className={styles.chatTitleRow}>
+                  <h5 className={`mb-0 fw-bold ${styles.chatTitle}`}>{activeGroup.name}</h5>
+                  <small className="text-muted">
+                    {activeGroup.isPrivate ? "(bạn bè)" : "(nhóm)"}
+                  </small>
+                  {!activeGroup.isPrivate && (
+                    <button
+                      type="button"
+                      className={`btn btn-light btn-sm ${styles.renameGroupButton}`}
+                      onClick={handleStartRenameGroup}
+                      title="Chỉnh sửa tên nhóm"
+                    >
+                      <i className="bi bi-pencil-square"></i>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Messages */}
