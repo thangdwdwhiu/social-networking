@@ -116,6 +116,37 @@ public class AuthController {
         userService.verifyOtp(email, otp);
         return Response.ok(Map.of("success", true, "message", "Xác thực tài khoản thành công")).build();
     }
+    @POST
+    @Path("/forgot-password")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response forgotPassword(Map<String, String> body) {
+        String email = body.get("email");
+        if (email == null || email.isBlank()) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("error", "Vui lòng nhập địa chỉ email."))
+                    .build();
+        }
+        userService.requestPasswordReset(email);
+        return Response.ok(Map.of("success", true, "message", "Mã xác nhận đã được gửi đến email của bạn.")).build();
+    }
+
+    @POST
+    @Path("/reset-password")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response resetPassword(Map<String, String> body) {
+        String email = body.get("email");
+        String otp = body.get("otp");
+        String newPassword = body.get("newPassword");
+
+        if (email == null || otp == null || newPassword == null) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("error", "Vui lòng điền đầy đủ thông tin."))
+                    .build();
+        }
+
+        userService.resetPassword(email, otp, newPassword);
+        return Response.ok(Map.of("success", true, "message", "Đổi mật khẩu thành công.")).build();
+    }
 
     private NewCookie buildAuthCookie(String token) {
         SameSite sameSite = cookieSecure ? SameSite.NONE : SameSite.LAX;

@@ -107,7 +107,7 @@ public class UserService {
                 .bio(null)
                 .build();
 
-        // Tạo mã OTP ngẫu nhiên 6 chữ số
+
         String otp = String.format("%06d", new java.util.Random().nextInt(999999));
 
         user.setVerified(false);
@@ -116,7 +116,7 @@ public class UserService {
 
         userRepository.persist(user);
 
-        // Gửi email chứa mã OTP
+
         String emailBody = "Chào " + user.getFullName() + ",\n\n"
                 + "Mã xác nhận đăng ký tài khoản Mạng xã hội Mini của bạn là: " + otp + "\n"
                 + "Mã này sẽ hết hạn sau 10 phút.\n\n"
@@ -493,5 +493,53 @@ public class UserService {
             token = UUID.randomUUID().toString();
         } while (sessionRepository.existsByToken(token));
         return token;
+    }
+    @Transactional
+    public void requestPasswordReset(String email) {
+        User user = userRepository.findByEmail(normalizeEmail(email))
+                .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "Không tìm thấy tài khoản nào với email này."));
+
+        // Chặn người dùng đăng nhập bằng Google (vì họ không có mật khẩu)
+        if (user.getPasswordHash() == null || user.getPasswordHash().startsWith("__GOOGLE_AUTH__")) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Tài khoản này được đăng nhập bằng Google, không thể đổi mật khẩu.");
+        }
+
+        // Tạo mã OTP 6 số
+        String otp = String.format("%06d", new java.util.Random().nextInt(999999));
+
+        user.setVerificationCode(otp);
+        user.setCodeExpiresAt(LocalDateTime.now().plusMinutes(10));
+        userRepository.persist(user);
+
+        // Gửi email
+        String emailBody = "Chào " + user.getFullName() + ",\n\n"
+                + "Bạn đã yêu cầu đặt lại mật khẩu. Mã xác nhận (OTP) của bạn là: " + otp + "\n"
+                + "Mã này sẽ hết hạn sau 10 phút. Nếu bạn không yêu cầu đổi mật khẩu, vui lòng bỏ qua email này.\n\n"
+                + "Trân trọng,\nĐội ngũ Mini Social Network";
+
+        mailer.send(Mail.withText(user.getEmail(), "Yêu cầu đặt lại mật khẩu", emailBody));
+    }
+
+    @Transactional
+    public void resetPassword(String email, String otp, String newPassword) {
+        User user = userRepository.findByEmail(normalizeEmail(email))
+                .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "Không tìm thấy tài khoản."));
+
+        if (user.getVerificationCode() == null || !user.getVerificationCode().equals(otp)) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Mã xác nhận không hợp lệ hoặc đã nhập sai.");
+        }
+
+        if (user.getCodeExpiresAt() == null || user.getCodeExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Mã xác nhận đã hết hạn. Vui lòng thử lại.");
+        }
+
+        // Cập nhật mật khẩu mới và xóa mã OTP
+        user.setPasswordHash(hashPassword(newPassword));
+        user.setVerificationCode(null);
+        user.setCodeExpiresAt(null);
+        userRepository.persist(user);
+
+        // (Tùy chọn bảo mật) Đăng xuất mọi thiết bị cũ để bắt đăng nhập lại bằng mật khẩu mới
+        sessionRepository.update("isActive = false WHERE user = ?1", user);
     }
 }
