@@ -44,6 +44,9 @@ public class User extends PanacheEntityBase {
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "last_seen")
+    private LocalDateTime lastSeen;
+
     // --- CÁC QUAN HỆ (RELATIONSHIPS) ---
 
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)

@@ -19,6 +19,7 @@ import org.group17.repository.UserRepository;
 import org.jboss.logging.Logger;
 
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.Collections;
 import java.util.Optional;
 import java.util.UUID;
@@ -95,7 +96,7 @@ public class GoogleAuthService {
 
             userRepository.persist(user);
 
-            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
             String token = generateUniqueToken();
             Session session = Session.builder()
                     .user(user)
@@ -116,7 +117,7 @@ public class GoogleAuthService {
                             .email(user.getEmail())
                             .avatarUrl(user.getAvatarUrl())
                             .bio(user.getBio())
-                            .createdAt(user.getCreatedAt())
+                            .createdAt(user.getCreatedAt() != null ? user.getCreatedAt().atOffset(ZoneOffset.UTC).toLocalDateTime() : null)
                             .build())
                     .isNewUser(isNewUser)
                     .build();

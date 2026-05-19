@@ -6,13 +6,14 @@ import { ChatGroup, ChatMessage } from "@/services/chat.service";
 import getImageUrl from "@/util/getImageUrl";
 import { formatDateToVietnam } from "@/util/formatDate";
 import { useRouter } from "next/navigation";
-import { CurrentUser } from "@/types/type";
+import { useSocket } from "@/context/SocketContext";
+import { getStatusText } from "@/util/formatLastSeen";
 
 interface ChatWindowProps {
   activeGroup: ChatGroup;
   messages: ChatMessage[];
   loadingMessages: boolean;
-  currentUser: CurrentUser;
+  currentUser: { id: number } | null;
   onSendMessage: (text: string) => Promise<void>;
   onRenameGroup: (newName: string) => Promise<void>;
   onOpenMobileSidebar: () => void;
@@ -27,6 +28,9 @@ export default function ChatWindow({
   onRenameGroup,
   onOpenMobileSidebar
 }: ChatWindowProps) {
+  const { userStatuses } = useSocket();
+  const otherUserId = activeGroup.isPrivate ? activeGroup.otherUserId : null;
+  const isOnline = otherUserId ? (userStatuses[otherUserId] ?? false) : false;
   const [messageText, setMessageText] = useState("");
   const [editingGroupName, setEditingGroupName] = useState("");
   const [isEditingGroupName, setIsEditingGroupName] = useState(false);
@@ -82,12 +86,21 @@ export default function ChatWindow({
         <button className={`btn btn-light me-2 d-md-none`} onClick={onOpenMobileSidebar}>
           <i className="bi bi-list fs-4"></i>
         </button>
-        <img
-          src={renderAvatar(activeGroup.avatarUrl, activeGroup.name)}
-          alt={activeGroup.name}
-          className={styles.avatar}
-          style={{ width: "40px", height: "40px" }}
-        />
+        <div className={styles.avatar} style={{ width: "40px", height: "40px", position: "relative" }}>
+          <img
+            src={renderAvatar(activeGroup.avatarUrl, activeGroup.name)}
+            alt={activeGroup.name}
+            style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover" }}
+          />
+          {otherUserId && (
+            <span style={{
+              position: "absolute", bottom: 0, right: 0,
+              width: 12, height: 12, borderRadius: "50%",
+              backgroundColor: isOnline ? "#31a24c" : "#adb5bd",
+              border: "2px solid #fff",
+            }} />
+          )}
+        </div>
         <div className={styles.chatHeaderInfo}>
           {isEditingGroupName ? (
             <form className={styles.renameGroupForm} onSubmit={handleSaveName}>
@@ -102,6 +115,11 @@ export default function ChatWindow({
           ) : (
             <div className={styles.chatTitleRow}>
               <h5 className={`mb-0 fw-bold ${styles.chatTitle}`}>{activeGroup.name}</h5>
+              {otherUserId && (
+                <span className="ms-2" style={{ fontSize: "0.75rem", color: isOnline ? "#31a24c" : "#888" }}>
+                  ● {getStatusText(isOnline, activeGroup.lastSeen)}
+                </span>
+              )}
               <small className="text-muted">{activeGroup.isPrivate ? "(bạn bè)" : "(nhóm)"}</small>
               {!activeGroup.isPrivate && (
                 <button type="button" className={`btn btn-light btn-sm ${styles.renameGroupButton}`} onClick={() => setIsEditingGroupName(true)}>

@@ -149,10 +149,11 @@ public class FriendshipService {
     private void broadcast(Long userId, String type, String content, User actor, Long targetId) {
         try {
             NotificationResponse event = NotificationResponse.builder()
+                    .id(null)
                     .type(type)
                     .targetId(targetId)
                     .isRead(false)
-                    .createdAt(OffsetDateTime.now())
+                    .createdAt(OffsetDateTime.now(ZoneOffset.UTC))
                     .actor(mapToAuthor(actor))
                     .content(content)
                     .build();
@@ -169,6 +170,7 @@ public class FriendshipService {
                 .id(user.getId())
                 .fullName(user.getFullName())
                 .avatarUrl(user.getAvatarUrl())
+                .isOnline(connectionRegistry.isUserOnline(user.getId()))
                 .build();
     }
 

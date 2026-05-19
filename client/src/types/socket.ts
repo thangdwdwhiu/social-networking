@@ -1,15 +1,15 @@
-// src/types/socket.ts
 import { Dispatch, SetStateAction } from 'react';
 
 export interface Actor {
   id: number;
   fullName: string;
   avatarUrl?: string;
+  isOnline?: boolean;
 }
 
 export interface Notification {
   id: number;
-  type: "like" | "comment" | "friendRequest" | "NEW_POST";
+  type: "like" | "comment" | "friendRequest" | "friendAccepted" | "newPost";
   targetId: number;
   isRead: boolean;
   createdAt: string;
@@ -25,30 +25,31 @@ export interface SocketEvent {
   timestamp?: string;
 }
 
+export interface GroupMessageData {
+  id: number;
+  groupId: number;
+  content: string;
+  createdAt: string;
+  sender: {
+    id: number;
+    fullName: string;
+    avatarUrl: string;
+    isOnline?: boolean;
+  };
+}
+
 export interface SocketContextType {
   isConnected: boolean;
   messages: SocketEvent[];
   notifications: Notification[];
   unreadNotifCount: number;
   unreadChatCount: number;
-  lastChatMessage: any | null;
+  pendingChatMessages: GroupMessageData[];
+  chatRefreshTrigger: number;
+  userStatuses: Record<number, boolean>;
   emitEvent: (type: string, payload: Partial<SocketEvent>) => void;
-  resetNotifCount: () => void;
+  resetNotifCount: () => Promise<void>;
   resetChatCount: () => void;
-  setNotifications: Dispatch<SetStateAction<Notification[]>>;
-}
-export interface ChatMessageResponse {
-  data: {
-    id: number;
-    content: string;
-    createdAt: string;
-
-    sender: {
-      id: number;
-      fullName: string;
-      avatarUrl: string;
-    };
-  };
-
-  type: "chatMessage";
+  setNotifications: React.Dispatch<React.SetStateAction<Notification[]>>;
+  clearPendingChatMessages: () => void;
 }

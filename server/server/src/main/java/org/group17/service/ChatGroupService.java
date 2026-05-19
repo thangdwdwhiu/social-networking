@@ -27,7 +27,6 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 @ApplicationScoped
@@ -71,6 +70,8 @@ public class ChatGroupService {
                             .isPrivate(group.getIsPrivate())
                             .avatarUrl(avatarUrl)
                             .latestMessage(latestMessages.get(group.getId()))
+                            .otherUserId(resolveOtherUserId(group, userId))
+                            .lastSeen(resolveLastSeen(group, userId))
                             .build();
                 })
                 .toList();
@@ -126,6 +127,7 @@ public class ChatGroupService {
                 .isPrivate(false)
                 .avatarUrl(null)
                 .latestMessage(null)
+                .otherUserId(null)
                 .build();
     }
 
@@ -184,6 +186,8 @@ public class ChatGroupService {
                     .isPrivate(true)
                     .avatarUrl(other.getAvatarUrl())
                     .latestMessage(null)
+                    .otherUserId(otherId)
+                    .lastSeen(other.getLastSeen() != null ? other.getLastSeen().toString() : null)
                     .build();
         }
 
@@ -208,6 +212,8 @@ public class ChatGroupService {
                 .isPrivate(true)
                 .avatarUrl(other.getAvatarUrl())
                 .latestMessage(null)
+                .otherUserId(otherId)
+                .lastSeen(other.getLastSeen() != null ? other.getLastSeen().toString() : null)
                 .build();
     }
 
@@ -281,16 +287,38 @@ public class ChatGroupService {
                 .orElse(null);
     }
 
+    private Long resolveOtherUserId(ChatGroup group, Long userId) {
+        if (!Boolean.TRUE.equals(group.getIsPrivate())) return null;
+        return group.getMembers().stream()
+                .filter(m -> !m.getUser().getId().equals(userId))
+                .findFirst()
+                .map(m -> m.getUser().getId())
+                .orElse(null);
+    }
+
+    private String resolveLastSeen(ChatGroup group, Long userId) {
+        if (!Boolean.TRUE.equals(group.getIsPrivate())) return null;
+        return group.getMembers().stream()
+                .filter(m -> !m.getUser().getId().equals(userId))
+                .findFirst()
+                .map(m -> m.getUser().getLastSeen())
+                .filter(ls -> ls != null)
+                .map(ls -> ls.toString())
+                .orElse(null);
+    }
+
     private GroupMessageResponse mapToGroupMessage(Message msg) {
         User sender = msg.getSender();
         return GroupMessageResponse.builder()
                 .id(msg.getId())
+                .groupId(msg.getGroup().getId())
                 .content(msg.getContent())
                 .createdAt(toUtcOffset(msg.getCreatedAt()))
                 .sender(FeedAuthorResponse.builder()
                         .id(sender.getId())
                         .fullName(sender.getFullName())
                         .avatarUrl(sender.getAvatarUrl())
+                        .isOnline(connectionRegistry.isUserOnline(sender.getId()))
                         .build())
                 .build();
     }
@@ -303,7 +331,7 @@ public class ChatGroupService {
     private void broadcastMessage(List<Long> memberIds, GroupMessageResponse response) {
         try {
             String json = objectMapper.writeValueAsString(Map.of("type", "chatMessage", "data", response));
-            CompletableFuture.runAsync(() -> connectionRegistry.broadcastToUsers(memberIds, json));
+            connectionRegistry.broadcastToUsers(memberIds, json);
         } catch (Exception e) {
             LOG.error("Failed to broadcast chat message", e);
         }
@@ -318,7 +346,7 @@ public class ChatGroupService {
                     .avatarUrl(avatarUrl)
                     .build();
             String json = objectMapper.writeValueAsString(Map.of("type", "newGroup", "data", payload));
-            CompletableFuture.runAsync(() -> connectionRegistry.broadcastToUsers(memberIds, json));
+            connectionRegistry.broadcastToUsers(memberIds, json);
         } catch (Exception e) {
             LOG.error("Failed to broadcast new group", e);
         }
@@ -327,7 +355,7 @@ public class ChatGroupService {
     private void broadcastGroupNameChanged(List<Long> memberIds, ChatGroupNameUpdateResponse response) {
         try {
             String json = objectMapper.writeValueAsString(Map.of("type", "changeNameGroup", "data", response));
-            CompletableFuture.runAsync(() -> connectionRegistry.broadcastToUsers(memberIds, json));
+            connectionRegistry.broadcastToUsers(memberIds, json);
         } catch (Exception e) {
             LOG.error("Failed to broadcast group name change", e);
         }

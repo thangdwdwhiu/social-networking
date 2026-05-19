@@ -19,5 +19,7 @@ public class ProfileResponse {
     private String bio;
     private OffsetDateTime createdAt;
     private String friendshipStatus;
+    private Boolean isOnline;
+    private String lastSeen;
 
 }

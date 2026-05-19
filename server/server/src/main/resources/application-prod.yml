@@ -29,6 +29,8 @@ quarkus:
       generation: none
     log:
       sql: false
+    jdbc:
+      timezone: UTC
 
   thread-pool:
     core-threads: 10

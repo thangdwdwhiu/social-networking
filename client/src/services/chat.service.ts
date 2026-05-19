@@ -6,10 +6,13 @@ export interface ChatGroup {
   isPrivate: boolean;
   avatarUrl: string | null;
   latestMessage?: string;
+  otherUserId?: number;
+  lastSeen?: string | null;
 }
 
 export interface ChatMessage {
   id: number;
+  groupId: number;
   content: string;
   createdAt: string;
   sender: {

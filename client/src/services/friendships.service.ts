@@ -3,12 +3,12 @@ import api from "@/lib/api";
 export interface RequestItem {
   requesterId: number;
   status: string;
-  user: { id: number; fullName: string; avatarUrl?: string };
+  user: { id: number; fullName: string; avatarUrl?: string; isOnline?: boolean; lastSeen?: string };
 }
 
 export interface FriendItem {
   friendId: number;
-  user: { id: number; fullName: string; avatarUrl?: string };
+  user: { id: number; fullName: string; avatarUrl?: string; isOnline?: boolean; lastSeen?: string };
 }
 
 class FriendshipsService {

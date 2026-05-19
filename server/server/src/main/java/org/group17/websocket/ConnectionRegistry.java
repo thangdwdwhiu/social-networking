@@ -57,6 +57,11 @@ public class ConnectionRegistry {
         return connections.getOrDefault(userId, Collections.emptySet());
     }
 
+    public boolean isUserOnline(Long userId) {
+        Set<WebSocketConnection> conns = connections.get(userId);
+        return conns != null && !conns.isEmpty();
+    }
+
     public int getOnlineUserCount() {
         return connections.size();
     }

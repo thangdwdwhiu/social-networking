@@ -6,6 +6,8 @@ import getImageUrl from "@/util/getImageUrl";
 import { toast } from "react-toastify";
 import { UserProfileResponse } from "@/services/user.service";
 import { User } from "@/types/database";
+import { getStatusText } from "@/util/formatLastSeen";
+import { useSocket } from "@/context/SocketContext";
 
 interface ProfileHeaderProps {
   profile: UserProfileResponse;
@@ -14,6 +16,10 @@ interface ProfileHeaderProps {
 }
 
 export default function ProfileHeader({ profile, currentUser, onFriendAction }: ProfileHeaderProps) {
+  const { userStatuses } = useSocket();
+  const isOnline = userStatuses[profile.id] ?? profile.isOnline ?? false;
+  const statusText = getStatusText(isOnline, profile.lastSeen);
+
   const handleCopyLink = () => {
     navigator.clipboard.writeText(window.location.href);
     toast.success("Đã sao chép liên kết trang cá nhân!");
@@ -46,7 +52,7 @@ export default function ProfileHeader({ profile, currentUser, onFriendAction }: 
 
   return (
     <div className={styles.profileHeader}>
-      <div className={styles.avatarWrapper}>
+      <div className={styles.avatarWrapper} style={{ position: "relative" }}>
         <img
           src={
             profile.avatarUrl
@@ -56,8 +62,17 @@ export default function ProfileHeader({ profile, currentUser, onFriendAction }: 
           alt={profile.fullName}
           className={styles.avatar}
         />
+        <span style={{
+          position: "absolute", bottom: 8, right: 8,
+          width: 20, height: 20,
+          borderRadius: "50%",
+          backgroundColor: isOnline ? "#31a24c" : "#adb5bd",
+          border: "3px solid #fff",
+          boxShadow: "0 0 4px rgba(0,0,0,0.3)",
+        }} />
       </div>
       <h2 className={styles.fullName}>{profile.fullName}</h2>
+      <p className="text-secondary mb-1" style={{ fontSize: "0.9rem" }}>{statusText}</p>
       {profile.bio ? <p className={styles.bio}>{profile.bio}</p> : <small>Chưa có tiểu sử</small>}
 
       <div className={styles.actionButtons}>
