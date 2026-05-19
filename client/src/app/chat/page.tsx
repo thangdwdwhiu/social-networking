@@ -50,7 +50,13 @@ export default function ChatPage() {
 
   // Socket Trigger for new messages
   useEffect(() => {
-    if (pendingChatMessages.length > 0 && activeGroup) {
+    if (pendingChatMessages.length === 0) return;
+
+    pendingChatMessages.forEach(msg => {
+      setChatGroups((prev) => prev.map(g => g.id === msg.groupId ? { ...g, latestMessage: msg.content } : g));
+    });
+
+    if (activeGroup) {
       const relevant = pendingChatMessages.filter(m => m.groupId === activeGroup.id);
       if (relevant.length > 0) {
         setMessages((prev) => {
@@ -58,11 +64,9 @@ export default function ChatPage() {
           return newMsgs.length > 0 ? [...prev, ...newMsgs] : prev;
         });
       }
-      pendingChatMessages.forEach(msg => {
-        setChatGroups((prev) => prev.map(g => g.id === msg.groupId ? { ...g, latestMessage: msg.content } : g));
-      });
-      clearPendingChatMessages();
     }
+
+    clearPendingChatMessages();
   }, [pendingChatMessages, activeGroup]);
 
   // Socket Trigger for group changes

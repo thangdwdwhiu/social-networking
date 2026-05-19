@@ -32,7 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-@WebSocket(path = "/")
+@WebSocket(path = "/ws")
 public class GlobalSocket {
 
     private static final Logger LOG = Logger.getLogger(GlobalSocket.class);

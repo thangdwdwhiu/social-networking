@@ -23,5 +23,5 @@ export function formatLastSeen(lastSeen?: string | null): string {
 export function getStatusText(isOnline: boolean, lastSeen?: string | null): string {
   if (isOnline) return "Đang hoạt động";
   const seen = formatLastSeen(lastSeen);
-  return seen ? `Hoạt động ${seen}` : "Không hoạt động";
+  return seen ? ` ${seen}` : "";
 }

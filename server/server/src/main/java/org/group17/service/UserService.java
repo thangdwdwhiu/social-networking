@@ -340,8 +340,6 @@ public class UserService {
         session.setLastActiveAt(LocalDateTime.now(ZoneOffset.UTC));
         sessionRepository.persist(session);
 
-        sendLogoutWebSocket(userId);
-
         return SessionActionResponse.builder()
                 .success(true)
                 .message(isSelfRevoke ? "Đã đăng xuất thiết bị này." : "Đã đăng xuất thiết bị thành công.")
