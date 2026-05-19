@@ -3,11 +3,10 @@ quarkus:
     port: ${PORT:8080}
     cors:
       enabled: true
-      # Bắt buộc dùng biến môi trường trên Render để chặn các domain lạ
       origins: "${CORS_ORIGINS}"
       methods: "GET,PUT,POST,DELETE,OPTIONS,PATCH"
       headers: "Content-Type,Authorization,X-Requested-With"
-      expose-headers: "Content-Type,Authorization"
+      exposed-headers: "Content-Type,Authorization"
       allow-credentials: true
       max-age: 86400
 
@@ -17,10 +16,7 @@ quarkus:
     username: ${DB_USER}
     password: ${DB_PASS}
     jdbc:
-      # Ưu tiên DB_URL_JDBC (full jdbc:postgresql://...)
-      # Nếu ko có, dùng DB_URL và thêm jdbc: prefix
-      # Cuối cùng fallback về localhost
-      url: ${DB_URL_JDBC:jdbc:${DB_URL:postgresql://localhost:5432/social_network}}
+      url: ${DB_URL}
 
   flyway:
     migrate-at-start: true
