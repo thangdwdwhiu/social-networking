@@ -17,7 +17,10 @@ quarkus:
     username: ${DB_USER}
     password: ${DB_PASS}
     jdbc:
-      url: ${DB_URL}
+      # Ưu tiên DB_URL_JDBC (full jdbc:postgresql://...)
+      # Nếu ko có, dùng DB_URL và thêm jdbc: prefix
+      # Cuối cùng fallback về localhost
+      url: ${DB_URL_JDBC:jdbc:${DB_URL:postgresql://localhost:5432/social_network}}
 
   flyway:
     migrate-at-start: true
