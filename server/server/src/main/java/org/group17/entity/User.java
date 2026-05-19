@@ -85,4 +85,13 @@ public class User extends PanacheEntityBase {
     @OneToMany(mappedBy = "actor", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonIgnore
     private List<Notification> triggeredNotifications;
+
+    @Column(name = "verification_code", length = 6)
+    private String verificationCode;
+
+    @Column(name = "code_expires_at")
+    private LocalDateTime codeExpiresAt;
+
+    @Column(name = "is_verified")
+    private boolean isVerified = false;
 }

@@ -25,6 +25,7 @@ import org.group17.service.GoogleAuthService;
 import org.group17.service.UserService;
 
 import java.util.List;
+import java.util.Map;
 
 @Path("/api/v1/auth")
 @Produces(MediaType.APPLICATION_JSON)
@@ -97,6 +98,23 @@ public class AuthController {
         return Response.ok(response)
                 .cookie(buildAuthCookie(response.getToken()))
                 .build();
+    }
+
+    @POST
+    @Path("/verify-otp")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response verifyOtp(Map<String, String> body) {
+        String email = body.get("email");
+        String otp = body.get("otp");
+
+        if (email == null || otp == null) {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(Map.of("error", "Email và mã OTP không được để trống"))
+                    .build();
+        }
+
+        userService.verifyOtp(email, otp);
+        return Response.ok(Map.of("success", true, "message", "Xác thực tài khoản thành công")).build();
     }
 
     private NewCookie buildAuthCookie(String token) {

@@ -1,6 +1,8 @@
 package org.group17.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.quarkus.mailer.Mail;
+import io.quarkus.mailer.Mailer;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -62,13 +64,15 @@ public class UserService {
     @Inject
     CloudinaryService cloudinaryService;
 
+    // Inject Mailer để gửi email
+    @Inject
+    Mailer mailer;
+
     @ConfigProperty(name = "app.user.default-avatar-url", defaultValue = "https://ui-avatars.com/api/?name=User&background=e5e7eb&color=111827")
     String defaultAvatarUrl;
 
     public List<UserResponse> getAllUsers() {
-
         List<User> users = userRepository.listAll();
-
 
         return users.stream().map(user -> UserResponse.builder()
                 .id(user.getId())
@@ -91,7 +95,6 @@ public class UserService {
                 .isPresent();
 
         if (emailExists) {
-
             throw new AppException(ErrorCode.EMAIL_ALREADY_EXISTS);
         }
 
@@ -103,9 +106,48 @@ public class UserService {
                 .bio(null)
                 .build();
 
+        // Tạo mã OTP ngẫu nhiên 6 chữ số
+        String otp = String.format("%06d", new java.util.Random().nextInt(999999));
+
+        user.setVerified(false);
+        user.setVerificationCode(otp);
+        user.setCodeExpiresAt(LocalDateTime.now().plusMinutes(10));
+
         userRepository.persist(user);
 
+        // Gửi email chứa mã OTP
+        String emailBody = "Chào " + user.getFullName() + ",\n\n"
+                + "Mã xác nhận đăng ký tài khoản Mạng xã hội Mini của bạn là: " + otp + "\n"
+                + "Mã này sẽ hết hạn sau 10 phút.\n\n"
+                + "Trân trọng,\nĐội ngũ Mini Social Network";
+
+        mailer.send(Mail.withText(normalizedEmail, "Mã xác nhận đăng ký - Mini Social Network", emailBody));
+
         return mapToResponse(user);
+    }
+
+    @Transactional
+    public void verifyOtp(String email, String otp) {
+        User user = userRepository.findByEmail(normalizeEmail(email))
+                .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "Không tìm thấy tài khoản với email này."));
+
+        if (user.isVerified()) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Tài khoản này đã được xác thực trước đó.");
+        }
+
+        if (user.getVerificationCode() == null || !user.getVerificationCode().equals(otp)) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Mã xác nhận không hợp lệ hoặc đã nhập sai.");
+        }
+
+        if (user.getCodeExpiresAt() == null || user.getCodeExpiresAt().isBefore(LocalDateTime.now())) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Mã xác nhận đã hết hạn. Vui lòng thử đăng ký lại.");
+        }
+
+        // Cập nhật trạng thái thành công
+        user.setVerified(true);
+        user.setVerificationCode(null);
+        user.setCodeExpiresAt(null);
+        userRepository.persist(user);
     }
 
     @Transactional
@@ -124,9 +166,12 @@ public class UserService {
             throw new AppException(ErrorCode.INVALID_CREDENTIALS);
         }
 
+        // Kiểm tra xem tài khoản đã được xác thực OTP chưa
+        if (!user.isVerified()) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Tài khoản chưa được xác thực email. Vui lòng kiểm tra hộp thư của bạn.");
+        }
 
         LocalDateTime now = LocalDateTime.now();
-
 
         sessionRepository.update("isActive = false, lastActiveAt = ?1 WHERE user = ?2 AND deviceInfo = ?3 AND isActive = true",
                 now, user, deviceInfo);
@@ -176,24 +221,21 @@ public class UserService {
         session.setIsActive(false);
         session.setLastActiveAt(LocalDateTime.now());
     }
+
     @Transactional
     public void logoutAllOtherDevices(String currentToken) {
 
-        // 1. Tìm session hiện tại để biết user là ai
         Session currentSession = sessionRepository.findActiveByToken(currentToken)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_SESSION));
 
         User currentUser = currentSession.getUser();
 
-        // 2. Tắt TẤT CẢ các session khác đang active của user này, TRỪ cái hiện tại
         long deactivatedCount = sessionRepository.update(
                 "isActive = false, lastActiveAt = ?1 WHERE user = ?2 AND token != ?3 AND isActive = true",
                 LocalDateTime.now(), currentUser, currentToken
         );
 
         System.out.println("Đã đóng " + deactivatedCount + " phiên đăng nhập lạ của user " + currentUser.getId());
-
-
     }
 
     public ProfileResponse getProfile(Long currentUserId, Long targetUserId) {
@@ -362,7 +404,6 @@ public class UserService {
     }
 
     private UserResponse mapToResponse(User user) {
-
         return UserResponse.builder()
                 .id(user.getId())
                 .fullName(user.getFullName())

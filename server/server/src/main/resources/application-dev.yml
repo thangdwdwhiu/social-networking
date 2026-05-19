@@ -36,6 +36,15 @@ quarkus:
     max-threads: 50
     queue-size: 1000
 
+  quarkus:
+    mailer:
+      from: "Mini Social Network <your-email@gmail.com>"
+      host: smtp.gmail.com
+      port: 587
+      start-tls: REQUIRED
+      username: "your-email@gmail.com"
+      password: "mat-khau-ung-dung-gmail-cua-ban"
+
 cloudinary:
   url: ${CLOUDINARY_URL:cloudinary://369689892439114:7A_rFEKovHDrduOg3kEvb0vRooI@denl83g58}
 

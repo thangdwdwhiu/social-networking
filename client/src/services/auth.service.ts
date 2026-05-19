@@ -22,7 +22,7 @@ class AuthService {
     }
 
     async logout() {
-        return api("/users/logout", {method: "POST", credentials: "include"})
+        return api("/users/logout", { method: "POST", credentials: "include" });
     }
 
     async getSessions(): Promise<Session[]> {
@@ -42,6 +42,14 @@ class AuthService {
             credentials: "include"
         });
     }
+
+
+    async verifyOtp(email: string, otp: string): Promise<{ success: boolean; message: string }> {
+        return api<{ success: boolean; message: string }>("/auth/verify-otp", {
+            method: "POST",
+            body: JSON.stringify({ email, otp })
+        });
+    }
 }
 
-export default new AuthService;
+export default new AuthService();
