@@ -393,6 +393,7 @@ public class UserService {
                 .avatarUrl(user.getAvatarUrl())
                 .bio(user.getBio())
                 .createdAt(user.getCreatedAt())
+                .hasPassword(user.getPasswordHash() != null)
                 .build();
     }
 

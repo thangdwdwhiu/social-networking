@@ -48,9 +48,9 @@ export default function SettingsPage() {
 
       <ProfileSection currentUser={currentUser} onUpdateUser={handleUpdateUser} />
       
-      <SecuritySection />
+      <SecuritySection currentUser={currentUser} />
 
-      <div className={styles.section} style={{ borderBottom: "none" }}>
+      <div className={styles.section}>
         <DeviceSection onLogoutAll={handleLogout} />
         <button className={styles.logoutButton} onClick={handleLogout}>
           Đăng Xuất

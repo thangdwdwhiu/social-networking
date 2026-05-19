@@ -6,6 +6,7 @@ import notificationService from '@/services/notification.service';
 import { toast } from 'react-toastify';
 import getTypeInfo from '@/util/getTypeInfo';
 import getImageUrl from '@/util/getImageUrl';
+import { showBrowserNotification } from '@/util/browserNotification';
 import { useRouter } from 'next/navigation';
 import { CLIENT_AUTH_COOKIE, LEGACY_AUTH_COOKIE, getExpiredCookieHeader } from '@/lib/authCookies';
 
@@ -53,6 +54,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   const { currentUser } = useAuth();
   const ws = useRef<WebSocket | null>(null);
   const reconnectRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const pingRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const attemptRef = useRef(0);
 
   const unreadNotifCount = notifications.filter(n => !n.isRead).length;
@@ -71,6 +73,13 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
         toast.success("🟢 Đã kết nối lại!");
       }
       attemptRef.current = 0;
+
+      if (pingRef.current) clearInterval(pingRef.current);
+      pingRef.current = setInterval(() => {
+        if (ws.current?.readyState === WebSocket.OPEN) {
+          ws.current.send(JSON.stringify({ type: 'ping' }));
+        }
+      }, 25000);
     };
 
     ws.current.onmessage = (event) => {
@@ -121,6 +130,12 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
             </div>
           );
 
+          showBrowserNotification(notification.actor.fullName, {
+            body: t.label,
+            icon: notification.actor.avatarUrl ? getImageUrl(notification.actor.avatarUrl) : '/favicon.ico',
+            onClick: () => navigate.push(getNotifPath(notification.type, notification.targetId)),
+          });
+
         } else if ('type' in incomingData && (incomingData.type === 'CHAT_MSG' || incomingData.type === 'chatMessage')) {
           if (incomingData.type === 'chatMessage' && incomingData.data) {
             const msg = incomingData.data as GroupMessageData;
@@ -152,6 +167,12 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
                   </div>
                 </div>
               );
+
+              showBrowserNotification(data.sender.fullName, {
+                body: data.content,
+                icon: data.sender.avatarUrl ? getImageUrl(data.sender.avatarUrl) : '/favicon.ico',
+                onClick: () => navigate.push('/chat'),
+              });
             }
           }
 
@@ -192,6 +213,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     if (!currentUser) {
       if (reconnectRef.current) clearTimeout(reconnectRef.current);
+      if (pingRef.current) clearInterval(pingRef.current);
       if (ws.current) {
         ws.current.onclose = null;
         ws.current.close();
@@ -217,6 +239,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
 
     return () => {
       if (reconnectRef.current) clearTimeout(reconnectRef.current);
+      if (pingRef.current) clearInterval(pingRef.current);
       if (ws.current) {
         ws.current.onclose = null;
         ws.current.close();
@@ -224,6 +247,33 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       }
     };
   }, [currentUser, connect]);
+
+  const totalUnread = unreadNotifCount + unreadChatCount;
+
+  useEffect(() => {
+    const baseTitle = 'Social Network';
+    if (totalUnread > 0) {
+      document.title = `(${totalUnread}) ${baseTitle}`;
+    } else {
+      document.title = baseTitle;
+    }
+  }, [totalUnread]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    let requested = false;
+    const handleClick = () => {
+      if (requested) return;
+      requested = true;
+      if (!('Notification' in window)) return;
+      if (window.Notification.permission === 'granted') return;
+      if (window.Notification.permission === 'denied') return;
+      window.Notification.requestPermission();
+      document.removeEventListener('click', handleClick);
+    };
+    document.addEventListener('click', handleClick);
+    return () => document.removeEventListener('click', handleClick);
+  }, [currentUser]);
 
   const emitEvent = (type: string, payload: Partial<SocketEvent>) => {
     if (ws.current && ws.current.readyState === WebSocket.OPEN) {

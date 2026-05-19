@@ -118,6 +118,7 @@ public class GoogleAuthService {
                             .avatarUrl(user.getAvatarUrl())
                             .bio(user.getBio())
                             .createdAt(user.getCreatedAt() != null ? user.getCreatedAt().atOffset(ZoneOffset.UTC).toLocalDateTime() : null)
+                            .hasPassword(user.getPasswordHash() != null)
                             .build())
                     .isNewUser(isNewUser)
                     .build();

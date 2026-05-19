@@ -13,12 +13,13 @@ interface ProfileHeaderProps {
   profile: UserProfileResponse;
   currentUser: User | null;
   onFriendAction: () => void;
+  onAcceptRequest?: () => void;
 }
 
 import { useRouter } from "next/navigation";
 import chatService from "@/services/chat.service";
 
-export default function ProfileHeader({ profile, currentUser, onFriendAction }: ProfileHeaderProps) {
+export default function ProfileHeader({ profile, currentUser, onFriendAction, onAcceptRequest }: ProfileHeaderProps) {
   const { userStatuses } = useSocket();
   const isOnline = userStatuses[profile.id] ?? profile.isOnline ?? false;
   const statusText = getStatusText(isOnline, profile.lastSeen);
@@ -52,6 +53,17 @@ export default function ProfileHeader({ profile, currentUser, onFriendAction }: 
         <button className="btn btn-secondary" onClick={onFriendAction}>
           <i className="bi bi-person-dash-fill me-2"></i> Hủy yêu cầu
         </button>
+      );
+    } else if (profile.friendshipStatus === "received") {
+      return (
+        <>
+          <button className="btn btn-success" onClick={onAcceptRequest}>
+            <i className="bi bi-person-check-fill me-2"></i> Chấp nhận
+          </button>
+          <button className="btn btn-outline-danger" onClick={onFriendAction}>
+            <i className="bi bi-person-x-fill me-2"></i> Từ chối
+          </button>
+        </>
       );
     } else if (profile.friendshipStatus === "accepted" || profile.friendshipStatus === "friends") {
       return (
