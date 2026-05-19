@@ -25,11 +25,13 @@ import org.group17.dto.response.AvatarUpdateResponse;
 import org.group17.dto.response.BioUpdateResponse;
 import org.group17.dto.response.FeedPostResponse;
 import org.group17.dto.response.NameUpdateResponse;
+import org.group17.dto.response.UserFriendResponse;
 import org.group17.dto.response.PasswordChangeResponse;
 import org.group17.dto.response.ProfileResponse;
 import org.group17.dto.response.UserResponse;
 import org.group17.security.Authenticated;
 import org.group17.security.CurrentUser;
+import org.group17.service.FriendshipService;
 import org.group17.service.PostService;
 import org.group17.service.UserService;
 import org.jboss.resteasy.reactive.RestForm;
@@ -54,6 +56,9 @@ public class UserController {
     @Inject
     PostService postService;
 
+    @Inject
+    FriendshipService friendshipService;
+
     @ConfigProperty(name = "app.cookie.secure", defaultValue = "false")
     boolean cookieSecure;
 
@@ -69,6 +74,14 @@ public class UserController {
     @Authenticated
     public Response getUserPosts(@PathParam("userId") Long userId) {
         return Response.ok(postService.getUserPosts(userId)).build();
+    }
+
+    @GET
+    @Path("/{userId}/friends")
+    @Authenticated
+    public Response getUserFriends(@PathParam("userId") Long userId) {
+        List<UserFriendResponse> friends = friendshipService.getUserFriends(userId);
+        return Response.ok(friends).build();
     }
 
     @GET

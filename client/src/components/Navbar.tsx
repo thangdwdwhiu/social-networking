@@ -189,7 +189,7 @@ export default function Navbar() {
               {showSetting && (
                 <div className={styles.settingOp}>
                   <img
-                    className="rounded-circle img-fluid w-25"
+                    className={styles.avatar}
                     src={getImageUrl(user?.avatarUrl || "")}
                     alt="avatar"
                   />
@@ -197,11 +197,11 @@ export default function Navbar() {
                   <p>{user?.fullName}</p>
 
                   <Link className={`nav-link ${styles.navLink}`} href="/settings">
-                    Cài đặt tài khoản
+                   <i className="bi bi-gear"></i> Cài đặt tài khoản
                   </Link>
                   {user?.id && (
                     <Link className={`nav-link ${styles.navLink}`} href={`/profile/${user.id}`}>
-                      Trang cá nhân
+                      <i className="bi bi-file-person"></i> Trang cá nhân
                     </Link>
                   )}
                   <button onClick={handleLogout} className="btn btn-danger">

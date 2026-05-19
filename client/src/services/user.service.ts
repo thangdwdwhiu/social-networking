@@ -1,5 +1,6 @@
 import api from "@/lib/api";
-import { PostResponse } from "@/types/database";
+import { FriendUser, PostResponse } from "@/types/database";
+import { FriendItem } from "./friendships.service";
 
 export interface UserProfileResponse {
   id: number;
@@ -13,6 +14,12 @@ export interface UserProfileResponse {
 class UserService {
   async getUserProfile(userId: number): Promise<UserProfileResponse> {
     return api<UserProfileResponse>(`/users/${userId}`, {
+      credentials: "include",
+    });
+  }
+
+  async getUserFriends(userId: number): Promise<FriendUser[]> {
+    return api<FriendUser[]>(`/users/${userId}/friends`, {
       credentials: "include",
     });
   }

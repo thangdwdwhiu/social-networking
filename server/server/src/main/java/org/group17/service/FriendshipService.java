@@ -8,6 +8,7 @@ import org.group17.dto.response.FeedAuthorResponse;
 import org.group17.dto.response.FriendRequestResponse;
 import org.group17.dto.response.FriendResponse;
 import org.group17.dto.response.NotificationResponse;
+import org.group17.dto.response.UserFriendResponse;
 import org.group17.entity.Friendship;
 import org.group17.entity.User;
 import org.group17.exception.AppException;
@@ -18,6 +19,7 @@ import org.group17.websocket.ConnectionRegistry;
 import org.jboss.logging.Logger;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -61,6 +63,25 @@ public class FriendshipService {
                     return FriendResponse.builder()
                             .friendId(friend.getId())
                             .user(mapToAuthor(friend))
+                            .build();
+                })
+                .toList();
+    }
+
+    @Transactional
+    public List<UserFriendResponse> getUserFriends(Long userId) {
+        userRepository.findByIdOptional(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "User not found"));
+
+        return friendshipRepository.findAcceptedFriends(userId).stream()
+                .map(f -> {
+                    User friend = f.getRequester().getId().equals(userId) ? f.getAddressee() : f.getRequester();
+                    return UserFriendResponse.builder()
+                            .id(friend.getId())
+                            .fullName(friend.getFullName())
+                            .avatarUrl(friend.getAvatarUrl())
+                            .bio(friend.getBio())
+                            .friendSince(f.getCreatedAt() != null ? f.getCreatedAt().atOffset(ZoneOffset.UTC) : null)
                             .build();
                 })
                 .toList();

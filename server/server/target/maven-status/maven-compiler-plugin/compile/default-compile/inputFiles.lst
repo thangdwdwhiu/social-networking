@@ -41,6 +41,7 @@ D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\resp
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\SearchUserResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\SessionActionResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\SessionResponse.java
+D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\UserFriendResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\UserResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\SocketEvent.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\entity\ChatGroup.java

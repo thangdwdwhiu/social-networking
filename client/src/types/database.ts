@@ -22,7 +22,13 @@ export interface Comment {
   content: string;
   createdAt: string;
 }
-
+export interface FriendUser {
+  id: number;
+  fullName: string;
+  avatarUrl: string;
+  bio: string | null;
+  friendSince: string;
+}
 export interface Like {
   id: number;
   postId: number;
@@ -53,4 +59,6 @@ export interface PostResponse {
       avatarUrl: string | null;
     }
   }[];
+  
+
 }

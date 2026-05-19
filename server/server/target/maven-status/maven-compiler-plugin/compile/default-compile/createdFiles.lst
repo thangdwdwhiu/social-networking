@@ -16,6 +16,7 @@ org\group17\dto\response\BioUpdateResponse$BioUpdateResponseBuilder.class
 org\group17\dto\response\GroupMessageResponse.class
 org\group17\entity\ChatGroup$ChatGroupBuilder.class
 org\group17\dto\response\SessionActionResponse$SessionActionResponseBuilder.class
+org\group17\dto\response\UserFriendResponse$UserFriendResponseBuilder.class
 org\group17\exception\ErrorCode.class
 org\group17\dto\response\NameUpdateResponse.class
 org\group17\dto\response\AvatarUpdateResponse$AvatarUpdateResponseBuilder.class
@@ -29,6 +30,7 @@ org\group17\dto\request\CreateChatGroupRequest.class
 org\group17\dto\response\SessionResponse$SessionResponseBuilder.class
 org\group17\dto\response\ActionMessageResponse$ActionMessageResponseBuilder.class
 org\group17\dto\response\AvatarUpdateResponse.class
+org\group17\dto\response\UserFriendResponse.class
 org\group17\dto\response\ChatMessageResponse.class
 org\group17\entity\Message.class
 org\group17\dto\request\UpdateChatGroupNameRequest.class

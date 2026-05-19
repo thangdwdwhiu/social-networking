@@ -9,6 +9,7 @@ import PostItem from "@/app/components/PostItem";
 import getImageUrl from "@/util/getImageUrl";
 import { toast } from "react-toastify";
 import { useRouter } from "next/navigation";
+import {FriendUser} from "@/types/database"
 
 const getErrorMessage = (error: unknown, fallback: string) => {
   return error instanceof Error ? error.message : fallback;
@@ -21,8 +22,10 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
 
   const [profile, setProfile] = useState<UserProfileResponse | null>(null);
   const [posts, setPosts] = useState<PostResponse[]>([]);
+  const [friends, setFriends] = useState<FriendUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [showAllFriends, setShowAllFriends] = useState(false);
 
   useEffect(() => {
     const userJson = localStorage.getItem("user");
@@ -37,12 +40,14 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
     const fetchProfileData = async () => {
       setLoading(true);
       try {
-        const [profileData, postsData] = await Promise.all([
+        const [profileData, postsData, friendsData] = await Promise.all([
           userService.getUserProfile(userId),
           userService.getUserPosts(userId),
+          userService.getUserFriends(userId).catch(() => [] as FriendUser[]), // Fallback in case endpoint is missing
         ]);
         setProfile(profileData);
         setPosts(postsData);
+        setFriends(friendsData || []);
       } catch (error) {
         toast.error(getErrorMessage(error, "Lỗi khi tải thông tin người dùng"));
       } finally {
@@ -165,25 +170,87 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
         </div>
       </div>
 
-      {/* Timeline */}
-      <h4 className="mb-4">Bài viết</h4>
-      <div className={styles.timeline}>
-        {posts.length > 0 ? (
-          posts.map((post) => (
-            <PostItem
-              key={post.id}
-              postData={post}
-              onPostDeleted={handlePostDeleted}
-              onPostUpdated={handlePostUpdated}
-            />
-          ))
-        ) : (
-          <div className={styles.emptyState}>
-            <i className="bi bi-journal-x"></i>
-            <h5>Chưa có bài viết nào</h5>
-            <p>Người dùng này chưa đăng bài viết nào trên dòng thời gian.</p>
+      {/* Main Content Layout */}
+      <div className="row">
+        {/* Left Column - Friends */}
+        <div className="col-12 col-md-5 col-lg-4">
+          <div className={styles.friendsCard}>
+            <div className={styles.friendsHeader}>
+              <h4>Bạn bè</h4>
+              <span className={styles.friendsCount}>{friends.length} người bạn</span>
+            </div>
+            
+            {friends.length > 0 ? (
+              <>
+                <div className={styles.friendGrid}>
+                  {(showAllFriends ? friends : friends.slice(0, 6)).map((friend) => (
+                    <div 
+                      key={friend.id} 
+                      className={styles.friendUFriendUser} 
+                      onClick={() => navigate.push(`/profile/${friend.id}`)}
+                    >
+                      <div className={styles.friendAvatarWrapper}>
+                        <img 
+                          src={
+                            friend.avatarUrl 
+                              ? getImageUrl(friend.avatarUrl) 
+                              : `https://ui-avatars.com/api/?name=${encodeURIComponent(friend.fullName)}&background=random`
+                          } 
+                          alt={friend.fullName} 
+                          className={styles.friendAvatar} 
+                        />
+                      </div>
+                      <span className={styles.friendName}>{friend.fullName}</span>
+                    </div>
+                  ))}
+                </div>
+                {!showAllFriends && friends.length > 6 && (
+                  <button 
+                    className={`btn btn-light ${styles.seeAllBtn}`}
+                    onClick={() => setShowAllFriends(true)}
+                  >
+                    Xem tất cả bạn bè
+                  </button>
+                )}
+                {showAllFriends && friends.length > 6 && (
+                  <button 
+                    className={`btn btn-light ${styles.seeAllBtn}`}
+                    onClick={() => setShowAllFriends(false)}
+                  >
+                    Ẩn bớt
+                  </button>
+                )}
+              </>
+            ) : (
+              <div className="text-center text-muted py-3">
+                <p className="mb-0">Chưa có bạn bè</p>
+              </div>
+            )}
           </div>
-        )}
+        </div>
+
+        {/* Right Column - Timeline */}
+        <div className="col-12 col-md-7 col-lg-8">
+          <h4 className="mb-3">Bài viết</h4>
+          <div className={styles.timeline}>
+            {posts.length > 0 ? (
+              posts.map((post) => (
+                <PostItem
+                  key={post.id}
+                  postData={post}
+                  onPostDeleted={handlePostDeleted}
+                  onPostUpdated={handlePostUpdated}
+                />
+              ))
+            ) : (
+              <div className={styles.emptyState}>
+                <i className="bi bi-journal-x"></i>
+                <h5>Chưa có bài viết nào</h5>
+                <p>Người dùng này chưa đăng bài viết nào trên dòng thời gian.</p>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
