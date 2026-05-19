@@ -44,6 +44,13 @@ public class PostController {
         return Response.ok(posts).build();
     }
 
+    @GET
+    @Path("/{postId}")
+    @Authenticated
+    public Response getPostById(@PathParam("postId") Long postId) {
+        return Response.ok(postService.getPostById(postId)).build();
+    }
+
     @POST
     @Authenticated
     @Consumes(MediaType.MULTIPART_FORM_DATA)

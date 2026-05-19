@@ -12,4 +12,6 @@ public class FeedAuthorResponse {
     private String fullName;
 
     private String avatarUrl;
+
+    private Boolean isOnline;
 }

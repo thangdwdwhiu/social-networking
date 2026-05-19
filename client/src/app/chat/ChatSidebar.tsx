@@ -5,6 +5,8 @@ import styles from "./chat.module.css";
 import { ChatGroup } from "@/services/chat.service";
 import { FriendItem } from "@/services/friendships.service";
 import getImageUrl from "@/util/getImageUrl";
+import { useSocket } from "@/context/SocketContext";
+import { getStatusText } from "@/util/formatLastSeen";
 
 interface ChatSidebarProps {
   chatGroups: ChatGroup[];
@@ -29,6 +31,7 @@ export default function ChatSidebar({
   onStartNewChat,
   onFetchFriends
 }: ChatSidebarProps) {
+  const { userStatuses } = useSocket();
   const [showNewChat, setShowNewChat] = useState(false);
   const [showCreateGroup, setShowCreateGroup] = useState(false);
   const [searchFriendText, setSearchFriendText] = useState("");
@@ -92,19 +95,34 @@ export default function ChatSidebar({
               {filteredFriends.length === 0 ? (
                 <div className="text-muted small text-center py-2">Không tìm thấy bạn bè</div>
               ) : (
-                filteredFriends.map(friend => (
-                  <div key={friend.friendId} className={styles.friendItem} onClick={() => {
-                      setSelectedFriendIds(prev => prev.includes(friend.user.id) 
-                        ? prev.filter(id => id !== friend.user.id) 
-                        : [...prev, friend.user.id]);
-                    }}>
-                    <div className="me-2">
-                      <input type="checkbox" checked={selectedFriendIds.includes(friend.user.id)} readOnly />
-                    </div>
-                    <img src={renderAvatar(friend.user.avatarUrl || null, friend.user.fullName)} alt="" className={styles.friendAvatar}/>
-                    <span className={styles.friendName}>{friend.user.fullName}</span>
-                  </div>
-                ))
+                filteredFriends.map(friend => {
+                    const isFriendOnline = userStatuses[friend.user.id] ?? friend.user.isOnline ?? false;
+                    const statusText = getStatusText(isFriendOnline, friend.user.lastSeen);
+                    return (
+                      <div key={friend.friendId} className={styles.friendItem} onClick={() => {
+                          setSelectedFriendIds(prev => prev.includes(friend.user.id) 
+                            ? prev.filter(id => id !== friend.user.id) 
+                            : [...prev, friend.user.id]);
+                        }}>
+                        <div className="me-2">
+                          <input type="checkbox" checked={selectedFriendIds.includes(friend.user.id)} readOnly />
+                        </div>
+                        <div style={{ position: "relative" }}>
+                          <img src={renderAvatar(friend.user.avatarUrl || null, friend.user.fullName)} alt="" className={styles.friendAvatar}/>
+                          <span style={{
+                            position: "absolute", bottom: 0, right: 0,
+                            width: 10, height: 10, borderRadius: "50%",
+                            backgroundColor: isFriendOnline ? "#31a24c" : "#adb5bd",
+                            border: "2px solid #fff",
+                          }} />
+                        </div>
+                        <div style={{ lineHeight: 1.2 }}>
+                          <span className={styles.friendName}>{friend.user.fullName}</span>
+                          <div style={{ fontSize: "0.7rem", color: "#888" }}>{statusText}</div>
+                        </div>
+                      </div>
+                    );
+                  })
               )}
             </div>
             <button 
@@ -126,15 +144,30 @@ export default function ChatSidebar({
               {filteredFriends.length === 0 ? (
                 <div className="text-muted small text-center py-2">Không tìm thấy bạn bè</div>
               ) : (
-                filteredFriends.map(friend => (
-                  <div key={friend.friendId} className={styles.friendItem} onClick={() => {
-                      onStartNewChat(friend.user.id);
-                      setShowNewChat(false);
-                    }}>
-                    <img src={renderAvatar(friend.user.avatarUrl || null, friend.user.fullName)} alt="" className={styles.friendAvatar}/>
-                    <span className={styles.friendName}>{friend.user.fullName}</span>
-                  </div>
-                ))
+                filteredFriends.map(friend => {
+                    const isFriendOnline = userStatuses[friend.user.id] ?? friend.user.isOnline ?? false;
+                    const statusText = getStatusText(isFriendOnline, friend.user.lastSeen);
+                    return (
+                      <div key={friend.friendId} className={styles.friendItem} onClick={() => {
+                          onStartNewChat(friend.user.id);
+                          setShowNewChat(false);
+                        }}>
+                        <div style={{ position: "relative" }}>
+                          <img src={renderAvatar(friend.user.avatarUrl || null, friend.user.fullName)} alt="" className={styles.friendAvatar}/>
+                          <span style={{
+                            position: "absolute", bottom: 0, right: 0,
+                            width: 10, height: 10, borderRadius: "50%",
+                            backgroundColor: isFriendOnline ? "#31a24c" : "#adb5bd",
+                            border: "2px solid #fff",
+                          }} />
+                        </div>
+                        <div style={{ lineHeight: 1.2 }}>
+                          <span className={styles.friendName}>{friend.user.fullName}</span>
+                          <div style={{ fontSize: "0.7rem", color: "#888" }}>{statusText}</div>
+                        </div>
+                      </div>
+                    );
+                  })
               )}
             </div>
           </div>
@@ -150,19 +183,33 @@ export default function ChatSidebar({
         ) : chatGroups.length === 0 ? (
           <div className="text-center p-4 text-muted">Chưa có cuộc trò chuyện nào</div>
         ) : (
-          chatGroups.map((group) => (
-            <div
-              key={group.id}
-              className={`${styles.chatItem} ${activeGroup?.id === group.id ? styles.active : ""}`}
-              onClick={() => onSelectGroup(group)}
-            >
-              <img src={renderAvatar(group.avatarUrl, group.name)} alt={group.name} className={styles.avatar} />
-              <div className={styles.chatInfo}>
-                <h6 className={styles.chatName}>{group.name}</h6>
-                <p className={styles.latestMessage}>{group.latestMessage || "Chưa có tin nhắn"}</p>
+          chatGroups.map((group) => {
+            const otherUserId = group.isPrivate ? group.otherUserId : null;
+            const isGroupOnline = otherUserId ? (userStatuses[otherUserId] ?? false) : false;
+            return (
+              <div
+                key={group.id}
+                className={`${styles.chatItem} ${activeGroup?.id === group.id ? styles.active : ""}`}
+                onClick={() => onSelectGroup(group)}
+              >
+                <div className={styles.avatar} style={{ position: "relative" }}>
+                  <img src={renderAvatar(group.avatarUrl, group.name)} alt={group.name} style={{ width: "100%", height: "100%", borderRadius: "50%", objectFit: "cover" }} />
+                  {otherUserId && (
+                    <span style={{
+                      position: "absolute", bottom: 0, right: 0,
+                      width: 11, height: 11, borderRadius: "50%",
+                      backgroundColor: isGroupOnline ? "#31a24c" : "#adb5bd",
+                      border: "2px solid #fff",
+                    }} />
+                  )}
+                </div>
+                <div className={styles.chatInfo}>
+                  <h6 className={styles.chatName}>{group.name}</h6>
+                  <p className={styles.latestMessage}>{group.latestMessage || "Chưa có tin nhắn"}</p>
+                </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
     </div>

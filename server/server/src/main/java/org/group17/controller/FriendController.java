@@ -27,6 +27,13 @@ public class FriendController {
     CurrentUser currentUser;
 
     @GET
+    @Path("/suggestions")
+    @Authenticated
+    public Response getSuggestions() {
+        return Response.ok(friendshipService.getSuggestions(currentUser.getUserId())).build();
+    }
+
+    @GET
     @Path("/requests")
     @Authenticated
     public Response getPendingRequests() {

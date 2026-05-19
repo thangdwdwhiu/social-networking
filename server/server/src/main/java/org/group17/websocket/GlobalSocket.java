@@ -14,6 +14,7 @@ import jakarta.transaction.UserTransaction;
 import org.eclipse.microprofile.context.ManagedExecutor;
 import org.group17.dto.SocketEvent;
 import org.group17.dto.response.FeedAuthorResponse;
+import org.group17.dto.response.GroupMessageResponse;
 import org.group17.dto.response.NotificationResponse;
 import org.group17.entity.ChatGroup;
 import org.group17.entity.Message;
@@ -24,8 +25,11 @@ import org.group17.service.NotificationService;
 import org.group17.service.UserService;
 import org.jboss.logging.Logger;
 
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @WebSocket(path = "/")
@@ -73,9 +77,16 @@ public class GlobalSocket {
             AuthenticatedSession session = userService.requireActiveSession(token);
 
             connection.userData().put(SESSION_KEY, session);
-            connectionRegistry.register(session.userId(), connection);
+            Long userId = session.userId();
 
-            LOG.infof("User %d connected. Online: %d", session.userId(), connectionRegistry.getOnlineUserCount());
+            boolean wasOffline = !connectionRegistry.isUserOnline(userId);
+            connectionRegistry.register(userId, connection);
+
+            if (wasOffline) {
+                broadcastToFriends(userId, Map.of("type", "userOnline", "userId", userId));
+            }
+
+            LOG.infof("User %d connected. Online: %d", userId, connectionRegistry.getOnlineUserCount());
         } catch (Exception e) {
             LOG.error("Authentication failed during WebSocket handshake: " + e.getMessage());
             connection.closeAndAwait();
@@ -87,8 +98,28 @@ public class GlobalSocket {
     public void onClose(WebSocketConnection connection) {
         AuthenticatedSession session = connection.userData().get(SESSION_KEY);
         if (session != null) {
-            connectionRegistry.unregister(session.userId(), connection);
-            LOG.infof("User %d disconnected. Online: %d", session.userId(), connectionRegistry.getOnlineUserCount());
+            Long userId = session.userId();
+
+            connectionRegistry.unregister(userId, connection);
+
+            if (!connectionRegistry.isUserOnline(userId)) {
+                LocalDateTime now = LocalDateTime.now();
+                managedExecutor.execute(() -> {
+                    try {
+                        userService.updateLastSeen(userId, now);
+                    } catch (Exception e) {
+                        LOG.error("Failed to persist lastSeen for user " + userId, e);
+                    }
+                });
+
+                broadcastToFriends(userId, Map.of(
+                    "type", "userOffline",
+                    "userId", userId,
+                    "lastSeen", now.toString()
+                ));
+            }
+
+            LOG.infof("User %d disconnected. Online: %d", userId, connectionRegistry.getOnlineUserCount());
         }
     }
 
@@ -176,19 +207,22 @@ public class GlobalSocket {
         msg.setGroup(group);
         msg.persist();
 
-        NotificationResponse outgoing = NotificationResponse.builder()
-                .type("chatMessage")
-                .targetId(group.getId())
-                .content(incomingEvent.getContent())
-                .createdAt(OffsetDateTime.now())
-                .actor(FeedAuthorResponse.builder()
+        GroupMessageResponse response = GroupMessageResponse.builder()
+                .id(msg.getId())
+                .groupId(group.getId())
+                .content(msg.getContent())
+                .createdAt(msg.getCreatedAt() != null
+                        ? msg.getCreatedAt().atOffset(ZoneOffset.UTC)
+                        : OffsetDateTime.now())
+                .sender(FeedAuthorResponse.builder()
                         .id(sender.getId())
                         .fullName(sender.getFullName())
                         .avatarUrl(sender.getAvatarUrl())
+                        .isOnline(connectionRegistry.isUserOnline(sender.getId()))
                         .build())
                 .build();
 
-        String jsonResponse = objectMapper.writeValueAsString(outgoing);
+        String jsonResponse = objectMapper.writeValueAsString(Map.of("type", "chatMessage", "data", response));
 
         List<Long> memberIds = group.getMembers().stream()
                 .map(m -> m.getUser().getId())
@@ -205,6 +239,7 @@ public class GlobalSocket {
         notificationService.createNotification("friend_request", receiver, sender, sender.getId());
 
         NotificationResponse outgoing = NotificationResponse.builder()
+                .id(null)
                 .type("friendRequest")
                 .targetId(sender.getId())
                 .isRead(false)
@@ -213,7 +248,9 @@ public class GlobalSocket {
                         .id(sender.getId())
                         .fullName(sender.getFullName())
                         .avatarUrl(sender.getAvatarUrl())
+                        .isOnline(connectionRegistry.isUserOnline(sender.getId()))
                         .build())
+                .content(null)
                 .build();
 
         String jsonNotif = objectMapper.writeValueAsString(outgoing);
@@ -238,6 +275,7 @@ public class GlobalSocket {
         }
 
         NotificationResponse outgoing = NotificationResponse.builder()
+                .id(null)
                 .type("newPost")
                 .targetId(incomingEvent.getTargetId())
                 .isRead(false)
@@ -246,7 +284,9 @@ public class GlobalSocket {
                         .id(sender.getId())
                         .fullName(sender.getFullName())
                         .avatarUrl(sender.getAvatarUrl())
+                        .isOnline(connectionRegistry.isUserOnline(sender.getId()))
                         .build())
+                .content(null)
                 .build();
 
         String jsonNotif = objectMapper.writeValueAsString(outgoing);
@@ -255,5 +295,17 @@ public class GlobalSocket {
 
     private void broadcastToUsers(List<Long> userIds, String message) {
         connectionRegistry.broadcastToUsers(userIds, message);
+    }
+
+    private void broadcastToFriends(Long userId, Map<String, Object> payload) {
+        try {
+            String json = objectMapper.writeValueAsString(payload);
+            List<Long> friendIds = userService.getFriendIds(userId);
+            if (!friendIds.isEmpty()) {
+                managedExecutor.execute(() -> broadcastToUsers(friendIds, json));
+            }
+        } catch (Exception e) {
+            LOG.error("Failed to broadcast status broadcast", e);
+        }
     }
 }

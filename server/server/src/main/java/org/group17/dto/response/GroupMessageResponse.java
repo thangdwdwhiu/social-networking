@@ -14,6 +14,7 @@ import java.time.OffsetDateTime;
 public class GroupMessageResponse {
 
     private Long id;
+    private Long groupId;
     private String content;
     private OffsetDateTime createdAt;
     private FeedAuthorResponse sender;

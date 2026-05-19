@@ -8,6 +8,7 @@ import org.group17.dto.response.FeedAuthorResponse;
 import org.group17.dto.response.FriendRequestResponse;
 import org.group17.dto.response.FriendResponse;
 import org.group17.dto.response.NotificationResponse;
+import org.group17.dto.response.SuggestionResponse;
 import org.group17.dto.response.UserFriendResponse;
 import org.group17.entity.Friendship;
 import org.group17.entity.User;
@@ -20,9 +21,14 @@ import org.jboss.logging.Logger;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.stream.Collectors;
 
 @ApplicationScoped
 public class FriendshipService {
@@ -146,13 +152,65 @@ public class FriendshipService {
         return Map.of("success", true);
     }
 
+    @Transactional
+    public List<SuggestionResponse> getSuggestions(Long userId) {
+        List<Friendship> myFriendships = friendshipRepository.findAcceptedFriends(userId);
+        Set<Long> friendIds = myFriendships.stream()
+                .map(f -> f.getRequester().getId().equals(userId) ? f.getAddressee().getId() : f.getRequester().getId())
+                .collect(Collectors.toSet());
+
+        Set<Long> excludeIds = new HashSet<>(friendIds);
+        excludeIds.add(userId);
+
+        List<Friendship> allRelations = friendshipRepository.findAllByUserId(userId);
+        for (Friendship f : allRelations) {
+            if (!"accepted".equals(f.getStatus())) {
+                Long otherId = f.getRequester().getId().equals(userId) ? f.getAddressee().getId() : f.getRequester().getId();
+                excludeIds.add(otherId);
+            }
+        }
+
+        Map<Long, Long> mutualCount = new HashMap<>();
+        for (Long friendId : friendIds) {
+            List<Friendship> friendFriendships = friendshipRepository.findAcceptedFriends(friendId);
+            for (Friendship ff : friendFriendships) {
+                Long candidateId = ff.getRequester().getId().equals(friendId) ? ff.getAddressee().getId() : ff.getRequester().getId();
+                if (!excludeIds.contains(candidateId)) {
+                    mutualCount.merge(candidateId, 1L, Long::sum);
+                }
+            }
+        }
+
+        List<Long> sorted = mutualCount.entrySet().stream()
+                .sorted(Map.Entry.<Long, Long>comparingByValue().reversed())
+                .limit(20)
+                .map(Map.Entry::getKey)
+                .toList();
+
+        List<SuggestionResponse> result = new ArrayList<>();
+        for (Long id : sorted) {
+            User user = userRepository.findByIdOptional(id).orElse(null);
+            if (user != null) {
+                result.add(SuggestionResponse.builder()
+                        .id(user.getId())
+                        .fullName(user.getFullName())
+                        .avatarUrl(user.getAvatarUrl())
+                        .mutualCount(mutualCount.get(id).intValue())
+                        .isOnline(connectionRegistry.isUserOnline(user.getId()))
+                        .build());
+            }
+        }
+        return result;
+    }
+
     private void broadcast(Long userId, String type, String content, User actor, Long targetId) {
         try {
             NotificationResponse event = NotificationResponse.builder()
+                    .id(null)
                     .type(type)
                     .targetId(targetId)
                     .isRead(false)
-                    .createdAt(OffsetDateTime.now())
+                    .createdAt(OffsetDateTime.now(ZoneOffset.UTC))
                     .actor(mapToAuthor(actor))
                     .content(content)
                     .build();
@@ -169,6 +227,7 @@ public class FriendshipService {
                 .id(user.getId())
                 .fullName(user.getFullName())
                 .avatarUrl(user.getAvatarUrl())
+                .isOnline(connectionRegistry.isUserOnline(user.getId()))
                 .build();
     }
 

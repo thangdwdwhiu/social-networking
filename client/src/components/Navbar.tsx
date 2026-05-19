@@ -3,13 +3,15 @@
 import Link from "next/link";
 import styles from "./Navbar.module.css";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 
 import getImageUrl from "@/util/getImageUrl";
 import authService from "@/services/auth.service";
 import { useSocket } from "@/context/SocketContext";
 import { useAuth } from "@/context/AuthContext";
 import { CLIENT_AUTH_COOKIE, LEGACY_AUTH_COOKIE, getExpiredCookieHeader } from "@/lib/authCookies";
+import friendshipsService, { FriendItem } from "@/services/friendships.service";
+import { formatLastSeen } from "@/util/formatLastSeen";
 
 type NavbarUser = {
   id?: string | number;
@@ -56,16 +58,21 @@ const subscribeToUserStorage = (onStoreChange: () => void) => {
 
 export default function Navbar() {
   const navigate = useRouter();
-  const { unreadNotifCount, unreadChatCount } = useSocket();
+  const pathname = usePathname();
+  const { unreadNotifCount, unreadChatCount, userStatuses } = useSocket();
 
   const [showSetting, setShowSetting] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [onlineFriends, setOnlineFriends] = useState<FriendItem[]>([]);
+  const [showAllOnlineMobile, setShowAllOnlineMobile] = useState(false);
   const user = useSyncExternalStore(
     subscribeToUserStorage,
     readUserFromStorage,
     getServerUserSnapshot
   );
   const { setCurrentUser } = useAuth();
+
+  const isHomePage = pathname === "/";
 
   useEffect(() => {
     if (!readUserFromStorage()) {
@@ -82,6 +89,29 @@ export default function Navbar() {
     return () => {
       document.body.style.overflow = originalOverflow;
     };
+  }, [isMobileMenuOpen]);
+
+  useEffect(() => {
+    const close = (e: MouseEvent) => {
+      if (showSetting) {
+        const target = e.target as HTMLElement;
+        if (!target.closest(`.${styles.settingTrigger}`) && !target.closest(`.${styles.settingOp}`)) {
+          setShowSetting(false);
+        }
+      }
+    };
+    document.addEventListener("mousedown", close);
+    return () => document.removeEventListener("mousedown", close);
+  }, [showSetting]);
+
+  useEffect(() => {
+    friendshipsService.getFriends().then((frs) => setOnlineFriends(frs || [])).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (isMobileMenuOpen) {
+      friendshipsService.getFriends().then((frs) => setOnlineFriends(frs || [])).catch(() => {});
+    }
   }, [isMobileMenuOpen]);
 
   const closeMobileMenu = () => {
@@ -104,17 +134,34 @@ export default function Navbar() {
     navigate.push("/auth");
   };
 
+  const handleGoBack = () => {
+    navigate.back();
+  };
+
   return (
-    <nav className={`navbar navbar-expand-lg navbar-light bg-light ${styles.navbar}`}>
+    <nav className={`navbar navbar-expand-lg ${styles.navbar}`}>
       <div className="container-fluid">
-        <Link className="navbar-brand" href="/">
-          <i className="bi bi-globe-asia-australia text-primary me-3"></i>
-            WEB VIP
-        </Link>
+        <div className="d-flex align-items-center gap-2">
+          {!isHomePage && (
+            <button
+              className={`btn ${styles.backBtn}`}
+              onClick={handleGoBack}
+              aria-label="Quay lại"
+              title="Quay lại"
+            >
+              <i className="bi bi-arrow-left"></i>
+            </button>
+          )}
+
+          <Link className={styles.brand} href="/">
+            <i className="bi bi-globe-asia-australia"></i>
+            <span>Thiếu kinh phí</span>
+          </Link>
+        </div>
 
         <div className={styles.searchContainer}>
           <form
-            className="d-flex"
+            className={styles.searchForm}
             onSubmit={(event) => {
               event.preventDefault();
               const keyword = new FormData(event.currentTarget).get("keyword");
@@ -124,43 +171,38 @@ export default function Navbar() {
               }
             }}
           >
+            <i className={`bi bi-search ${styles.searchIcon}`}></i>
             <input
-              className="form-control me-2"
+              className={styles.searchInput}
               type="search"
               name="keyword"
-              placeholder="Tìm kiếm tên hoặc bài viết"
+              placeholder="Tìm kiếm..."
               aria-label="Search"
             />
 
-            <button className="btn btn-outline-primary" type="submit">
-              <i className="bi bi-search"></i>
-            </button>
           </form>
         </div>
 
         <button
-          className="navbar-toggler"
+          className={styles.toggler}
           type="button"
           aria-label="Mở menu"
           aria-controls="mobileNav"
           aria-expanded={isMobileMenuOpen}
           onClick={() => setIsMobileMenuOpen(true)}
         >
-          <span className="navbar-toggler-icon"></span>
+          <i className="bi bi-list"></i>
         </button>
 
         <div className="collapse navbar-collapse" id="navbarNav">
-          <div className="navbar-nav ms-auto gap-4">
+          <div className={`navbar-nav ms-auto ${styles.navLinks}`}>
             <Link
               className={`nav-link ${styles.navLink} position-relative`}
               href="/notifications"
             >
               <i className="bi bi-bell"></i>
               {unreadNotifCount > 0 && (
-                <span className="position-absolute top-25 start-100 translate-middle badge rounded-pill bg-danger">
-                  {unreadNotifCount}
-                  <span className="visually-hidden">unread notifications</span>
-                </span>
+                <span className={styles.badge}>{unreadNotifCount}</span>
               )}
             </Link>
 
@@ -170,10 +212,7 @@ export default function Navbar() {
             >
               <i className="bi bi-chat"></i>
               {unreadChatCount > 0 && (
-                <span className="position-absolute top-25 start-100 translate-middle badge rounded-pill bg-danger">
-                  {unreadChatCount}
-                  <span className="visually-hidden">unread messages</span>
-                </span>
+                <span className={styles.badge}>{unreadChatCount}</span>
               )}
             </Link>
 
@@ -181,37 +220,48 @@ export default function Navbar() {
               <i className="bi bi-people"></i>
             </Link>
 
-            <span
-              className={`nav-link ${styles.navLink}`}
-              onClick={() => setShowSetting(!showSetting)}
-            >
-              <i className={`bi bi-gear ${styles.setting}`}></i>
+            <div className={`position-relative ${styles.settingTrigger}`}>
+              <button
+                className={`nav-link btn ${styles.navLink} ${styles.avatarBtn}`}
+                onClick={() => setShowSetting(!showSetting)}
+                aria-label="Cài đặt"
+              >
+                <img
+                  className={styles.navAvatar}
+                  src={getImageUrl(user?.avatarUrl || "https://cdn2.fptshop.com.vn/small/avatar_trang_1_cd729c335b.jpg")}
+                  alt="avatar"
+                />
+              </button>
+
               {showSetting && (
-
                 <div className={styles.settingOp}>
-                  <button className="btn text-danger"><i className="bi bi-x-octagon"></i> Close</button>
-                  <img
-                    className={styles.avatar}
-                    src={getImageUrl(user?.avatarUrl || "")}
-                    alt="avatar"
-                  />
+                  <div className={styles.settingUser}>
+                    <img
+                      className={styles.settingAvatar}
+                      src={getImageUrl(user?.avatarUrl || "")}
+                      alt="avatar"
+                    />
+                    <div className={styles.settingName}>{user?.fullName}</div>
+                  </div>
 
-                  <p>{user?.fullName}</p>
-
-                  <Link className={`nav-link ${styles.navLink}`} href="/settings">
-                   <i className="bi bi-gear"></i> Cài đặt tài khoản
+                  <Link className={styles.settingItem} href="/settings" onClick={() => setShowSetting(false)}>
+                    <i className="bi bi-gear"></i>
+                    Cài đặt tài khoản
                   </Link>
                   {user?.id && (
-                    <Link className={`nav-link ${styles.navLink}`} href={`/profile/${user.id}`}>
-                      <i className="bi bi-file-person"></i> Trang cá nhân
+                    <Link className={styles.settingItem} href={`/profile/${user.id}`} onClick={() => setShowSetting(false)}>
+                      <i className="bi bi-file-person"></i>
+                      Trang cá nhân
                     </Link>
                   )}
-                  <button onClick={handleLogout} className="btn btn-danger">
+                  <hr className={styles.settingDivider} />
+                  <button onClick={handleLogout} className={styles.logoutBtn}>
+                    <i className="bi bi-box-arrow-right"></i>
                     Đăng xuất
                   </button>
                 </div>
               )}
-            </span>
+            </div>
           </div>
         </div>
       </div>
@@ -240,8 +290,7 @@ export default function Navbar() {
               />
             )}
             <div>
-              <p className={styles.mobileTitle}>Menu</p>
-              {user?.fullName && <p className={styles.mobileName}>{user.fullName}</p>}
+              <p className={styles.mobileName}>{user?.fullName || "Menu"}</p>
             </div>
           </div>
 
@@ -256,6 +305,17 @@ export default function Navbar() {
         </div>
 
         <div className={styles.mobileLinks}>
+          <Link
+            className={styles.mobileLink}
+            href="/"
+            onClick={closeMobileMenu}
+          >
+            <span>
+              <i className="bi bi-house-door"></i>
+              Trang chủ
+            </span>
+          </Link>
+
           <Link
             className={styles.mobileLink}
             href="/notifications"
@@ -297,6 +357,60 @@ export default function Navbar() {
               Cài đặt
             </span>
           </Link>
+        </div>
+
+        <hr className="my-2" />
+        <div className={styles.mobileSectionTitle}>Đang hoạt động</div>
+        <div className={styles.mobileOnlineList}>
+          {(() => {
+            const online = onlineFriends.filter((f) => {
+              if (userStatuses[f.friendId]) return true;
+              if (f.user.lastSeen) {
+                const diffMs = Date.now() - new Date(f.user.lastSeen).getTime();
+                return diffMs < 3600000;
+              }
+              return false;
+            });
+            if (online.length === 0) {
+              return <div className={styles.mobileEmptyOnline}>Chưa có ai online</div>;
+            }
+            const displayed = showAllOnlineMobile ? online : online.slice(0, 5);
+            return (
+              <>
+                {displayed.map((f) => {
+                  const isOnlineNow = userStatuses[f.friendId] ?? f.user.isOnline ?? false;
+                  const statusText = isOnlineNow ? "Đang hoạt động" : `Hoạt động ${formatLastSeen(f.user.lastSeen)}`;
+                  return (
+                    <Link
+                      key={f.friendId}
+                      className={styles.mobileOnlineItem}
+                      href={`/profile/${f.friendId}`}
+                      onClick={closeMobileMenu}
+                    >
+                      <div style={{ position: "relative" }}>
+                        <img className={styles.mobileOnlineAvatar} src={getImageUrl(f.user.avatarUrl || "")} alt={f.user.fullName} />
+                        <span style={{
+                          position: "absolute", bottom: 0, right: 0,
+                          width: 10, height: 10, borderRadius: "50%",
+                          backgroundColor: isOnlineNow ? "#31a24c" : "#adb5bd",
+                          border: "2px solid #fff",
+                        }} />
+                      </div>
+                      <div className="flex-grow-1" style={{ minWidth: 0 }}>
+                        <div className={styles.mobileOnlineName}>{f.user.fullName}</div>
+                        <div className={styles.mobileOnlineStatus}>{statusText}</div>
+                      </div>
+                    </Link>
+                  );
+                })}
+                {online.length > 5 && (
+                  <button className={styles.mobileSeeMore} onClick={() => setShowAllOnlineMobile(!showAllOnlineMobile)}>
+                    {showAllOnlineMobile ? "Thu gọn" : `Xem thêm (${online.length - 5})`}
+                  </button>
+                )}
+              </>
+            );
+          })()}
         </div>
       </aside>
     </nav>

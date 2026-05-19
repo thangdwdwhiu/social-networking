@@ -8,7 +8,7 @@ interface Props {
   request: {
     requesterId: number;
     status: string;
-    user: { id: number; fullName: string; avatarUrl?: string };
+    user: { id: number; fullName: string; avatarUrl?: string; isOnline?: boolean; lastSeen?: string };
   };
   onAccept: (requesterId: number) => void;
   onDecline: (requesterId: number) => void;

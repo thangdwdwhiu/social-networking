@@ -9,6 +9,8 @@ export interface UserProfileResponse {
   bio: string | null;
   createdAt: string;
   friendshipStatus: "none" | "pending" | "accepted" | "friends" | "blocked";
+  isOnline?: boolean;
+  lastSeen?: string;
 }
 
 class UserService {

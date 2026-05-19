@@ -8,6 +8,7 @@ import org.group17.dto.response.NotificationResponse;
 import org.group17.entity.Notification;
 import org.group17.entity.User;
 import org.group17.repository.NotificationRepository;
+import org.group17.websocket.ConnectionRegistry;
 
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -19,6 +20,9 @@ public class NotificationService {
 
     @Inject
     NotificationRepository notificationRepository;
+
+    @Inject
+    ConnectionRegistry connectionRegistry;
 
     @Transactional
     public List<NotificationResponse> getNotifications(Long userId) {
@@ -94,11 +98,12 @@ public class NotificationService {
                 .type(type)
                 .targetId(targetId)
                 .isRead(false)
-                .createdAt(OffsetDateTime.now())
+                .createdAt(OffsetDateTime.now(ZoneOffset.UTC))
                 .actor(FeedAuthorResponse.builder()
                         .id(actor.getId())
                         .fullName(actor.getFullName())
                         .avatarUrl(actor.getAvatarUrl())
+                        .isOnline(connectionRegistry.isUserOnline(actor.getId()))
                         .build())
                 .content(content)
                 .build();
@@ -117,6 +122,7 @@ public class NotificationService {
                 .id(user.getId())
                 .fullName(user.getFullName())
                 .avatarUrl(user.getAvatarUrl())
+                .isOnline(connectionRegistry.isUserOnline(user.getId()))
                 .build();
     }
 

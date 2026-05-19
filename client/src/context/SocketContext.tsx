@@ -1,7 +1,7 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { SocketEvent, SocketContextType, Notification, Actor, ChatMessageResponse } from '@/types/socket';
+import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
+import { SocketEvent, SocketContextType, Notification, Actor, GroupMessageData } from '@/types/socket';
 import notificationService from '@/services/notification.service';
 import { toast } from 'react-toastify';
 import getTypeInfo from '@/util/getTypeInfo';
@@ -9,28 +9,20 @@ import getImageUrl from '@/util/getImageUrl';
 import { useRouter } from 'next/navigation';
 import { CLIENT_AUTH_COOKIE, LEGACY_AUTH_COOKIE, getExpiredCookieHeader } from '@/lib/authCookies';
 
-
 import { useAuth } from '@/context/AuthContext';
 
-
-const getTokenFromCookie = (): string | null => {
-  if (typeof window === 'undefined') return null;
-
-  if (!document.cookie) {
-    console.warn("⚠️ document.cookie trống, có thể cookie có HttpOnly");
-    return null;
+const getNotifPath = (type: string, targetId: number): string => {
+  switch (type) {
+    case "like":
+    case "comment":
+    case "newPost":
+      return `/post/${targetId}`;
+    case "friendRequest":
+    case "friendAccepted":
+      return `/profile/${targetId}`;
+    default:
+      return "/notifications";
   }
-
-  const cookies = document.cookie.split('; ');
-
-  for (const cookie of cookies) {
-    const [name, value] = cookie.split('=');
-    if (name?.toLowerCase().includes('token') || name?.toLowerCase().includes('auth')) {
-      return value || null;
-    }
-  }
-
-  return null;
 };
 
 const SocketContext = createContext<SocketContextType>({
@@ -39,59 +31,46 @@ const SocketContext = createContext<SocketContextType>({
   notifications: [],
   unreadNotifCount: 0,
   unreadChatCount: 0,
-  lastChatMessage: null,
+  pendingChatMessages: [],
+  chatRefreshTrigger: 0,
+  userStatuses: {},
   emitEvent: () => { },
-  resetNotifCount: () => { },
+  resetNotifCount: () => Promise.resolve(),
   resetChatCount: () => { },
-  setNotifications: () => { }
+  setNotifications: () => { },
+  clearPendingChatMessages: () => {}
 });
 
 export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   const [messages, setMessages] = useState<SocketEvent[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
-  const [lastChatMessage, setLastChatMessage] = useState<any | null>(null);
+  const [pendingChatMessages, setPendingChatMessages] = useState<GroupMessageData[]>([]);
+  const [chatRefreshTrigger, setChatRefreshTrigger] = useState(0);
+  const [userStatuses, setUserStatuses] = useState<Record<number, boolean>>({});
   const [isConnected, setIsConnected] = useState(false);
   const navigate = useRouter();
   const { currentUser } = useAuth();
-  
-  // Tính unreadNotifCount từ notifications
+  const ws = useRef<WebSocket | null>(null);
+  const reconnectRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const attemptRef = useRef(0);
+
   const unreadNotifCount = notifications.filter(n => !n.isRead).length;
 
-  const ws = useRef<WebSocket | null>(null);
-
-  useEffect(() => {
-    // Nếu không có currentUser thì ngắt kết nối Socket và dọn dẹp state
-    if (!currentUser) {
-      if (ws.current) {
-        ws.current.close();
-        ws.current = null;
-      }
-      setIsConnected(false);
-      setNotifications([]);
-      setMessages([]);
-      return;
-    }
-
-    // Load notifications từ API khi component mount
-    const loadNotifications = async () => {
-      try {
-        const data = await notificationService.getNotifications();
-        setNotifications(data);
-      } catch (error) {
-        console.error("❌ Error loading notifications:", error);
-      }
-    };
-
-    loadNotifications();
+  const connect = useCallback(() => {
+    if (!currentUser) return;
+    if (ws.current?.readyState === WebSocket.OPEN || ws.current?.readyState === WebSocket.CONNECTING) return;
 
     const finalUrl = `${process.env.NEXT_PUBLIC_WS_URL}`;
-
     ws.current = new WebSocket(finalUrl);
 
     ws.current.onopen = () => {
       console.log("🟢 [Socket] Đã kết nối thành công!");
       setIsConnected(true);
+      if (attemptRef.current > 0) {
+        toast.success("🟢 Đã kết nối lại!");
+      }
+      attemptRef.current = 0;
     };
 
     ws.current.onmessage = (event) => {
@@ -105,7 +84,6 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
         };
 
         if ('type' in incomingData && incomingData.type === 'logout') {
-          console.log("🔴 [Socket] Received logout event from server");
           localStorage.removeItem("user");
           localStorage.removeItem("token");
           document.cookie = getExpiredCookieHeader(CLIENT_AUTH_COOKIE);
@@ -113,49 +91,40 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
           window.location.href = "/auth?clear=1";
           return;
         }
-        
+
         if ('actor' in incomingData && incomingData.actor && 'type' in incomingData && incomingData.type !== 'CHAT_MSG' && incomingData.type !== 'chatMessage') {
 
           const notification: Notification = {
-            // FIX: Cấp 1 id tạm thời bằng Date.now() nếu server trả về null để tránh lỗi React key
             id: (incomingData.id as number) || Date.now(),
-            type: incomingData.type as "like" | "comment" | "friendRequest" | "NEW_POST", // Đảm bảo type khớp với dữ liệu
+            type: incomingData.type as "like" | "comment" | "friendRequest" | "friendAccepted" | "newPost",
             targetId: incomingData.targetId as number,
             isRead: (incomingData.isRead as boolean) || false,
             createdAt: incomingData.createdAt as string,
             actor: incomingData.actor as Actor,
           };
 
-          // Thêm notification mới lên trên cùng
           setNotifications((prev) => [notification, ...prev]);
-
           playNotificationSound();
 
           const t = getTypeInfo(notification.type);
           toast(
-            <div className="d-flex align-items-center gap-2" onClick={() => navigate.push(`/notifications`)}>
+            <div className="d-flex align-items-center gap-2" onClick={() => navigate.push(getNotifPath(notification.type, notification.targetId))}>
               <img
                 src={notification?.actor?.avatarUrl ? getImageUrl(notification.actor.avatarUrl) : "/avatar.jpg"}
-                alt=""
-                width={40}
-                height={40}
-                style={{
-                  borderRadius: "50%",
-                  objectFit: "cover",
-                }}
+                alt="" width={40} height={40}
+                style={{ borderRadius: "50%", objectFit: "cover" }}
               />
-
               <div>
                 <strong>{notification.actor.fullName}</strong>
                 <div>{t.label}</div>
               </div>
             </div>
           );
-          console.log("✅ Notification added to list");
 
         } else if ('type' in incomingData && (incomingData.type === 'CHAT_MSG' || incomingData.type === 'chatMessage')) {
           if (incomingData.type === 'chatMessage' && incomingData.data) {
-            setLastChatMessage(incomingData.data);
+            const msg = incomingData.data as GroupMessageData;
+            setPendingChatMessages((prev) => prev.some(m => m.id === msg.id) ? prev : [...prev, msg]);
           } else {
             const socketMsg: SocketEvent = {
               type: incomingData.type as string,
@@ -168,32 +137,34 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
             setMessages((prev) => [...prev, socketMsg]);
           }
 
-          console.log(incomingData)
           if (!window.location.pathname.includes('/chat')) {
             setUnreadChatCount(prev => prev + 1);
             playNotificationSound();
-            const data = incomingData.data as any;
-            toast(
-              <div className="d-flex align-items-center gap-2" onClick={() => navigate.push(`/notifications`)}>
-                <img
-                  src={data.sender.avatarUrl ? getImageUrl(data.sender.avatarUrl) : "/avatar.jpg"}
-                  alt=""
-                  width={40}
-                  height={40}
-                  style={{
-                    borderRadius: "50%",
-                    objectFit: "cover",
-                  }}
-                />
-
-                <div>
-                  <strong>{data.sender.fullName}</strong>
-                  <div>{data.content}</div>
-                  {/* <div>{t.label}</div> */}
+            const data = incomingData.data as GroupMessageData | undefined;
+            if (data?.sender) {
+              toast(
+                <div className="d-flex align-items-center gap-2" onClick={() => navigate.push('/chat')}>
+                  <img src={data.sender.avatarUrl ? getImageUrl(data.sender.avatarUrl) : "/avatar.jpg"} alt="" width={40} height={40}
+                    style={{ borderRadius: "50%", objectFit: "cover" }} />
+                  <div>
+                    <strong>{data.sender.fullName}</strong>
+                    <div>{data.content}</div>
+                  </div>
                 </div>
-              </div>
-            );
+              );
+            }
           }
+
+        } else if ('type' in incomingData && (incomingData.type === 'newGroup' || incomingData.type === 'changeNameGroup')) {
+          setChatRefreshTrigger(prev => prev + 1);
+
+        } else if ('type' in incomingData && incomingData.type === 'userOnline') {
+          const uid = incomingData.userId as number;
+          if (uid) setUserStatuses(prev => ({ ...prev, [uid]: true }));
+
+        } else if ('type' in incomingData && incomingData.type === 'userOffline') {
+          const uid = incomingData.userId as number;
+          if (uid) setUserStatuses(prev => ({ ...prev, [uid]: false }));
         }
       } catch (e) {
         console.error("Lỗi parse dữ liệu Socket:", e);
@@ -203,14 +174,56 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     ws.current.onclose = () => {
       console.log("🔴 [Socket] Đã ngắt kết nối.");
       setIsConnected(false);
+      if (attemptRef.current === 0) {
+        toast.warn("🔴 Mất kết nối tới máy chủ, đang thử kết nối lại...");
+      }
+      const delay = Math.min(1000 * Math.pow(2, attemptRef.current), 30000);
+      attemptRef.current++;
+      reconnectRef.current = setTimeout(connect, delay);
     };
 
-    return () => {
-      if (ws.current) {
-        ws.current.close();
+    ws.current.onerror = () => {
+      if (attemptRef.current === 0) {
+        toast.error("🔴 Lỗi kết nối mạng, vui lòng kiểm tra đường truyền");
       }
     };
   }, [currentUser, navigate]);
+
+  useEffect(() => {
+    if (!currentUser) {
+      if (reconnectRef.current) clearTimeout(reconnectRef.current);
+      if (ws.current) {
+        ws.current.onclose = null;
+        ws.current.close();
+        ws.current = null;
+      }
+      setIsConnected(false);
+      setNotifications([]);
+      setMessages([]);
+      attemptRef.current = 0;
+      return;
+    }
+
+    const loadNotifications = async () => {
+      try {
+        const data = await notificationService.getNotifications();
+        setNotifications(data);
+      } catch (error) {
+        console.error("❌ Error loading notifications:", error);
+      }
+    };
+    loadNotifications();
+    connect();
+
+    return () => {
+      if (reconnectRef.current) clearTimeout(reconnectRef.current);
+      if (ws.current) {
+        ws.current.onclose = null;
+        ws.current.close();
+        ws.current = null;
+      }
+    };
+  }, [currentUser, connect]);
 
   const emitEvent = (type: string, payload: Partial<SocketEvent>) => {
     if (ws.current && ws.current.readyState === WebSocket.OPEN) {
@@ -223,9 +236,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   const resetNotifCount = async () => {
     try {
       await notificationService.markAllAsRead();
-      setNotifications((prev) =>
-        prev.map((notif) => ({ ...notif, isRead: true }))
-      );
+      setNotifications((prev) => prev.map((notif) => ({ ...notif, isRead: true })));
     } catch (error) {
       console.error("❌ Error marking all as read:", error);
     }
@@ -233,6 +244,10 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
 
   const resetChatCount = () => {
     setUnreadChatCount(0);
+  };
+
+  const clearPendingChatMessages = () => {
+    setPendingChatMessages([]);
   };
 
   return (
@@ -243,10 +258,13 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       setNotifications,
       unreadNotifCount,
       unreadChatCount,
-      lastChatMessage,
+      pendingChatMessages,
+      chatRefreshTrigger,
+      userStatuses,
       emitEvent,
       resetNotifCount,
-      resetChatCount
+      resetChatCount,
+      clearPendingChatMessages
     }}>
       {children}
     </SocketContext.Provider>

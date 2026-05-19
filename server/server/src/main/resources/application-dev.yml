@@ -2,22 +2,20 @@ quarkus:
   http:
     port: ${PORT:8080}
     cors:
-
       enabled: true
       origins: ${CORS_ORIGINS:http://localhost:3000}
       methods: "GET,PUT,POST,DELETE,OPTIONS,PATCH"
       headers: "Content-Type,Authorization,X-Requested-With"
-      expose-headers: "Content-Type,Authorization"
+      exposed-headers: "Content-Type,Authorization"
       allow-credentials: true
       max-age: 86400
-
 
   datasource:
     db-kind: postgresql
     username: ${DB_USER:postgres}
     password: ${DB_PASS:07122005}
     jdbc:
-      url: ${DB_URL:jdbc:postgresql://localhost:5432/social_network}
+      url: ${DB_URL:jdbc:postgresql://localhost:5432/social_network?TimeZone=UTC}
 
   flyway:
     migrate-at-start: true
@@ -30,6 +28,8 @@ quarkus:
     sql-load-script: import.sql
     log:
       sql: false
+    jdbc:
+      timezone: UTC
 
   thread-pool:
     core-threads: 10
@@ -46,7 +46,7 @@ quarkus:
       password: "mat-khau-ung-dung-gmail-cua-ban"
 
 cloudinary:
-  url: ${CLOUDINARY_URL:cloudinary://369689892439114:7A_rFEKovHDrduOg3kEvb0vRooI@denl83g58}
+  url: ${CLOUDINARY_URL}
 
 app:
   cookie:

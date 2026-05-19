@@ -95,6 +95,14 @@ public class PostService {
     }
 
     @Transactional
+    public FeedPostResponse getPostById(Long postId) {
+        Post post = findPostOrThrow(postId);
+        List<Like> likes = likeRepository.listByPostsWithUser(List.of(post));
+        List<Comment> comments = commentRepository.listByPostsWithAuthor(List.of(post));
+        return mapToFeedPost(post, likes, comments);
+    }
+
+    @Transactional
     public List<FeedPostResponse> getTrendingPosts() {
         LocalDateTime since = LocalDateTime.now().minusDays(TRENDING_LOOKBACK_DAYS);
         List<Post> posts = postRepository.findPostsSince(since);
@@ -175,15 +183,18 @@ public class PostService {
             }
 
             NotificationResponse event = NotificationResponse.builder()
+                    .id(null)
                     .type("newPost")
                     .targetId(post.getId())
                     .isRead(false)
-                    .createdAt(OffsetDateTime.now())
+                    .createdAt(OffsetDateTime.now(ZoneOffset.UTC))
                     .actor(FeedAuthorResponse.builder()
                             .id(user.getId())
                             .fullName(user.getFullName())
                             .avatarUrl(user.getAvatarUrl())
+                            .isOnline(connectionRegistry.isUserOnline(user.getId()))
                             .build())
+                    .content(null)
                     .build();
             try {
                 String json = objectMapper.writeValueAsString(event);
@@ -422,7 +433,7 @@ public class PostService {
                 .type(type)
                 .targetId(post.getId())
                 .isRead(false)
-                .createdAt(OffsetDateTime.now())
+                .createdAt(OffsetDateTime.now(ZoneOffset.UTC))
                 .actor(mapToAuthor(actor))
                 .content(content)
                 .build();
@@ -519,6 +530,7 @@ public class PostService {
                 .id(user.getId())
                 .fullName(user.getFullName())
                 .avatarUrl(user.getAvatarUrl())
+                .isOnline(connectionRegistry.isUserOnline(user.getId()))
                 .build();
     }
 

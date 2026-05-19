@@ -1,5 +1,5 @@
 export const formatDateToVietnam = (createdAt: string): string => {
-  return new Date(createdAt.replace('Z', '')).toLocaleString(
+  return new Date(createdAt).toLocaleString(
     "vi-VN",
     { 
       year: "numeric",

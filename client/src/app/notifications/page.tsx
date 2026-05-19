@@ -8,12 +8,26 @@ import getImageUrl from "@/util/getImageUrl";
 import { formatDateToVietnam } from "@/util/formatDate";
 import {Notification}  from "@/types/socket"
 import getTypeInfo from "@/util/getTypeInfo";
+import { useRouter } from "next/navigation";
 
+function getNotifPath(type: string, targetId: number): string {
+  switch (type) {
+    case "like":
+    case "comment":
+    case "newPost":
+      return `/post/${targetId}`;
+    case "friendRequest":
+    case "friendAccepted":
+      return `/profile/${targetId}`;
+    default:
+      return "/notifications";
+  }
+}
 
 export default function NotificationsPage() {
   const { notifications, unreadNotifCount, setNotifications } = useSocket();
+  const navigate = useRouter();
 
-  
   const markAsViewed = async () => {
     try {
       await notificationService.markAllAsRead();
@@ -26,7 +40,8 @@ export default function NotificationsPage() {
     markAsViewed();
   }, []);
 
-  const handleMarkAsRead = async (notifId: number, isRead: boolean) => {
+  const handleMarkAsRead = async (notifId: number, isRead: boolean, e: React.MouseEvent) => {
+    e.stopPropagation();
     if (isRead) return;
     try {
       await notificationService.markAsRead(notifId);
@@ -47,13 +62,18 @@ setNotifications((prev) =>
     }
   };
 
-  const handleDelete = async (notifId: number) => {
+  const handleDelete = async (notifId: number, e: React.MouseEvent) => {
+    e.stopPropagation();
     try {
       await notificationService.deleteNotification(notifId);
         setNotifications(pre => pre.filter((n: Notification) => n.id != notifId));
     } catch (error) {
       console.error("Error deleting notification:", error);
     }
+  };
+
+  const handleNotifClick = (notif: Notification) => {
+    navigate.push(getNotifPath(notif.type, notif.targetId));
   };
 
   return (
@@ -90,6 +110,8 @@ setNotifications((prev) =>
                 <div
                   key={notif.id}
                   className={`card mb-3 ${styles.notifCard} ${!notif.isRead ? styles.unread : ""}`}
+                  style={{ cursor: "pointer" }}
+                  onClick={() => handleNotifClick(notif)}
                 >
                   <div className="card-body p-4">
                     <div className="d-flex align-items-start gap-3">
@@ -129,7 +151,7 @@ setNotifications((prev) =>
                           )}
                           <div className="ms-auto d-flex gap-2">
                             <button
-                              onClick={() => handleMarkAsRead(notif.id, notif.isRead)}
+                              onClick={(e) => handleMarkAsRead(notif.id, notif.isRead, e)}
                               className="btn btn-sm btn-outline-primary"
                               disabled={notif.isRead}
                               title="Đánh dấu đã đọc"
@@ -137,7 +159,7 @@ setNotifications((prev) =>
                               <i className="bi bi-check2"></i>
                             </button>
                             <button
-                              onClick={() => handleDelete(notif.id)}
+                              onClick={(e) => handleDelete(notif.id, e)}
                               className="btn btn-sm btn-outline-danger"
                               title="Xóa"
                             >

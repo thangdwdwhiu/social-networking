@@ -38,6 +38,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @ApplicationScoped
 public class UserService {
@@ -171,7 +172,7 @@ public class UserService {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Tài khoản chưa được xác thực email. Vui lòng kiểm tra hộp thư của bạn.");
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 
         sessionRepository.update("isActive = false, lastActiveAt = ?1 WHERE user = ?2 AND deviceInfo = ?3 AND isActive = true",
                 now, user, deviceInfo);
@@ -205,7 +206,7 @@ public class UserService {
         Session session = sessionRepository.findActiveByToken(token)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_SESSION));
 
-        if (session.getExpiresAt() != null && !session.getExpiresAt().isAfter( LocalDateTime.now())) {
+        if (session.getExpiresAt() != null && !session.getExpiresAt().isAfter( LocalDateTime.now(ZoneOffset.UTC))) {
             throw new AppException(ErrorCode.SESSION_EXPIRED);
         }
 
@@ -219,7 +220,7 @@ public class UserService {
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_SESSION));
 
         session.setIsActive(false);
-        session.setLastActiveAt(LocalDateTime.now());
+        session.setLastActiveAt(LocalDateTime.now(ZoneOffset.UTC));
     }
 
     @Transactional
@@ -232,10 +233,25 @@ public class UserService {
 
         long deactivatedCount = sessionRepository.update(
                 "isActive = false, lastActiveAt = ?1 WHERE user = ?2 AND token != ?3 AND isActive = true",
-                LocalDateTime.now(), currentUser, currentToken
+                LocalDateTime.now(ZoneOffset.UTC), currentUser, currentToken
         );
 
         System.out.println("Đã đóng " + deactivatedCount + " phiên đăng nhập lạ của user " + currentUser.getId());
+    }
+
+    @Transactional
+    public List<Long> getFriendIds(Long userId) {
+        User user = userRepository.findByIdOptional(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "User not found"));
+        List<Long> ids = user.getSentFriendRequests().stream()
+                .filter(f -> "accepted".equals(f.getStatus()))
+                .map(f -> f.getAddressee().getId())
+                .collect(Collectors.toList());
+        ids.addAll(user.getReceivedFriendRequests().stream()
+                .filter(f -> "accepted".equals(f.getStatus()))
+                .map(f -> f.getRequester().getId())
+                .toList());
+        return ids;
     }
 
     public ProfileResponse getProfile(Long currentUserId, Long targetUserId) {
@@ -258,6 +274,8 @@ public class UserService {
                 .bio(user.getBio())
                 .createdAt(toUtcOffset(user.getCreatedAt()))
                 .friendshipStatus(friendshipStatus)
+                .isOnline(connectionRegistry.isUserOnline(targetUserId))
+                .lastSeen(user.getLastSeen() != null ? user.getLastSeen().toString() : null)
                 .build();
     }
 
@@ -332,6 +350,11 @@ public class UserService {
                 .build();
     }
 
+    @Transactional
+    public void updateLastSeen(Long userId, LocalDateTime lastSeen) {
+        User.update("lastSeen = ?1 where id = ?2", lastSeen, userId);
+    }
+
     public List<SessionResponse> getActiveSessions(Long userId, String currentToken) {
         List<Session> sessions = sessionRepository.listActiveByUserId(userId);
         return sessions.stream().map(s -> SessionResponse.builder()
@@ -356,7 +379,7 @@ public class UserService {
         boolean isSelfRevoke = session.getToken().equals(currentToken);
 
         session.setIsActive(false);
-        session.setLastActiveAt(LocalDateTime.now());
+        session.setLastActiveAt(LocalDateTime.now(ZoneOffset.UTC));
         sessionRepository.persist(session);
 
         sendLogoutWebSocket(userId);
@@ -370,7 +393,7 @@ public class UserService {
     @Transactional
     public SessionActionResponse logoutAllSessions(Long userId, String currentToken) {
         List<Session> otherSessions = sessionRepository.listActiveByUserIdExcludingToken(userId, currentToken);
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         for (Session s : otherSessions) {
             s.setIsActive(false);
             s.setLastActiveAt(now);

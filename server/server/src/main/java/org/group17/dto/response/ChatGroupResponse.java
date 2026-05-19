@@ -16,5 +16,7 @@ public class ChatGroupResponse {
     private Boolean isPrivate;
     private String avatarUrl;
     private String latestMessage;
+    private Long otherUserId;
+    private String lastSeen;
 
 }

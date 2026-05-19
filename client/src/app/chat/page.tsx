@@ -6,31 +6,26 @@ import chatService, { ChatGroup, ChatMessage } from "@/services/chat.service";
 import friendshipsService, { FriendItem } from "@/services/friendships.service";
 import { toast } from "react-toastify";
 import { useSocket } from "@/context/SocketContext";
+import { useAuth } from "@/context/AuthContext";
 
 // Import 2 Component con vừa tạo
 import ChatSidebar from "./ChatSidebar";
 import ChatWindow from "./ChatWindow";
 
 export default function ChatPage() {
-  const { resetChatCount, lastChatMessage } = useSocket();
+  const { resetChatCount, pendingChatMessages, clearPendingChatMessages, chatRefreshTrigger } = useSocket();
+  const { currentUser } = useAuth();
   const [chatGroups, setChatGroups] = useState<ChatGroup[]>([]);
   const [activeGroup, setActiveGroup] = useState<ChatGroup | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loadingGroups, setLoadingGroups] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
-  const [currentUser, setCurrentUser] = useState<any>(null);
-  
   const [friends, setFriends] = useState<FriendItem[]>([]);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
 
   useEffect(() => {
     resetChatCount();
   }, [resetChatCount]);
-
-  useEffect(() => {
-    const userJson = localStorage.getItem("user");
-    if (userJson) setCurrentUser(JSON.parse(userJson));
-  }, []);
 
   // Fetch Groups
   useEffect(() => {
@@ -53,15 +48,27 @@ export default function ChatPage() {
     }
   }, [activeGroup]);
 
-  // Socket Trigger
+  // Socket Trigger for new messages
   useEffect(() => {
-    if (lastChatMessage) {
-      chatService.getChatGroups().then(setChatGroups).catch(console.error);
-      if (activeGroup) {
-        chatService.getMessages(activeGroup.id).then(setMessages).catch(console.error);
+    if (pendingChatMessages.length > 0 && activeGroup) {
+      const relevant = pendingChatMessages.filter(m => m.groupId === activeGroup.id);
+      if (relevant.length > 0) {
+        setMessages((prev) => {
+          const newMsgs = relevant.filter(m => !prev.some(p => p.id === m.id));
+          return newMsgs.length > 0 ? [...prev, ...newMsgs] : prev;
+        });
       }
+      pendingChatMessages.forEach(msg => {
+        setChatGroups((prev) => prev.map(g => g.id === msg.groupId ? { ...g, latestMessage: msg.content } : g));
+      });
+      clearPendingChatMessages();
     }
-  }, [lastChatMessage]);
+  }, [pendingChatMessages, activeGroup]);
+
+  // Socket Trigger for group changes
+  useEffect(() => {
+    chatService.getChatGroups().then(setChatGroups).catch(console.error);
+  }, [chatRefreshTrigger]);
 
   const fetchFriendsList = async () => {
     try {
@@ -75,12 +82,10 @@ export default function ChatPage() {
   // --- Handlers truyền xuống Component con --- //
 
   const handleSendMessage = async (text: string) => {
-    if (!activeGroup || !currentUser) return;
+    if (!activeGroup) return;
     const newMsg = await chatService.sendMessage(activeGroup.id, text);
-    setMessages((prev) => [...prev, newMsg]);
-    setChatGroups((prevGroups) =>
-      prevGroups.map((g) => g.id === activeGroup.id ? { ...g, latestMessage: newMsg.content } : g)
-    );
+    setMessages((prev) => prev.some(m => m.id === newMsg.id) ? prev : [...prev, newMsg]);
+    setChatGroups((prev) => prev.map(g => g.id === activeGroup.id ? { ...g, latestMessage: newMsg.content } : g));
   };
 
 const handleRenameGroup = async (nextName: string) => {
@@ -88,7 +93,7 @@ const handleRenameGroup = async (nextName: string) => {
     try {
       const updatedGroup = await chatService.updateChatGroupName(activeGroup.id, nextName);
       
-      // ✅ Fix 1: Giữ lại data cũ (...g), chỉ đè thuộc tính name và isPrivate
+    
       setChatGroups((prevGroups) => 
         prevGroups.map((g) => 
           g.id === updatedGroup.id 
@@ -97,7 +102,7 @@ const handleRenameGroup = async (nextName: string) => {
         )
       );
       
-      // ✅ Fix 2: Tương tự với activeGroup
+
       setActiveGroup((prev) => 
         prev ? { ...prev, name: updatedGroup.name, isPrivate: updatedGroup.isPrivate } : null
       );

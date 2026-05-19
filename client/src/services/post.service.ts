@@ -16,8 +16,12 @@ class PostService {
   async getAllPosts(cookie?: string): Promise<PostResponse[]> {
     return api<PostResponse[]>("/posts", {
       credentials: "include",
-      cookie,
+      ...(cookie ? { headers: { Cookie: cookie } } : {}),
     });
+  }
+
+  async getPostById(postId: number): Promise<PostResponse> {
+    return api<PostResponse>(`/posts/${postId}`, { credentials: "include" });
   }
   async like(postId: number) {
     return api(`/posts/${postId}/like`, {
