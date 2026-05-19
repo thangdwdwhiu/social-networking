@@ -25,8 +25,7 @@ quarkus:
 
   hibernate-orm:
     database:
-      generation: update # Vẫn giữ update cho dự án sinh viên để tự tạo bảng
-    # Đã bỏ dòng sql-load-script để an toàn cho dữ liệu thật
+      generation: none
     log:
       sql: false
 
