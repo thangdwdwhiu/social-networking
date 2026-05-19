@@ -187,7 +187,9 @@ export default function Navbar() {
             >
               <i className={`bi bi-gear ${styles.setting}`}></i>
               {showSetting && (
+
                 <div className={styles.settingOp}>
+                  <button className="btn text-danger"><i className="bi bi-x-octagon"></i> Close</button>
                   <img
                     className={styles.avatar}
                     src={getImageUrl(user?.avatarUrl || "")}
