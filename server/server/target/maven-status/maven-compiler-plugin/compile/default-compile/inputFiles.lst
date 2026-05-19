@@ -12,6 +12,7 @@ D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\requ
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\request\CreateCommentRequest.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\request\CreatePostRequest.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\request\CreateUserRequest.java
+D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\request\GoogleLoginRequest.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\request\LoginUserRequest.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\request\UpdateBioRequest.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\request\UpdateChatGroupNameRequest.java
@@ -31,6 +32,7 @@ D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\resp
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\FeedPostResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\FriendRequestResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\FriendResponse.java
+D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\GoogleAuthResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\GroupMessageResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\NameUpdateResponse.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\dto\response\NotificationResponse.java
@@ -83,6 +85,7 @@ D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\security
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\service\ChatGroupService.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\service\CloudinaryService.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\service\FriendshipService.java
+D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\service\GoogleAuthService.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\service\NotificationService.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\service\PostService.java
 D:\MY WEBSITE\SOCIAL NETWORKING\server\server\src\main\java\org\group17\service\SearchService.java

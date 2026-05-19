@@ -1,18 +1,27 @@
 package org.group17.controller;
 
 import jakarta.inject.Inject;
+import jakarta.validation.Valid;
+import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.NewCookie;
+import jakarta.ws.rs.core.NewCookie.SameSite;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.group17.dto.request.GoogleLoginRequest;
+import org.group17.dto.response.GoogleAuthResponse;
 import org.group17.dto.response.SessionActionResponse;
 import org.group17.dto.response.SessionResponse;
 import org.group17.security.Authenticated;
 import org.group17.security.CurrentUser;
+import org.group17.service.GoogleAuthService;
 import org.group17.service.UserService;
 
 import java.util.List;
@@ -21,11 +30,20 @@ import java.util.List;
 @Produces(MediaType.APPLICATION_JSON)
 public class AuthController {
 
+    private static final String AUTH_COOKIE_NAME = "token";
+    private static final String AUTH_COOKIE_PATH = "/";
+
     @Inject
     UserService userService;
 
     @Inject
+    GoogleAuthService googleAuthService;
+
+    @Inject
     CurrentUser currentUser;
+
+    @ConfigProperty(name = "app.cookie.secure", defaultValue = "false")
+    boolean cookieSecure;
 
     @GET
     @Path("/sessions")
@@ -59,5 +77,50 @@ public class AuthController {
                 currentUser.getToken()
         );
         return Response.ok(response).build();
+    }
+
+    @POST
+    @Path("/google")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response googleLogin(
+            @Valid GoogleLoginRequest request,
+            @HeaderParam("User-Agent") String userAgent,
+            @HeaderParam("X-Forwarded-For") String forwardedFor,
+            @HeaderParam("X-Real-IP") String realIp
+    ) {
+        GoogleAuthResponse response = googleAuthService.authenticate(
+                request.getIdToken(),
+                userAgent,
+                extractClientIp(forwardedFor, realIp)
+        );
+
+        return Response.ok(response)
+                .cookie(buildAuthCookie(response.getToken()))
+                .build();
+    }
+
+    private NewCookie buildAuthCookie(String token) {
+        SameSite sameSite = cookieSecure ? SameSite.NONE : SameSite.LAX;
+
+        return new NewCookie.Builder(AUTH_COOKIE_NAME)
+                .value(token)
+                .path(AUTH_COOKIE_PATH)
+                .httpOnly(true)
+                .secure(cookieSecure)
+                .sameSite(sameSite)
+                .maxAge((int) (7 * 24 * 60 * 60))
+                .build();
+    }
+
+    private String extractClientIp(String forwardedFor, String realIp) {
+        if (forwardedFor != null && !forwardedFor.isBlank()) {
+            return forwardedFor.split(",")[0].trim();
+        }
+
+        if (realIp != null && !realIp.isBlank()) {
+            return realIp.trim();
+        }
+
+        return null;
     }
 }

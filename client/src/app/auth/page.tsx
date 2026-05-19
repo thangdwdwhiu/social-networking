@@ -13,7 +13,7 @@ export default function AuthPage() {
       <div className={styles.authCard}>
         <h1 className={styles.authTitle}>
           <i className="bi bi-person-circle me-2"></i>
-          Welcome
+          Xin Chào
         </h1>
         <div className={styles.tabContainer}>
           <ul className={`nav nav-tabs ${styles.navTabs}`}>

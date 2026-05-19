@@ -19,7 +19,10 @@ public enum ErrorCode {
     COMMENT_DELETE_FORBIDDEN(Response.Status.FORBIDDEN, "COMMENT_DELETE_FORBIDDEN", "You can delete only your own comment"),
     OLD_PASSWORD_INCORRECT(Response.Status.BAD_REQUEST, "OLD_PASSWORD_INCORRECT", "Mật khẩu cũ không đúng"),
     HTTP_ERROR(Response.Status.BAD_REQUEST, "HTTP_ERROR", "Invalid request"),
-    INTERNAL_ERROR(Response.Status.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Unexpected server error");
+    INTERNAL_ERROR(Response.Status.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Unexpected server error"),
+    GOOGLE_AUTH_FAILED(Response.Status.UNAUTHORIZED, "GOOGLE_AUTH_FAILED", "Xác thực Google thất bại"),
+    GOOGLE_EMAIL_NOT_VERIFIED(Response.Status.UNAUTHORIZED, "GOOGLE_EMAIL_NOT_VERIFIED", "Email Google chưa được xác thực"),
+    GOOGLE_ACCOUNT_ONLY(Response.Status.BAD_REQUEST, "GOOGLE_ACCOUNT_ONLY", "Tài khoản này chỉ có thể đăng nhập bằng Google");
 
     private final Response.Status status;
     private final String code;

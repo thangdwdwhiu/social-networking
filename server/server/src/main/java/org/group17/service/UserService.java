@@ -116,6 +116,10 @@ public class UserService {
         User user = userRepository.findByEmail(normalizedEmail)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_CREDENTIALS));
 
+        if (user.getPasswordHash() == null || user.getPasswordHash().startsWith("__GOOGLE_AUTH__")) {
+            throw new AppException(ErrorCode.GOOGLE_ACCOUNT_ONLY);
+        }
+
         if (!BCrypt.checkpw(request.getPassword(), user.getPasswordHash())) {
             throw new AppException(ErrorCode.INVALID_CREDENTIALS);
         }
@@ -269,6 +273,10 @@ public class UserService {
     @Transactional
     public PasswordChangeResponse changePassword(Long userId, String oldPassword, String newPassword) {
         User user = findUserOrThrow(userId);
+
+        if (user.getPasswordHash() == null) {
+            throw new AppException(ErrorCode.GOOGLE_ACCOUNT_ONLY);
+        }
 
         if (!BCrypt.checkpw(oldPassword, user.getPasswordHash())) {
             throw new AppException(ErrorCode.OLD_PASSWORD_INCORRECT);

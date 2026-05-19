@@ -19,6 +19,10 @@ quarkus:
     jdbc:
       url: ${DB_URL:jdbc:postgresql://localhost:5432/social_network}
 
+  flyway:
+    migrate-at-start: true
+    baseline-on-migrate: true
+
   hibernate-orm:
     database:
       generation: update
@@ -39,3 +43,7 @@ app:
     secure: false  # false = SameSite=Lax (cho dev localhost)
   user:
     default-avatar-url: ${DEFAULT_AVATAR_URL:https://symbols.vn/wp-content/uploads/2022/01/Hinh-Songoku-Luc-Nho-dang-yeu.jpg}
+  google:
+    client-id: ${GOOGLE_CLIENT_ID}
+    client-secret: ${GOOGLE_CLIENT_SECRET}
+

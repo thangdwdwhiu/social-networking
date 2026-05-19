@@ -18,6 +18,7 @@ org\group17\entity\ChatGroup$ChatGroupBuilder.class
 org\group17\dto\response\SessionActionResponse$SessionActionResponseBuilder.class
 org\group17\dto\response\UserFriendResponse$UserFriendResponseBuilder.class
 org\group17\exception\ErrorCode.class
+org\group17\service\GoogleAuthService.class
 org\group17\dto\response\NameUpdateResponse.class
 org\group17\dto\response\AvatarUpdateResponse$AvatarUpdateResponseBuilder.class
 org\group17\dto\response\NameUpdateResponse$NameUpdateResponseBuilder.class
@@ -85,6 +86,7 @@ org\group17\repository\MessageRepository.class
 org\group17\repository\PostRepository.class
 org\group17\dto\request\CreatePostRequest.class
 org\group17\dto\response\FriendRequestResponse$FriendRequestResponseBuilder.class
+org\group17\dto\request\GoogleLoginRequest.class
 org\group17\entity\Notification$NotificationBuilder.class
 org\group17\dto\response\FeedAuthorResponse$FeedAuthorResponseBuilder.class
 org\group17\security\AuthenticatedSession.class
@@ -93,6 +95,7 @@ org\group17\dto\response\ProfileResponse.class
 org\group17\entity\GroupMember.class
 org\group17\entity\Friendship.class
 org\group17\dto\response\AuthResponse$AuthResponseBuilder.class
+org\group17\dto\response\GoogleAuthResponse.class
 org\group17\MyEntity.class
 org\group17\dto\response\NotificationResponse$NotificationResponseBuilder.class
 org\group17\dto\response\BioUpdateResponse.class
@@ -108,6 +111,7 @@ org\group17\entity\User$UserBuilder.class
 org\group17\security\CurrentUser.class
 org\group17\entity\Session.class
 org\group17\dto\response\PostUpdateResponse.class
+org\group17\dto\response\GoogleAuthResponse$GoogleAuthResponseBuilder.class
 org\group17\controller\PostController.class
 org\group17\dto\response\ChatGroupNameUpdateResponse$ChatGroupNameUpdateResponseBuilder.class
 org\group17\service\CloudinaryService$CloudinaryConfig.class

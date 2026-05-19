@@ -11,6 +11,8 @@ import ConditionalNavbar from "@/components/ConditionalNavbar";
 import { Inter } from "next/font/google";
 import { AuthProvider } from "@/context/AuthContext";
 
+import { GoogleOAuthProvider } from '@react-oauth/google';
+
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
@@ -34,9 +36,11 @@ export default function RootLayout({
 }>)
 
  {
+  console.log(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID);
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
 <body className={`${inter.className} bg-gray-100 min-h-screen`}>
+  <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || ""}>
   <AuthProvider>
         <SocketProvider>
           <ConditionalNavbar />
@@ -46,6 +50,7 @@ export default function RootLayout({
           <ToastContainer />        
           </SocketProvider>
           </AuthProvider>
+  </GoogleOAuthProvider>
       </body>
     </html>
   );
