@@ -15,14 +15,27 @@ interface ProfileHeaderProps {
   onFriendAction: () => void;
 }
 
+import { useRouter } from "next/navigation";
+import chatService from "@/services/chat.service";
+
 export default function ProfileHeader({ profile, currentUser, onFriendAction }: ProfileHeaderProps) {
   const { userStatuses } = useSocket();
   const isOnline = userStatuses[profile.id] ?? profile.isOnline ?? false;
   const statusText = getStatusText(isOnline, profile.lastSeen);
+  const router = useRouter();
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(window.location.href);
     toast.success("Đã sao chép liên kết trang cá nhân!");
+  };
+
+  const handleMessage = async () => {
+    try {
+      await chatService.createChatGroup("", true, [profile.id]);
+      router.push("/chat");
+    } catch (error: any) {
+      toast.error(error.message || "Lỗi tạo đoạn chat");
+    }
   };
 
   const renderFriendButton = () => {
@@ -42,9 +55,14 @@ export default function ProfileHeader({ profile, currentUser, onFriendAction }: 
       );
     } else if (profile.friendshipStatus === "accepted" || profile.friendshipStatus === "friends") {
       return (
+        <>
         <button className="btn btn-danger" onClick={onFriendAction}>
           <i className="bi bi-person-x-fill me-2"></i> Hủy kết bạn
         </button>
+        <button className="btn btn-primary" onClick={handleMessage}>
+                   <i className="bi bi-chat-dots"></i> Nhắn tin
+        </button>
+        </>
       );
     }
     return null;

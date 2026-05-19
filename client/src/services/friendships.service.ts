@@ -11,6 +11,14 @@ export interface FriendItem {
   user: { id: number; fullName: string; avatarUrl?: string; isOnline?: boolean; lastSeen?: string };
 }
 
+export interface SuggestionItem {
+  id: number;
+  fullName: string;
+  avatarUrl?: string;
+  mutualCount: number;
+  isOnline: boolean;
+}
+
 class FriendshipsService {
   async getRequests(): Promise<RequestItem[]> {
     return api<RequestItem[]>("/friendships/requests", {
@@ -20,6 +28,12 @@ class FriendshipsService {
 
   async getFriends(): Promise<FriendItem[]> {
     return api<FriendItem[]>("/friendships", {
+      credentials: "include",
+    });
+  }
+
+  async getSuggestions(): Promise<SuggestionItem[]> {
+    return api<SuggestionItem[]>("/friendships/suggestions", {
       credentials: "include",
     });
   }

@@ -93,7 +93,7 @@ const handleRenameGroup = async (nextName: string) => {
     try {
       const updatedGroup = await chatService.updateChatGroupName(activeGroup.id, nextName);
       
-      // ✅ Fix 1: Giữ lại data cũ (...g), chỉ đè thuộc tính name và isPrivate
+    
       setChatGroups((prevGroups) => 
         prevGroups.map((g) => 
           g.id === updatedGroup.id 
@@ -102,7 +102,7 @@ const handleRenameGroup = async (nextName: string) => {
         )
       );
       
-      // ✅ Fix 2: Tương tự với activeGroup
+
       setActiveGroup((prev) => 
         prev ? { ...prev, name: updatedGroup.name, isPrivate: updatedGroup.isPrivate } : null
       );

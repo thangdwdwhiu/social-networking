@@ -10,6 +10,8 @@ import authService from "@/services/auth.service";
 import { useSocket } from "@/context/SocketContext";
 import { useAuth } from "@/context/AuthContext";
 import { CLIENT_AUTH_COOKIE, LEGACY_AUTH_COOKIE, getExpiredCookieHeader } from "@/lib/authCookies";
+import friendshipsService, { FriendItem } from "@/services/friendships.service";
+import { formatLastSeen } from "@/util/formatLastSeen";
 
 type NavbarUser = {
   id?: string | number;
@@ -57,10 +59,12 @@ const subscribeToUserStorage = (onStoreChange: () => void) => {
 export default function Navbar() {
   const navigate = useRouter();
   const pathname = usePathname();
-  const { unreadNotifCount, unreadChatCount } = useSocket();
+  const { unreadNotifCount, unreadChatCount, userStatuses } = useSocket();
 
   const [showSetting, setShowSetting] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [onlineFriends, setOnlineFriends] = useState<FriendItem[]>([]);
+  const [showAllOnlineMobile, setShowAllOnlineMobile] = useState(false);
   const user = useSyncExternalStore(
     subscribeToUserStorage,
     readUserFromStorage,
@@ -99,6 +103,16 @@ export default function Navbar() {
     document.addEventListener("mousedown", close);
     return () => document.removeEventListener("mousedown", close);
   }, [showSetting]);
+
+  useEffect(() => {
+    friendshipsService.getFriends().then((frs) => setOnlineFriends(frs || [])).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (isMobileMenuOpen) {
+      friendshipsService.getFriends().then((frs) => setOnlineFriends(frs || [])).catch(() => {});
+    }
+  }, [isMobileMenuOpen]);
 
   const closeMobileMenu = () => {
     setIsMobileMenuOpen(false);
@@ -141,7 +155,7 @@ export default function Navbar() {
 
           <Link className={styles.brand} href="/">
             <i className="bi bi-globe-asia-australia"></i>
-            <span>WEB VIP</span>
+            <span>Thiếu kinh phí</span>
           </Link>
         </div>
 
@@ -214,7 +228,7 @@ export default function Navbar() {
               >
                 <img
                   className={styles.navAvatar}
-                  src={getImageUrl(user?.avatarUrl || "")}
+                  src={getImageUrl(user?.avatarUrl || "https://cdn2.fptshop.com.vn/small/avatar_trang_1_cd729c335b.jpg")}
                   alt="avatar"
                 />
               </button>
@@ -343,6 +357,60 @@ export default function Navbar() {
               Cài đặt
             </span>
           </Link>
+        </div>
+
+        <hr className="my-2" />
+        <div className={styles.mobileSectionTitle}>Đang hoạt động</div>
+        <div className={styles.mobileOnlineList}>
+          {(() => {
+            const online = onlineFriends.filter((f) => {
+              if (userStatuses[f.friendId]) return true;
+              if (f.user.lastSeen) {
+                const diffMs = Date.now() - new Date(f.user.lastSeen).getTime();
+                return diffMs < 3600000;
+              }
+              return false;
+            });
+            if (online.length === 0) {
+              return <div className={styles.mobileEmptyOnline}>Chưa có ai online</div>;
+            }
+            const displayed = showAllOnlineMobile ? online : online.slice(0, 5);
+            return (
+              <>
+                {displayed.map((f) => {
+                  const isOnlineNow = userStatuses[f.friendId] ?? f.user.isOnline ?? false;
+                  const statusText = isOnlineNow ? "Đang hoạt động" : `Hoạt động ${formatLastSeen(f.user.lastSeen)}`;
+                  return (
+                    <Link
+                      key={f.friendId}
+                      className={styles.mobileOnlineItem}
+                      href={`/profile/${f.friendId}`}
+                      onClick={closeMobileMenu}
+                    >
+                      <div style={{ position: "relative" }}>
+                        <img className={styles.mobileOnlineAvatar} src={getImageUrl(f.user.avatarUrl || "")} alt={f.user.fullName} />
+                        <span style={{
+                          position: "absolute", bottom: 0, right: 0,
+                          width: 10, height: 10, borderRadius: "50%",
+                          backgroundColor: isOnlineNow ? "#31a24c" : "#adb5bd",
+                          border: "2px solid #fff",
+                        }} />
+                      </div>
+                      <div className="flex-grow-1" style={{ minWidth: 0 }}>
+                        <div className={styles.mobileOnlineName}>{f.user.fullName}</div>
+                        <div className={styles.mobileOnlineStatus}>{statusText}</div>
+                      </div>
+                    </Link>
+                  );
+                })}
+                {online.length > 5 && (
+                  <button className={styles.mobileSeeMore} onClick={() => setShowAllOnlineMobile(!showAllOnlineMobile)}>
+                    {showAllOnlineMobile ? "Thu gọn" : `Xem thêm (${online.length - 5})`}
+                  </button>
+                )}
+              </>
+            );
+          })()}
         </div>
       </aside>
     </nav>

@@ -26,4 +26,8 @@ public class FriendshipRepository implements PanacheRepository<Friendship> {
         return find("(requester.id = ?1 AND addressee.id = ?2) OR (requester.id = ?2 AND addressee.id = ?1)", userId1, userId2).firstResultOptional();
     }
 
+    public List<Friendship> findAllByUserId(Long userId) {
+        return find("requester.id = ?1 OR addressee.id = ?1", userId).list();
+    }
+
 }
