@@ -9,6 +9,7 @@ import { toast } from "react-toastify";
 import postService from "@/services/post.service";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { playLikeSound, playUnlikeSound, playCommentSound } from "@/util/sounds";
 
 interface PostItemProps {
   postData: PostResponse;
@@ -54,6 +55,7 @@ export default function PostItem({
   const [isDeletingPost, setIsDeletingPost] = useState(false);
   const [deletingCommentId, setDeletingCommentId] = useState<number | null>(null);
   const [isPostDeleted, setIsPostDeleted] = useState(false);
+  const [isImageModalOpen, setIsImageModalOpen] = useState(false);
 
   const isOwnPost = currentUser?.id === postData.author.id;
   const hasLiked = currentUser
@@ -70,9 +72,11 @@ export default function PostItem({
       if (isLiked) {
         await postService.unlike(postId);
         setLikes((prev) => prev.filter((like) => like.userId !== currentUser.id));
+        playUnlikeSound();
       } else {
         await postService.like(postId);
         setLikes((prev) => [...prev, { userId: currentUser.id }]);
+        playLikeSound();
       }
     } catch (error) {
       toast.error(getErrorMessage(error, "Có lỗi xảy ra khi like"));
@@ -101,6 +105,7 @@ export default function PostItem({
       const response = await postService.comment(nextCommentText, postData.id);
       setComments((prev) => [...prev, getCreatedComment(response) ?? optimisticComment]);
       setCommentText("");
+      playCommentSound();
     } catch (error) {
       toast.error(getErrorMessage(error, "Có lỗi xảy ra khi bình luận"));
       console.log(error);
@@ -276,6 +281,8 @@ export default function PostItem({
             src={getImageUrl(postData.imageUrl)}
             alt="Post"
             className={styles.postImage}
+            onClick={() => setIsImageModalOpen(true)}
+            style={{ cursor: "pointer" }}
           />
         )}
       </div>
@@ -389,6 +396,144 @@ export default function PostItem({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {isImageModalOpen && postData.imageUrl && (
+        <div
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            width: "100vw",
+            height: "100vh",
+            backgroundColor: "rgba(0, 0, 0, 0.9)",
+            zIndex: 1050,
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "center",
+            alignItems: "center",
+            padding: "20px",
+            animation: "fadeIn 0.2s ease-in-out",
+          }}
+          onClick={() => setIsImageModalOpen(false)}
+        >
+          <div
+            style={{
+              position: "relative",
+              maxWidth: "100%",
+              maxHeight: "90%",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              animation: "zoomIn 0.2s ease-in-out",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              style={{
+                position: "absolute",
+                top: "-40px",
+                right: "0",
+                background: "transparent",
+                border: "none",
+                color: "white",
+                fontSize: "30px",
+                cursor: "pointer",
+                padding: "0 10px",
+              }}
+              onClick={() => setIsImageModalOpen(false)}
+            >
+              <i className="bi bi-x"></i>
+            </button>
+            <img
+              src={getImageUrl(postData.imageUrl)}
+              alt="Fullscreen Post"
+              style={{
+                maxWidth: "100%",
+                maxHeight: "calc(100vh - 120px)",
+                objectFit: "contain",
+                borderRadius: "8px",
+                boxShadow: "0 4px 12px rgba(0,0,0,0.5)",
+              }}
+            />
+            <div
+              style={{
+                color: "white",
+                marginTop: "20px",
+                width: "100%",
+                maxWidth: "500px",
+              }}
+            >
+              <div style={{
+                display: "flex",
+                gap: "12px",
+                fontSize: "1.1rem",
+                background: "rgba(0,0,0,0.5)",
+                padding: "8px 24px",
+                borderRadius: "20px",
+                justifyContent: "center",
+                marginBottom: "12px",
+              }}>
+                <button
+                  onClick={() => handleLike(postData.id)}
+                  className="d-flex align-items-center"
+                  style={{
+                    background: "transparent",
+                    border: "none",
+                    color: hasLiked ? "#0d6efd" : "white",
+                    fontSize: "1.1rem",
+                    cursor: "pointer",
+                    padding: "0",
+                  }}
+                >
+                  <i className={`bi ${hasLiked ? "bi-hand-thumbs-up-fill" : "bi-hand-thumbs-up"} me-2 fs-5`}></i>
+                  {likes.length} Thích
+                </button>
+                <span className="d-flex align-items-center">
+                  <i className="bi bi-chat-fill text-primary me-2 fs-5"></i>
+                  {comments.length} Bình luận
+                </span>
+              </div>
+
+              <form
+                onSubmit={handleComment}
+                className="d-flex"
+                style={{ gap: "8px" }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Viết bình luận..."
+                  value={commentText}
+                  onChange={(event) => setCommentText(event.target.value)}
+                  style={{
+                    background: "rgba(255,255,255,0.15)",
+                    border: "1px solid rgba(255,255,255,0.3)",
+                    color: "white",
+                    borderRadius: "20px",
+                  }}
+                />
+                <button
+                  className="btn"
+                  type="submit"
+                  style={{
+                    background: "rgba(255,255,255,0.15)",
+                    border: "1px solid rgba(255,255,255,0.3)",
+                    borderRadius: "50%",
+                    width: "40px",
+                    height: "40px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <i className="bi bi-send" style={{ color: "#0d6efd" }}></i>
+                </button>
+              </form>
+            </div>
+          </div>
         </div>
       )}
     </div>

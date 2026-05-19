@@ -6,8 +6,9 @@ import getImageUrl from "@/util/getImageUrl";
 import { toast } from "react-toastify";
 import postService from "@/services/post.service";
 import { PostResponse } from "@/types/database";
-import { useAuth } from "@/context/AuthContext"; // Đảm bảo đường dẫn import này khớp với cấu trúc dự án của bạn
+import { useAuth } from "@/context/AuthContext";
 import { useRouter } from "next/navigation";
+import { playPostSound } from "@/util/sounds";
 
 interface CreatePostProps {
   onPostCreated?: (newPost: PostResponse) => void;
@@ -54,6 +55,7 @@ export default function CreatePost({ onPostCreated }: CreatePostProps) {
       const newPost = await postService.createPost(formData);
       
       toast.success("Đăng bài viết thành công!");
+      playPostSound();
       setContent("");
       setImageFile(null);
       
