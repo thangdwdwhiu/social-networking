@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect, useCallback } from "react";
 import styles from "./chat.module.css";
 import { ChatGroup, ChatMessage } from "@/services/chat.service";
 import getImageUrl from "@/util/getImageUrl";
@@ -13,20 +13,28 @@ interface ChatWindowProps {
   activeGroup: ChatGroup;
   messages: ChatMessage[];
   loadingMessages: boolean;
+  loadingMoreMessages: boolean;
+  messageHasMore: boolean;
   currentUser: { id: number } | null;
   onSendMessage: (text: string) => Promise<void>;
   onRenameGroup: (newName: string) => Promise<void>;
   onOpenMobileSidebar: () => void;
+  onLoadMoreMessages: () => Promise<void>;
+  scrollContainerRef: React.RefObject<HTMLDivElement | null>;
 }
 
 export default function ChatWindow({
   activeGroup,
   messages,
   loadingMessages,
+  loadingMoreMessages,
+  messageHasMore,
   currentUser,
   onSendMessage,
   onRenameGroup,
-  onOpenMobileSidebar
+  onOpenMobileSidebar,
+  onLoadMoreMessages,
+  scrollContainerRef
 }: ChatWindowProps) {
   const { userStatuses } = useSocket();
   const otherUserId = activeGroup.isPrivate ? activeGroup.otherUserId : null;
@@ -37,6 +45,7 @@ export default function ChatWindow({
   const [isSavingGroupName, setIsSavingGroupName] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const navigate = useRouter();
+  const atTopRef = useRef(false);
 
   const renderAvatar = (url: string | null, name: string) => {
     return url ? getImageUrl(url) : `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random`;
@@ -48,18 +57,45 @@ export default function ChatWindow({
   }, [activeGroup.id, activeGroup.name]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+    if (loadingMoreMessages || loadingMessages) return;
+    requestAnimationFrame(() => {
+      const container = scrollContainerRef.current;
+      if (container) {
+        container.scrollTop = container.scrollHeight;
+      }
+    });
+  }, [messages, loadingMoreMessages, loadingMessages, scrollContainerRef]);
+
+  const handleScroll = useCallback(() => {
+    const container = scrollContainerRef.current;
+    if (!container || loadingMoreMessages || !messageHasMore) return;
+
+    if (container.scrollTop < 80) {
+      if (!atTopRef.current) {
+        atTopRef.current = true;
+        onLoadMoreMessages();
+      }
+    } else {
+      atTopRef.current = false;
+    }
+  }, [loadingMoreMessages, messageHasMore, onLoadMoreMessages, scrollContainerRef]);
+
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+    container.addEventListener("scroll", handleScroll, { passive: true });
+    return () => container.removeEventListener("scroll", handleScroll);
+  }, [handleScroll, scrollContainerRef]);
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!messageText.trim()) return;
     const text = messageText;
-    setMessageText(""); // Clear input ngay lập tức
+    setMessageText("");
     try {
       await onSendMessage(text);
     } catch {
-      setMessageText(text); // Khôi phục nếu lỗi
+      setMessageText(text);
     }
   };
 
@@ -81,7 +117,6 @@ export default function ChatWindow({
 
   return (
     <div className={styles.chatMain}>
-      {/* Header */}
       <div className={styles.chatHeader}>
         <button className={`btn btn-light me-2 d-md-none`} onClick={onOpenMobileSidebar}>
           <i className="bi bi-list fs-4"></i>
@@ -131,8 +166,19 @@ export default function ChatWindow({
         </div>
       </div>
 
-      {/* Messages */}
-      <div className={styles.messagesArea}>
+      <div className={styles.messagesArea} ref={scrollContainerRef}>
+        {loadingMoreMessages && (
+          <div className="text-center py-3">
+            <div className="spinner-border text-primary spinner-border-sm" role="status" />
+          </div>
+        )}
+
+        {!messageHasMore && messages.length > 0 && (
+          <div className="text-center py-3 text-muted" style={{ fontSize: "0.85rem" }}>
+            <i className="bi bi-check-lg me-1"></i>Đã xem toàn bộ tin nhắn
+          </div>
+        )}
+
         {loadingMessages ? (
           <div className="text-center p-3"><div className="spinner-border text-primary" role="status"></div></div>
         ) : messages.length === 0 ? (
@@ -162,7 +208,6 @@ export default function ChatWindow({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Footer Input */}
       <div className={styles.chatFooter}>
         <form onSubmit={handleSend} className={styles.inputGroup}>
           <input

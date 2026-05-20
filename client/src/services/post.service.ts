@@ -12,11 +12,15 @@ export interface DeleteResponse {
   message: string;
 }
 
+export interface FeedPageResponse {
+  posts: PostResponse[];
+  hasMore: boolean;
+}
+
 class PostService {
-  async getAllPosts(cookie?: string): Promise<PostResponse[]> {
-    return api<PostResponse[]>("/posts", {
+  async getFeedPosts(page: number = 1, size: number = 10): Promise<FeedPageResponse> {
+    return api<FeedPageResponse>(`/posts?page=${page}&size=${size}`, {
       credentials: "include",
-      ...(cookie ? { headers: { Cookie: cookie } } : {}),
     });
   }
 

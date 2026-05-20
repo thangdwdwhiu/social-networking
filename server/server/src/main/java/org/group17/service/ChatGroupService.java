@@ -81,13 +81,22 @@ public class ChatGroupService {
     }
 
     @Transactional
-    public List<GroupMessageResponse> getMessages(Long groupId, Long userId) {
+    public Map<String, Object> getMessages(Long groupId, Long userId, int page, int size) {
         if (!groupMemberRepository.existsByGroupIdAndUserId(groupId, userId)) {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "You are not a member of this group");
         }
-        return messageRepository.findByGroupIdOrderByCreatedAtAsc(groupId).stream()
+        List<Message> messages = messageRepository.findByGroupIdOrderByCreatedAtDesc(groupId, page, size);
+        boolean hasMore = messages.size() > size;
+        if (hasMore) {
+            messages = messages.subList(0, size);
+        }
+        List<GroupMessageResponse> responses = messages.stream()
                 .map(this::mapToGroupMessage)
                 .toList();
+        Map<String, Object> result = new HashMap<>();
+        result.put("messages", responses);
+        result.put("hasMore", hasMore);
+        return result;
     }
 
     @Transactional

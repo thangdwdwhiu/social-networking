@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import styles from "./chat.module.css";
 import chatService, { ChatGroup, ChatMessage } from "@/services/chat.service";
 import friendshipsService, { FriendItem } from "@/services/friendships.service";
@@ -8,9 +8,10 @@ import { toast } from "react-toastify";
 import { useSocket } from "@/context/SocketContext";
 import { useAuth } from "@/context/AuthContext";
 
-// Import 2 Component con vừa tạo
 import ChatSidebar from "./ChatSidebar";
 import ChatWindow from "./ChatWindow";
+
+const MESSAGE_PAGE_SIZE = 30;
 
 export default function ChatPage() {
   const { resetChatCount, pendingChatMessages, clearPendingChatMessages, chatRefreshTrigger } = useSocket();
@@ -20,14 +21,20 @@ export default function ChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loadingGroups, setLoadingGroups] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
+  const [loadingMoreMessages, setLoadingMoreMessages] = useState(false);
+  const [messagePage, setMessagePage] = useState(1);
+  const [messageHasMore, setMessageHasMore] = useState(true);
   const [friends, setFriends] = useState<FriendItem[]>([]);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const prevScrollHeightRef = useRef(0);
+  const loadingMoreRef = useRef(false);
+  const processedMsgIdsRef = useRef<Set<number>>(new Set());
 
   useEffect(() => {
     resetChatCount();
   }, [resetChatCount]);
 
-  // Fetch Groups
   useEffect(() => {
     chatService.getChatGroups()
       .then(setChatGroups)
@@ -35,12 +42,26 @@ export default function ChatPage() {
       .finally(() => setLoadingGroups(false));
   }, []);
 
-  // Fetch Messages when Group changes
+  const loadMessages = async (groupId: number, page: number) => {
+    const result = await chatService.getMessages(groupId, page, MESSAGE_PAGE_SIZE);
+    const incoming = result.messages;
+    if (page === 1) {
+      setMessages([...incoming].reverse());
+    } else {
+      setMessages((prev) => [...[...incoming].reverse(), ...prev]);
+    }
+    setMessagePage(page);
+    setMessageHasMore(result.hasMore);
+  };
+
   useEffect(() => {
     if (activeGroup) {
       setLoadingMessages(true);
-      chatService.getMessages(activeGroup.id)
-        .then(setMessages)
+      setMessages([]);
+      setMessagePage(1);
+      setMessageHasMore(true);
+      processedMsgIdsRef.current = new Set();
+      loadMessages(activeGroup.id, 1)
         .catch((err) => toast.error(err.message || "Lỗi tải tin nhắn"))
         .finally(() => setLoadingMessages(false));
     } else {
@@ -48,7 +69,33 @@ export default function ChatPage() {
     }
   }, [activeGroup]);
 
-  // Socket Trigger for new messages
+  const handleLoadMoreMessages = async () => {
+    if (!activeGroup || loadingMoreRef.current || !messageHasMore) return;
+    loadingMoreRef.current = true;
+    setLoadingMoreMessages(true);
+    prevScrollHeightRef.current = scrollContainerRef.current?.scrollHeight ?? 0;
+    try {
+      await loadMessages(activeGroup.id, messagePage + 1);
+    } catch (err: any) {
+      toast.error(err.message || "Lỗi tải tin nhắn cũ");
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMoreMessages(false);
+    }
+  };
+
+  useEffect(() => {
+    if (loadingMoreMessages) return;
+    if (prevScrollHeightRef.current > 0) {
+      const container = scrollContainerRef.current;
+      if (container) {
+        const newScrollHeight = container.scrollHeight;
+        container.scrollTop = newScrollHeight - prevScrollHeightRef.current;
+      }
+      prevScrollHeightRef.current = 0;
+    }
+  }, [messages, loadingMoreMessages]);
+
   useEffect(() => {
     if (pendingChatMessages.length === 0) return;
 
@@ -61,24 +108,17 @@ export default function ChatPage() {
     });
 
     if (activeGroup) {
-      const relevant = pendingChatMessages.filter(m => m.groupId === activeGroup.id);
+      const relevant = pendingChatMessages.filter(m => m.groupId === activeGroup.id && !processedMsgIdsRef.current.has(m.id));
       if (relevant.length > 0) {
-        setMessages((prev) => {
-          const newMsgs = relevant.filter(m => !prev.some(p => p.id === m.id));
-          return newMsgs.length > 0 ? [...prev, ...newMsgs] : prev;
-        });
-        pendingChatMessages.forEach(msg => {
-          if (msg.groupId === activeGroup.id) {
-            handleMarkAsRead(msg.groupId);
-          }
-        });
+        relevant.forEach(m => processedMsgIdsRef.current.add(m.id));
+        setMessages((prev) => [...prev, ...relevant]);
+        handleMarkAsRead(activeGroup.id);
       }
     }
 
     clearPendingChatMessages();
   }, [pendingChatMessages, activeGroup]);
 
-  // Socket Trigger for group changes
   useEffect(() => {
     chatService.getChatGroups().then(setChatGroups).catch(console.error);
   }, [chatRefreshTrigger]);
@@ -92,8 +132,6 @@ export default function ChatPage() {
     }
   };
 
-  // --- Handlers truyền xuống Component con --- //
-
   const handleSendMessage = async (text: string) => {
     if (!activeGroup) return;
     const newMsg = await chatService.sendMessage(activeGroup.id, text);
@@ -105,21 +143,19 @@ const handleRenameGroup = async (nextName: string) => {
     if (!activeGroup) return;
     try {
       const updatedGroup = await chatService.updateChatGroupName(activeGroup.id, nextName);
-      
-    
-      setChatGroups((prevGroups) => 
-        prevGroups.map((g) => 
-          g.id === updatedGroup.id 
-            ? { ...g, name: updatedGroup.name, isPrivate: updatedGroup.isPrivate } 
+
+      setChatGroups((prevGroups) =>
+        prevGroups.map((g) =>
+          g.id === updatedGroup.id
+            ? { ...g, name: updatedGroup.name, isPrivate: updatedGroup.isPrivate }
             : g
         )
       );
-      
 
-      setActiveGroup((prev) => 
+      setActiveGroup((prev) =>
         prev ? { ...prev, name: updatedGroup.name, isPrivate: updatedGroup.isPrivate } : null
       );
-      
+
       toast.success("Đã cập nhật tên nhóm");
     } catch (error: any) {
       toast.error(error.message || "Lỗi cập nhật tên nhóm");
@@ -182,10 +218,14 @@ const handleRenameGroup = async (nextName: string) => {
           activeGroup={activeGroup}
           messages={messages}
           loadingMessages={loadingMessages}
+          loadingMoreMessages={loadingMoreMessages}
+          messageHasMore={messageHasMore}
           currentUser={currentUser}
           onSendMessage={handleSendMessage}
           onRenameGroup={handleRenameGroup}
           onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
+          onLoadMoreMessages={handleLoadMoreMessages}
+          scrollContainerRef={scrollContainerRef}
         />
       ) : (
         <div className={styles.emptyState}>

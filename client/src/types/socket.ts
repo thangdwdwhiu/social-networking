@@ -53,4 +53,7 @@ export interface SocketContextType {
   resetChatCount: () => void;
   setNotifications: React.Dispatch<React.SetStateAction<Notification[]>>;
   clearPendingChatMessages: () => void;
+  hasMoreNotifs: boolean;
+  loadMoreNotifs: () => Promise<void>;
+  notifLoadingMore: boolean;
 }

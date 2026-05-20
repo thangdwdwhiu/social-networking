@@ -33,6 +33,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.Locale;
@@ -76,8 +77,13 @@ public class PostService {
     CloudinaryService cloudinaryService;
 
     @Transactional
-    public List<FeedPostResponse> getFeedPosts() {
-        List<Post> posts = postRepository.listFeedPosts();
+    public Map<String, Object> getFeedPosts(int page, int size) {
+        List<Post> posts = postRepository.listFeedPosts(page, size);
+
+        boolean hasMore = posts.size() > size;
+        if (hasMore) {
+            posts = posts.subList(0, size);
+        }
 
         Map<Long, List<Comment>> commentsByPostId = commentRepository.listByPostsWithAuthor(posts).stream()
                 .collect(Collectors.groupingBy(comment -> comment.getPost().getId()));
@@ -85,13 +91,18 @@ public class PostService {
         Map<Long, List<Like>> likesByPostId = likeRepository.listByPostsWithUser(posts).stream()
                 .collect(Collectors.groupingBy(like -> like.getPost().getId()));
 
-        return posts.stream()
+        List<FeedPostResponse> postResponses = posts.stream()
                 .map(post -> mapToFeedPost(
                         post,
                         likesByPostId.getOrDefault(post.getId(), List.of()),
                         commentsByPostId.getOrDefault(post.getId(), List.of())
                 ))
                 .toList();
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("posts", postResponses);
+        result.put("hasMore", hasMore);
+        return result;
     }
 
     @Transactional

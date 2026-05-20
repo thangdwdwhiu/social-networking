@@ -36,12 +36,15 @@ public class PostController {
 
     @GET
     @Authenticated
-    public Response getFeedPosts(@jakarta.ws.rs.QueryParam("sort") String sort) {
+    public Response getFeedPosts(
+            @jakarta.ws.rs.QueryParam("sort") String sort,
+            @jakarta.ws.rs.QueryParam("page") @jakarta.ws.rs.DefaultValue("1") int page,
+            @jakarta.ws.rs.QueryParam("size") @jakarta.ws.rs.DefaultValue("10") int size
+    ) {
         if ("trending".equalsIgnoreCase(sort)) {
             return Response.ok(postService.getTrendingPosts()).build();
         }
-        List<FeedPostResponse> posts = postService.getFeedPosts();
-        return Response.ok(posts).build();
+        return Response.ok(postService.getFeedPosts(page, size)).build();
     }
 
     @GET

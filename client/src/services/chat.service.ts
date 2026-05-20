@@ -23,6 +23,11 @@ export interface ChatMessage {
   };
 }
 
+export interface MessagePageResponse {
+  messages: ChatMessage[];
+  hasMore: boolean;
+}
+
 export interface UpdateChatGroupNameResponse {
   success: boolean;
   id: number;
@@ -37,8 +42,8 @@ class ChatService {
     });
   }
 
-  async getMessages(groupId: number): Promise<ChatMessage[]> {
-    return api<ChatMessage[]>(`/chat-groups/${groupId}/messages`, {
+  async getMessages(groupId: number, page: number = 1, size: number = 30): Promise<MessagePageResponse> {
+    return api<MessagePageResponse>(`/chat-groups/${groupId}/messages?page=${page}&size=${size}`, {
       credentials: "include",
     });
   }

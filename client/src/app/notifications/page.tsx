@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useSocket } from "@/context/SocketContext";
 import notificationService from "@/services/notification.service";
 import styles from "./notifications.module.css";
@@ -25,8 +25,9 @@ function getNotifPath(type: string, targetId: number): string {
 }
 
 export default function NotificationsPage() {
-  const { notifications, unreadNotifCount, setNotifications } = useSocket();
+  const { notifications, unreadNotifCount, setNotifications, hasMoreNotifs, loadMoreNotifs, notifLoadingMore } = useSocket();
   const navigate = useRouter();
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   const markAsViewed = async () => {
     try {
@@ -39,6 +40,22 @@ export default function NotificationsPage() {
   useEffect(() => {
     markAsViewed();
   }, []);
+
+  useEffect(() => {
+    if (!hasMoreNotifs) return;
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          loadMoreNotifs();
+        }
+      },
+      { rootMargin: "200px" }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMoreNotifs, loadMoreNotifs]);
 
   const handleMarkAsRead = async (notifId: number, isRead: boolean, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -173,6 +190,15 @@ setNotifications((prev) =>
                 </div>
               );
             })}
+            <div ref={sentinelRef} className="text-center py-3">
+              {notifLoadingMore ? (
+                <div className="spinner-border text-primary" role="status">
+                  <span className="visually-hidden">Đang tải...</span>
+                </div>
+              ) : !hasMoreNotifs && notifications.length > 0 ? (
+                <span className="text-muted">— Đã xem toàn bộ thông báo —</span>
+              ) : null}
+            </div>
           </div>
         )}
       </div>

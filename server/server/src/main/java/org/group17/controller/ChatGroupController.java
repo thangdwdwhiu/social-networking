@@ -38,8 +38,12 @@ public class ChatGroupController {
     @GET
     @Path("/{groupId}/messages")
     @Authenticated
-    public Response getMessages(@PathParam("groupId") Long groupId) {
-        return Response.ok(chatGroupService.getMessages(groupId, currentUser.getUserId())).build();
+    public Response getMessages(
+            @PathParam("groupId") Long groupId,
+            @jakarta.ws.rs.QueryParam("page") @jakarta.ws.rs.DefaultValue("1") int page,
+            @jakarta.ws.rs.QueryParam("size") @jakarta.ws.rs.DefaultValue("30") int size
+    ) {
+        return Response.ok(chatGroupService.getMessages(groupId, currentUser.getUserId(), page, size)).build();
     }
 
     @POST

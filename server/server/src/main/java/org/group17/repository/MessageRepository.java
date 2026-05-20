@@ -22,6 +22,21 @@ public class MessageRepository implements PanacheRepository<Message> {
                 .getResultList();
     }
 
+    public List<Message> findByGroupIdOrderByCreatedAtDesc(Long groupId, int page, int size) {
+        return getEntityManager()
+                .createQuery("""
+                        select m
+                        from Message m
+                        left join fetch m.sender
+                        where m.group.id = :groupId
+                        order by m.createdAt desc, m.id desc
+                        """, Message.class)
+                .setParameter("groupId", groupId)
+                .setFirstResult((page - 1) * size)
+                .setMaxResults(size + 1)
+                .getResultList();
+    }
+
     public List<Message> findLatestByGroupIds(List<Long> groupIds) {
         if (groupIds == null || groupIds.isEmpty()) return List.of();
         return getEntityManager()

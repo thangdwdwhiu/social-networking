@@ -2,10 +2,16 @@ import api from "@/lib/api";
 import { Notification } from "@/types/socket";
 
 class NotificationService {
-  async getNotifications(): Promise<Notification[]> {
-    return api<Notification[]>("/notifications", {
+  async getNotifications(page?: number, size?: number): Promise<{ notifications: Notification[]; hasMore: boolean }> {
+    if (page && size) {
+      return api<{ notifications: Notification[]; hasMore: boolean }>(`/notifications?page=${page}&size=${size}`, {
+        credentials: "include",
+      });
+    }
+    const data = await api<Notification[]>("/notifications", {
       credentials: "include",
     });
+    return { notifications: data, hasMore: false };
   }
 
   async markAsRead(notificationId: number) {

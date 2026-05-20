@@ -26,6 +26,8 @@ const getNotifPath = (type: string, targetId: number): string => {
   }
 };
 
+const NOTIF_PAGE_SIZE = 15;
+
 const SocketContext = createContext<SocketContextType>({
   isConnected: false,
   messages: [],
@@ -39,7 +41,10 @@ const SocketContext = createContext<SocketContextType>({
   resetNotifCount: () => Promise.resolve(),
   resetChatCount: () => { },
   setNotifications: () => { },
-  clearPendingChatMessages: () => {}
+  clearPendingChatMessages: () => {},
+  hasMoreNotifs: false,
+  loadMoreNotifs: () => Promise.resolve(),
+  notifLoadingMore: false
 });
 
 export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
@@ -50,6 +55,9 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   const [chatRefreshTrigger, setChatRefreshTrigger] = useState(0);
   const [userStatuses, setUserStatuses] = useState<Record<number, boolean>>({});
   const [isConnected, setIsConnected] = useState(false);
+  const [hasMoreNotifs, setHasMoreNotifs] = useState(false);
+  const [notifPage, setNotifPage] = useState(1);
+  const [notifLoadingMore, setNotifLoadingMore] = useState(false);
   const navigate = useRouter();
   const { currentUser } = useAuth();
   const ws = useRef<WebSocket | null>(null);
@@ -223,14 +231,19 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       setIsConnected(false);
       setNotifications([]);
       setMessages([]);
+      setHasMoreNotifs(false);
+      setNotifPage(1);
+      setNotifLoadingMore(false);
       attemptRef.current = 0;
       return;
     }
 
     const loadNotifications = async () => {
       try {
-        const data = await notificationService.getNotifications();
-        setNotifications(data);
+        const { notifications, hasMore } = await notificationService.getNotifications(1, NOTIF_PAGE_SIZE);
+        setNotifications(notifications);
+        setHasMoreNotifs(hasMore);
+        setNotifPage(1);
       } catch (error) {
         console.error("❌ Error loading notifications:", error);
       }
@@ -301,6 +314,22 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     setPendingChatMessages([]);
   };
 
+  const loadMoreNotifs = useCallback(async () => {
+    if (notifLoadingMore || !hasMoreNotifs) return;
+    setNotifLoadingMore(true);
+    try {
+      const nextPage = notifPage + 1;
+      const { notifications: newNotifs, hasMore } = await notificationService.getNotifications(nextPage, NOTIF_PAGE_SIZE);
+      setNotifications(prev => [...prev, ...newNotifs]);
+      setNotifPage(nextPage);
+      setHasMoreNotifs(hasMore);
+    } catch (error) {
+      console.error("❌ Error loading more notifications:", error);
+    } finally {
+      setNotifLoadingMore(false);
+    }
+  }, [notifLoadingMore, hasMoreNotifs, notifPage]);
+
   return (
     <SocketContext.Provider value={{
       isConnected,
@@ -315,7 +344,10 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       emitEvent,
       resetNotifCount,
       resetChatCount,
-      clearPendingChatMessages
+      clearPendingChatMessages,
+      hasMoreNotifs,
+      loadMoreNotifs,
+      notifLoadingMore
     }}>
       {children}
     </SocketContext.Provider>

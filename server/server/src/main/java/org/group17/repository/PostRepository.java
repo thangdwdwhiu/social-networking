@@ -23,7 +23,7 @@ public class PostRepository implements PanacheRepository<Post> {
                 .getResultList();
     }
 
-    public List<Post> listFeedPosts() {
+    public List<Post> listFeedPosts(int page, int size) {
         return getEntityManager()
                 .createQuery("""
                         select p
@@ -31,6 +31,8 @@ public class PostRepository implements PanacheRepository<Post> {
                         left join fetch p.user
                         order by p.createdAt desc, p.id desc
                         """, Post.class)
+                .setFirstResult((page - 1) * size)
+                .setMaxResults(size + 1)
                 .getResultList();
     }
 
