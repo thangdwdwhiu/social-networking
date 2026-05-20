@@ -36,6 +36,7 @@ const SocketContext = createContext<SocketContextType>({
   unreadChatCount: 0,
   pendingChatMessages: [],
   chatRefreshTrigger: 0,
+  themeChangedTrigger: 0,
   userStatuses: {},
   emitEvent: () => { },
   resetNotifCount: () => Promise.resolve(),
@@ -53,6 +54,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [pendingChatMessages, setPendingChatMessages] = useState<GroupMessageData[]>([]);
   const [chatRefreshTrigger, setChatRefreshTrigger] = useState(0);
+  const [themeChangedTrigger, setThemeChangedTrigger] = useState(0);
   const [userStatuses, setUserStatuses] = useState<Record<number, boolean>>({});
   const [isConnected, setIsConnected] = useState(false);
   const [hasMoreNotifs, setHasMoreNotifs] = useState(false);
@@ -185,6 +187,8 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
             }
           }
 
+        } else if ('type' in incomingData && incomingData.type === 'themeChanged') {
+          setThemeChangedTrigger(prev => prev + 1);
         } else if ('type' in incomingData && (incomingData.type === 'newGroup' || incomingData.type === 'changeNameGroup')) {
           setChatRefreshTrigger(prev => prev + 1);
 
@@ -340,6 +344,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       unreadChatCount,
       pendingChatMessages,
       chatRefreshTrigger,
+      themeChangedTrigger,
       userStatuses,
       emitEvent,
       resetNotifCount,

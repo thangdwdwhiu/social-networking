@@ -8,9 +8,9 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "user_chat_themes")
+@Table(name = "chat_group_themes")
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
-public class UserChatTheme extends PanacheEntityBase {
+public class ChatGroupTheme extends PanacheEntityBase {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -20,15 +20,15 @@ public class UserChatTheme extends PanacheEntityBase {
     @JoinColumn(name = "group_id", nullable = false)
     private ChatGroup group;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "user_id", nullable = false)
-    private User user;
-
     @Column(nullable = false)
     private String type;
 
     @Column(columnDefinition = "TEXT", nullable = false)
     private String value;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "updated_by")
+    private User updatedBy;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

@@ -6,14 +6,14 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.group17.dto.response.ChatThemeResponse;
 import org.group17.entity.ChatGroup;
+import org.group17.entity.ChatGroupTheme;
 import org.group17.entity.Message;
 import org.group17.entity.User;
-import org.group17.entity.UserChatTheme;
 import org.group17.exception.AppException;
 import org.group17.exception.ErrorCode;
+import org.group17.repository.ChatGroupThemeRepository;
 import org.group17.repository.GroupMemberRepository;
 import org.group17.repository.MessageRepository;
-import org.group17.repository.UserChatThemeRepository;
 import org.group17.repository.UserRepository;
 import org.group17.websocket.ConnectionRegistry;
 import org.jboss.logging.Logger;
@@ -32,7 +32,7 @@ public class ChatThemeService {
     private static final String THEMES_CLOUDINARY_FOLDER = "social-network/chat-themes";
 
     @Inject
-    UserChatThemeRepository userChatThemeRepository;
+    ChatGroupThemeRepository chatGroupThemeRepository;
 
     @Inject
     GroupMemberRepository groupMemberRepository;
@@ -53,10 +53,8 @@ public class ChatThemeService {
     ObjectMapper objectMapper;
 
     public ChatThemeResponse getTheme(Long groupId, Long userId) {
-        if (!groupMemberRepository.existsByGroupIdAndUserId(groupId, userId)) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "You are not a member of this group");
-        }
-        return userChatThemeRepository.findByGroupIdAndUserId(groupId, userId)
+        validateMembership(groupId, userId);
+        return chatGroupThemeRepository.findByGroupId(groupId)
                 .map(this::toResponse)
                 .orElse(null);
     }
@@ -71,17 +69,18 @@ public class ChatThemeService {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Group not found");
         }
 
-        UserChatTheme theme = userChatThemeRepository.findByGroupIdAndUserId(groupId, userId)
-                .orElse(UserChatTheme.builder()
+        ChatGroupTheme theme = chatGroupThemeRepository.findByGroupId(groupId)
+                .orElse(ChatGroupTheme.builder()
                         .group(group)
-                        .user(user)
                         .build());
         theme.setType("COLOR");
         theme.setValue(value);
+        theme.setUpdatedBy(user);
         theme.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
-        userChatThemeRepository.persist(theme);
+        chatGroupThemeRepository.persist(theme);
 
         sendSystemMessage(group, user);
+        broadcastThemeChanged(group);
         return toResponse(theme);
     }
 
@@ -96,26 +95,31 @@ public class ChatThemeService {
         }
 
         String imageUrl = cloudinaryService.uploadImage(image, THEMES_CLOUDINARY_FOLDER,
-                "theme_" + groupId + "_" + userId, image.fileName());
+                "theme_" + groupId, image.fileName());
 
-        UserChatTheme theme = userChatThemeRepository.findByGroupIdAndUserId(groupId, userId)
-                .orElse(UserChatTheme.builder()
+        ChatGroupTheme theme = chatGroupThemeRepository.findByGroupId(groupId)
+                .orElse(ChatGroupTheme.builder()
                         .group(group)
-                        .user(user)
                         .build());
         theme.setType("IMAGE");
         theme.setValue(imageUrl);
+        theme.setUpdatedBy(user);
         theme.setUpdatedAt(LocalDateTime.now(ZoneOffset.UTC));
-        userChatThemeRepository.persist(theme);
+        chatGroupThemeRepository.persist(theme);
 
         sendSystemMessage(group, user);
+        broadcastThemeChanged(group);
         return toResponse(theme);
     }
 
     @Transactional
     public void deleteTheme(Long groupId, Long userId) {
         validateMembership(groupId, userId);
-        userChatThemeRepository.delete("group.id = ?1 AND user.id = ?2", groupId, userId);
+        chatGroupThemeRepository.delete("group.id = ?1", groupId);
+        ChatGroup group = ChatGroup.findById(groupId);
+        if (group != null) {
+            broadcastThemeChanged(group);
+        }
     }
 
     private void validateMembership(Long groupId, Long userId) {
@@ -162,7 +166,32 @@ public class ChatThemeService {
         }
     }
 
-    private ChatThemeResponse toResponse(UserChatTheme theme) {
+    private void broadcastThemeChanged(ChatGroup group) {
+        List<Long> memberIds = group.getMembers().stream()
+                .map(m -> m.getUser().getId())
+                .toList();
+
+        chatGroupThemeRepository.findByGroupId(group.getId()).ifPresent(theme -> {
+            try {
+                Map<String, Object> data = new HashMap<>();
+                data.put("type", "themeChanged");
+                data.put("groupId", group.getId());
+
+                ChatThemeResponse response = toResponse(theme);
+                data.put("data", Map.of(
+                        "type", response.getType(),
+                        "value", response.getValue()
+                ));
+
+                String json = objectMapper.writeValueAsString(data);
+                connectionRegistry.broadcastToUsers(memberIds, json);
+            } catch (Exception e) {
+                LOG.error("Failed to broadcast theme changed", e);
+            }
+        });
+    }
+
+    private ChatThemeResponse toResponse(ChatGroupTheme theme) {
         return ChatThemeResponse.builder()
                 .id(theme.getId())
                 .groupId(theme.getGroup().getId())

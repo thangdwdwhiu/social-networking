@@ -63,27 +63,41 @@ public class ChatGroupService {
                 .map(m -> m.getGroup().getId())
                 .toList();
 
-        Map<Long, String> latestMessages = messageRepository.findLatestByGroupIds(groupIds).stream()
-                .collect(Collectors.toMap(m -> m.getGroup().getId(), Message::getContent));
+        Map<Long, Message> latestMessageMap = messageRepository.findLatestByGroupIds(groupIds).stream()
+                .collect(Collectors.toMap(m -> m.getGroup().getId(), m -> m));
 
         return memberships.stream()
                 .map(m -> {
                     ChatGroup group = m.getGroup();
                     String name = resolveGroupName(group, userId);
                     String avatarUrl = resolveGroupAvatar(group, userId);
+                    Message latest = latestMessageMap.get(group.getId());
                     return ChatGroupResponse.builder()
                             .id(group.getId())
                             .name(name)
                             .isPrivate(group.getIsPrivate())
                             .avatarUrl(avatarUrl)
-                            .latestMessage(latestMessages.get(group.getId()))
+                            .latestMessage(latest != null ? latest.getContent() : null)
+                            .latestMessageAt(latest != null ? toUtcOffset(latest.getCreatedAt()).toString() : null)
                             .otherUserId(resolveOtherUserId(group, userId))
                             .lastSeen(resolveLastSeen(group, userId))
                             .unreadCount(countUnread(group.getId(), userId))
                             .pinned(Boolean.TRUE.equals(m.getPinned()))
                             .build();
                 })
-                .sorted(Comparator.comparing(ChatGroupResponse::isPinned).reversed())
+                .sorted(Comparator
+                        .comparing(ChatGroupResponse::isPinned).reversed()
+                        .thenComparing((a, b) -> {
+                            boolean aHasUnread = a.getUnreadCount() > 0;
+                            boolean bHasUnread = b.getUnreadCount() > 0;
+                            if (aHasUnread != bHasUnread) return aHasUnread ? -1 : 1;
+                            String aAt = a.getLatestMessageAt();
+                            String bAt = b.getLatestMessageAt();
+                            if (aAt == null && bAt == null) return 0;
+                            if (aAt == null) return 1;
+                            if (bAt == null) return -1;
+                            return bAt.compareTo(aAt);
+                        }))
                 .toList();
     }
 

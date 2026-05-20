@@ -20,7 +20,7 @@ function getSearchParams() {
 }
 
 export default function ChatPage() {
-  const { resetChatCount, pendingChatMessages, clearPendingChatMessages, chatRefreshTrigger } = useSocket();
+  const { resetChatCount, pendingChatMessages, clearPendingChatMessages, chatRefreshTrigger, themeChangedTrigger } = useSocket();
   const { currentUser } = useAuth();
   const [chatGroups, setChatGroups] = useState<ChatGroup[]>([]);
   const [activeGroup, setActiveGroup] = useState<ChatGroup | null>(null);
@@ -40,6 +40,7 @@ export default function ChatPage() {
   const loadingMoreRef = useRef(false);
   const processedMsgIdsRef = useRef<Set<number>>(new Set());
   const processedStartChat = useRef<number | null>(null);
+  const sendingRef = useRef(false);
   const [greeting, setGreeting] = useState("");
   const [themeMap, setThemeMap] = useState<Record<number, ChatThemeResponse>>({});
 
@@ -114,32 +115,38 @@ export default function ChatPage() {
       .then(theme => {
         if (theme) {
           setThemeMap(prev => ({ ...prev, [activeGroup.id]: theme }));
+        } else {
+          setThemeMap(prev => {
+            const next = { ...prev };
+            delete next[activeGroup.id];
+            return next;
+          });
         }
       })
       .catch(console.error);
-  }, [activeGroup]);
+  }, [activeGroup, themeChangedTrigger]);
 
   useEffect(() => {
     if (pendingChatMessages.length === 0) return;
 
-    pendingChatMessages.forEach(msg => {
-      setChatGroups((prev) => prev.map(g =>
-        g.id === msg.groupId
-          ? { ...g, latestMessage: msg.content, unreadCount: msg.unreadCount ?? g.unreadCount }
-          : g
-      ));
-    });
-
-    if (activeGroup) {
-      const relevant = pendingChatMessages.filter(m => m.groupId === activeGroup.id && !processedMsgIdsRef.current.has(m.id));
-      if (relevant.length > 0) {
-        relevant.forEach(m => processedMsgIdsRef.current.add(m.id));
-        setMessages((prev) => [...prev, ...relevant]);
-        handleMarkAsRead(activeGroup.id);
-      }
-    }
-
+    const pending = [...pendingChatMessages];
     clearPendingChatMessages();
+
+    chatService.getChatGroups()
+      .then(sorted => {
+        setChatGroups(sorted);
+        const relevant = pending.filter(m => m.groupId === activeGroup?.id && !processedMsgIdsRef.current.has(m.id));
+        if (relevant.length > 0) {
+          relevant.forEach(m => processedMsgIdsRef.current.add(m.id));
+          setMessages((prev) => {
+            const existingIds = new Set(prev.map(m => m.id));
+            const newOnes = relevant.filter(m => !existingIds.has(m.id));
+            return newOnes.length ? [...prev, ...newOnes] : prev;
+          });
+          handleMarkAsRead(activeGroup!.id);
+        }
+      })
+      .catch(console.error);
   }, [pendingChatMessages, activeGroup]);
 
   useEffect(() => {
@@ -193,10 +200,17 @@ export default function ChatPage() {
   };
 
   const handleSendMessage = async (text: string) => {
-    if (!activeGroup) return;
-    const newMsg = await chatService.sendMessage(activeGroup.id, text);
-    setMessages((prev) => prev.some(m => m.id === newMsg.id) ? prev : [...prev, newMsg]);
-    setChatGroups((prev) => prev.map(g => g.id === activeGroup.id ? { ...g, latestMessage: newMsg.content } : g));
+    if (!activeGroup || sendingRef.current) return;
+    sendingRef.current = true;
+    try {
+      const newMsg = await chatService.sendMessage(activeGroup.id, text);
+      setMessages((prev) => prev.some(m => m.id === newMsg.id) ? prev : [...prev, newMsg]);
+      chatService.getChatGroups()
+        .then(sorted => setChatGroups(sorted))
+        .catch(console.error);
+    } finally {
+      sendingRef.current = false;
+    }
   };
 
 const handleRenameGroup = async (nextName: string) => {
@@ -237,6 +251,9 @@ const handleRenameGroup = async (nextName: string) => {
   const handleMarkAsRead = (groupId: number) => {
     setChatGroups((prev) => prev.map(g => g.id === groupId ? { ...g, unreadCount: 0 } : g));
     chatService.markAsRead(groupId).catch(console.error);
+    chatService.getChatGroups()
+      .then(sorted => setChatGroups(sorted))
+      .catch(console.error);
   };
 
   const handleTogglePin = async (groupId: number) => {

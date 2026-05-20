@@ -47,6 +47,7 @@ export interface SocketContextType {
   unreadChatCount: number;
   pendingChatMessages: GroupMessageData[];
   chatRefreshTrigger: number;
+  themeChangedTrigger: number;
   userStatuses: Record<number, boolean>;
   emitEvent: (type: string, payload: Partial<SocketEvent>) => void;
   resetNotifCount: () => Promise<void>;
