@@ -53,6 +53,7 @@ export default function ChatPage() {
       .then(setChatGroups)
       .catch((err) => toast.error(err.message || "Lỗi tải danh sách nhóm chat"))
       .finally(() => setLoadingGroups(false));
+    fetchFriendsList();
   }, []);
 
   const loadMessages = async (groupId: number, page: number) => {
