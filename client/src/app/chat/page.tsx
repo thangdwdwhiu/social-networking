@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import styles from "./chat.module.css";
-import chatService, { ChatGroup, ChatMessage, GroupMember } from "@/services/chat.service";
+import chatService, { ChatGroup, ChatMessage, ChatThemeResponse, GroupMember } from "@/services/chat.service";
 import friendshipsService, { FriendItem } from "@/services/friendships.service";
 import { toast } from "react-toastify";
 import { useSocket } from "@/context/SocketContext";
@@ -41,6 +41,7 @@ export default function ChatPage() {
   const processedMsgIdsRef = useRef<Set<number>>(new Set());
   const processedStartChat = useRef<number | null>(null);
   const [greeting, setGreeting] = useState("");
+  const [themeMap, setThemeMap] = useState<Record<number, ChatThemeResponse>>({});
 
   useEffect(() => {
     resetChatCount();
@@ -106,6 +107,17 @@ export default function ChatPage() {
       prevScrollHeightRef.current = 0;
     }
   }, [messages, loadingMoreMessages]);
+
+  useEffect(() => {
+    if (!activeGroup) return;
+    chatService.getChatTheme(activeGroup.id)
+      .then(theme => {
+        if (theme) {
+          setThemeMap(prev => ({ ...prev, [activeGroup.id]: theme }));
+        }
+      })
+      .catch(console.error);
+  }, [activeGroup]);
 
   useEffect(() => {
     if (pendingChatMessages.length === 0) return;
@@ -279,6 +291,41 @@ const handleRenameGroup = async (nextName: string) => {
     }
   };
 
+  const handleSetChatColorTheme = async (groupId: number, value: string) => {
+    try {
+      const theme = await chatService.setChatColorTheme(groupId, value);
+      setThemeMap(prev => ({ ...prev, [groupId]: theme }));
+      return theme;
+    } catch (err: any) {
+      toast.error(err.message || "Lỗi đổi chủ đề");
+      throw err;
+    }
+  };
+
+  const handleSetChatImageTheme = async (groupId: number, formData: FormData) => {
+    try {
+      const theme = await chatService.setChatImageTheme(groupId, formData);
+      setThemeMap(prev => ({ ...prev, [groupId]: theme }));
+      return theme;
+    } catch (err: any) {
+      toast.error(err.message || "Lỗi đổi chủ đề");
+      throw err;
+    }
+  };
+
+  const handleDeleteChatTheme = async (groupId: number) => {
+    try {
+      await chatService.deleteChatTheme(groupId);
+      setThemeMap(prev => {
+        const next = { ...prev };
+        delete next[groupId];
+        return next;
+      });
+    } catch (err: any) {
+      toast.error(err.message || "Lỗi xoá chủ đề");
+    }
+  };
+
   const handleDeleteGroup = async (groupId: number) => {
     try {
       await chatService.deleteGroup(groupId);
@@ -327,7 +374,6 @@ const handleRenameGroup = async (nextName: string) => {
           messageHasMore={messageHasMore}
           currentUser={currentUser}
           onSendMessage={handleSendMessage}
-          onRenameGroup={handleRenameGroup}
           onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
           onLoadMoreMessages={handleLoadMoreMessages}
           onShowGroupInfo={() => handleShowGroupInfo(activeGroup)}
@@ -335,6 +381,7 @@ const handleRenameGroup = async (nextName: string) => {
           friends={friends.map(f => ({ id: f.user.id }))}
           greeting={greeting}
           onClearGreeting={clearGreeting}
+          themeValue={activeGroup ? themeMap[activeGroup.id] : undefined}
         />
       ) : (
         <div className={styles.emptyState}>
@@ -358,6 +405,11 @@ const handleRenameGroup = async (nextName: string) => {
             await handleDeleteGroup(groupId);
             setShowGroupInfo(null);
           }}
+          onRenameGroup={handleRenameGroup}
+          chatTheme={showGroupInfo ? themeMap[showGroupInfo.id] : undefined}
+          onSetColorTheme={handleSetChatColorTheme}
+          onSetImageTheme={handleSetChatImageTheme}
+          onDeleteTheme={handleDeleteChatTheme}
         />
       )}
     </div>

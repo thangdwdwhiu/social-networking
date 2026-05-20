@@ -37,6 +37,13 @@ export interface GroupMember {
   role: string;
 }
 
+export interface ChatThemeResponse {
+  id: number;
+  groupId: number;
+  type: string;
+  value: string;
+}
+
 export interface UpdateChatGroupNameResponse {
   success: boolean;
   id: number;
@@ -112,6 +119,35 @@ class ChatService {
   async togglePin(groupId: number): Promise<{ success: boolean; pinned: boolean }> {
     return api<{ success: boolean; pinned: boolean }>(`/chat-groups/${groupId}/pin`, {
       method: "POST",
+      credentials: "include",
+    });
+  }
+
+  async getChatTheme(groupId: number): Promise<ChatThemeResponse | null> {
+    return api<ChatThemeResponse | null>(`/chat-theme/${groupId}`, {
+      credentials: "include",
+    });
+  }
+
+  async setChatColorTheme(groupId: number, value: string): Promise<ChatThemeResponse> {
+    return api<ChatThemeResponse>(`/chat-theme/${groupId}`, {
+      method: "PUT",
+      credentials: "include",
+      body: JSON.stringify({ type: "COLOR", value }),
+    });
+  }
+
+  async setChatImageTheme(groupId: number, formData: FormData): Promise<ChatThemeResponse> {
+    return api<ChatThemeResponse>(`/chat-theme/${groupId}/image`, {
+      method: "PUT",
+      credentials: "include",
+      body: formData,
+    });
+  }
+
+  async deleteChatTheme(groupId: number): Promise<void> {
+    await api(`/chat-theme/${groupId}`, {
+      method: "DELETE",
       credentials: "include",
     });
   }
