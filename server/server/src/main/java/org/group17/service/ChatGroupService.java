@@ -79,6 +79,8 @@ public class ChatGroupService {
                             .avatarUrl(avatarUrl)
                             .latestMessage(latest != null ? latest.getContent() : null)
                             .latestMessageAt(latest != null ? toUtcOffset(latest.getCreatedAt()).toString() : null)
+                            .latestMessageSenderId(latest != null && latest.getSender() != null ? latest.getSender().getId() : null)
+                            .latestMessageSender(latest != null && latest.getSender() != null ? latest.getSender().getFullName() : null)
                             .otherUserId(resolveOtherUserId(group, userId))
                             .lastSeen(resolveLastSeen(group, userId))
                             .unreadCount(countUnread(group.getId(), userId))

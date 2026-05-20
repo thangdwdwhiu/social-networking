@@ -6,6 +6,7 @@ import { ChatGroup } from "@/services/chat.service";
 import { FriendItem } from "@/services/friendships.service";
 import getImageUrl from "@/util/getImageUrl";
 import { useSocket } from "@/context/SocketContext";
+import { useAuth } from "@/context/AuthContext";
 import { getStatusText } from "@/util/formatLastSeen";
 import searchService, { SearchUserResponse } from "@/services/search.service";
 
@@ -35,6 +36,7 @@ export default function ChatSidebar({
   onFetchFriends,
 }: ChatSidebarProps) {
   const { userStatuses } = useSocket();
+  const { currentUser } = useAuth();
   const [showCreateGroup, setShowCreateGroup] = useState(false);
   const [searchFriendText, setSearchFriendText] = useState("");
   const [newGroupName, setNewGroupName] = useState("");
@@ -302,7 +304,15 @@ export default function ChatSidebar({
                       <span className={styles.unreadBadge}>{group.unreadCount > 99 ? "99+" : group.unreadCount}</span>
                     ) : null}
                   </div>
-                  <p className={styles.latestMessage}>{group.latestMessage || "Chưa có tin nhắn"}</p>
+                  <p className={styles.latestMessage}>
+                    {group.latestMessage
+                      ? group.latestMessageSenderId === currentUser?.id
+                        ? "bạn: " + group.latestMessage
+                        : group.latestMessageSender
+                          ? group.latestMessageSender + ": " + group.latestMessage
+                          : group.latestMessage
+                      : "Chưa có tin nhắn"}
+                  </p>
                 </div>
               </div>
             );

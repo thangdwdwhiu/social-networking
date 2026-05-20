@@ -7,6 +7,8 @@ export interface ChatGroup {
   avatarUrl: string | null;
   latestMessage?: string;
   latestMessageAt?: string;
+  latestMessageSenderId?: number;
+  latestMessageSender?: string;
   otherUserId?: number;
   lastSeen?: string | null;
   unreadCount?: number;

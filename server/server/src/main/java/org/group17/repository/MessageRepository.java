@@ -43,6 +43,7 @@ public class MessageRepository implements PanacheRepository<Message> {
                 .createQuery("""
                         select m
                         from Message m
+                        left join fetch m.sender
                         where m.id in (
                             select max(m2.id) from Message m2
                             where m2.group.id in :groupIds
