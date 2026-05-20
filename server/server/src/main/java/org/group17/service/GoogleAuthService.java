@@ -76,7 +76,6 @@ public class GoogleAuthService {
                 if (existingByEmail.isPresent()) {
                     user = existingByEmail.get();
                     user.setGoogleId(googleId);
-                    if (pictureUrl != null) user.setAvatarUrl(pictureUrl);
                     if (name != null) user.setFullName(name);
                 } else {
                     user = User.builder()
@@ -91,7 +90,6 @@ public class GoogleAuthService {
                 }
             } else {
                 if (name != null) user.setFullName(name);
-                if (pictureUrl != null) user.setAvatarUrl(pictureUrl);
             }
 
             userRepository.persist(user);
