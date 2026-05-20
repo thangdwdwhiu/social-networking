@@ -1,7 +1,7 @@
 export function formatLastSeen(lastSeen?: string | null): string {
   if (!lastSeen) return "";
   const now = Date.now();
-  const then = new Date(lastSeen).getTime();
+  const then = new Date(lastSeen.endsWith("Z") || lastSeen.includes("+") ? lastSeen : lastSeen + "Z").getTime();
   const diffMs = now - then;
   if (diffMs < 0) return "Vừa xong";
 
@@ -23,5 +23,5 @@ export function formatLastSeen(lastSeen?: string | null): string {
 export function getStatusText(isOnline: boolean, lastSeen?: string | null): string {
   if (isOnline) return "Đang hoạt động";
   const seen = formatLastSeen(lastSeen);
-  return seen ? `Hoạt động ${seen}` : "Không hoạt động";
+  return seen ? ` ${seen}` : "";
 }

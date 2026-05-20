@@ -170,3 +170,11 @@ select setval(pg_get_serial_sequence('messages', 'id'), (select coalesce(max(id)
 select setval(pg_get_serial_sequence('notifications', 'id'), (select coalesce(max(id), 1) from notifications), true);
 select setval(pg_get_serial_sequence('sessions', 'id'), (select coalesce(max(id), 1) from sessions), true);
 alter sequence if exists myentity_seq restart with 4;
+
+-- Add last_read_at to group_members for unread count tracking
+do $$
+begin
+    if not exists (select 1 from information_schema.columns where table_name = 'group_members' and column_name = 'last_read_at') then
+        alter table group_members add column last_read_at timestamp;
+    end if;
+end $$;

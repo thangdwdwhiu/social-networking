@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 
 @ApplicationScoped
 public class NotificationService {
@@ -29,6 +30,19 @@ public class NotificationService {
         return notificationRepository.findByReceiverIdOrderByCreatedAtDesc(userId).stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    @Transactional
+    public Map<String, Object> getNotificationsPage(Long userId, int page, int size) {
+        List<Notification> results = notificationRepository.findByReceiverIdOrderByCreatedAtDesc(userId, page, size);
+        boolean hasMore = results.size() > size;
+        if (hasMore) {
+            results = results.subList(0, size);
+        }
+        List<NotificationResponse> notifications = results.stream()
+                .map(this::toResponse)
+                .toList();
+        return Map.of("notifications", notifications, "hasMore", hasMore);
     }
 
     @Transactional

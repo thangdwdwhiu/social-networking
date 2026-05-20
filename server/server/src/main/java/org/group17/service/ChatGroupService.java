@@ -10,6 +10,7 @@ import org.group17.dto.request.UpdateChatGroupNameRequest;
 import org.group17.dto.response.ChatGroupNameUpdateResponse;
 import org.group17.dto.response.ChatGroupResponse;
 import org.group17.dto.response.FeedAuthorResponse;
+import org.group17.dto.response.GroupMemberResponse;
 import org.group17.dto.response.GroupMessageResponse;
 import org.group17.entity.ChatGroup;
 import org.group17.entity.GroupMember;
@@ -23,10 +24,16 @@ import org.group17.repository.UserRepository;
 import org.group17.websocket.ConnectionRegistry;
 import org.jboss.logging.Logger;
 
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @ApplicationScoped
@@ -56,35 +63,63 @@ public class ChatGroupService {
                 .map(m -> m.getGroup().getId())
                 .toList();
 
-        Map<Long, String> latestMessages = messageRepository.findLatestByGroupIds(groupIds).stream()
-                .collect(Collectors.toMap(m -> m.getGroup().getId(), Message::getContent));
+        Map<Long, Message> latestMessageMap = messageRepository.findLatestByGroupIds(groupIds).stream()
+                .collect(Collectors.toMap(m -> m.getGroup().getId(), m -> m));
 
         return memberships.stream()
                 .map(m -> {
                     ChatGroup group = m.getGroup();
                     String name = resolveGroupName(group, userId);
                     String avatarUrl = resolveGroupAvatar(group, userId);
+                    Message latest = latestMessageMap.get(group.getId());
                     return ChatGroupResponse.builder()
                             .id(group.getId())
                             .name(name)
                             .isPrivate(group.getIsPrivate())
                             .avatarUrl(avatarUrl)
-                            .latestMessage(latestMessages.get(group.getId()))
+                            .latestMessage(latest != null ? latest.getContent() : null)
+                            .latestMessageAt(latest != null ? toUtcOffset(latest.getCreatedAt()).toString() : null)
+                            .latestMessageSenderId(latest != null && latest.getSender() != null ? latest.getSender().getId() : null)
+                            .latestMessageSender(latest != null && latest.getSender() != null ? latest.getSender().getFullName() : null)
                             .otherUserId(resolveOtherUserId(group, userId))
                             .lastSeen(resolveLastSeen(group, userId))
+                            .unreadCount(countUnread(group.getId(), userId))
+                            .pinned(Boolean.TRUE.equals(m.getPinned()))
                             .build();
                 })
+                .sorted(Comparator
+                        .comparing(ChatGroupResponse::isPinned).reversed()
+                        .thenComparing((a, b) -> {
+                            boolean aHasUnread = a.getUnreadCount() > 0;
+                            boolean bHasUnread = b.getUnreadCount() > 0;
+                            if (aHasUnread != bHasUnread) return aHasUnread ? -1 : 1;
+                            String aAt = a.getLatestMessageAt();
+                            String bAt = b.getLatestMessageAt();
+                            if (aAt == null && bAt == null) return 0;
+                            if (aAt == null) return 1;
+                            if (bAt == null) return -1;
+                            return bAt.compareTo(aAt);
+                        }))
                 .toList();
     }
 
     @Transactional
-    public List<GroupMessageResponse> getMessages(Long groupId, Long userId) {
+    public Map<String, Object> getMessages(Long groupId, Long userId, int page, int size) {
         if (!groupMemberRepository.existsByGroupIdAndUserId(groupId, userId)) {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "You are not a member of this group");
         }
-        return messageRepository.findByGroupIdOrderByCreatedAtAsc(groupId).stream()
+        List<Message> messages = messageRepository.findByGroupIdOrderByCreatedAtDesc(groupId, page, size);
+        boolean hasMore = messages.size() > size;
+        if (hasMore) {
+            messages = messages.subList(0, size);
+        }
+        List<GroupMessageResponse> responses = messages.stream()
                 .map(this::mapToGroupMessage)
                 .toList();
+        Map<String, Object> result = new HashMap<>();
+        result.put("messages", responses);
+        result.put("hasMore", hasMore);
+        return result;
     }
 
     @Transactional
@@ -112,6 +147,10 @@ public class ChatGroupService {
         group.persist();
 
         addMember(group, creator, "admin");
+        List<Long> allMemberIds = new ArrayList<>(request.getMemberIds());
+        if (!allMemberIds.contains(userId)) {
+            allMemberIds.add(userId);
+        }
 
         for (Long memberId : request.getMemberIds()) {
             if (memberId.equals(userId)) continue;
@@ -120,14 +159,25 @@ public class ChatGroupService {
             addMember(group, member, "member");
         }
 
-        broadcastNewGroup(group.getId(), groupName, false, null, request.getMemberIds());
+        String systemContent = creator.getFullName() + " vừa tạo nhóm \"" + groupName + "\"";
+        Message sysMsg = Message.builder()
+                .group(group)
+                .sender(creator)
+                .content(systemContent)
+                .build();
+        messageRepository.persist(sysMsg);
+
+        broadcastNewGroup(group.getId(), groupName, false, null, allMemberIds);
+        broadcastMessage(allMemberIds, mapToGroupMessage(sysMsg), userId);
+
         return ChatGroupResponse.builder()
                 .id(group.getId())
                 .name(groupName)
                 .isPrivate(false)
                 .avatarUrl(null)
-                .latestMessage(null)
+                .latestMessage(systemContent)
                 .otherUserId(null)
+                .pinned(false)
                 .build();
     }
 
@@ -180,6 +230,9 @@ public class ChatGroupService {
         if (existingId != null) {
             User other = userRepository.findByIdOptional(otherId)
                     .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "User not found"));
+            boolean pinned = groupMemberRepository.findByGroupIdAndUserId(existingId, userId)
+                    .map(m -> Boolean.TRUE.equals(m.getPinned()))
+                    .orElse(false);
             return ChatGroupResponse.builder()
                     .id(existingId)
                     .name(other.getFullName())
@@ -188,6 +241,7 @@ public class ChatGroupService {
                     .latestMessage(null)
                     .otherUserId(otherId)
                     .lastSeen(other.getLastSeen() != null ? other.getLastSeen().toString() : null)
+                    .pinned(pinned)
                     .build();
         }
 
@@ -214,7 +268,130 @@ public class ChatGroupService {
                 .latestMessage(null)
                 .otherUserId(otherId)
                 .lastSeen(other.getLastSeen() != null ? other.getLastSeen().toString() : null)
+                .pinned(false)
                 .build();
+    }
+
+    @Transactional
+    public List<GroupMemberResponse> getGroupMembers(Long groupId, Long userId) {
+        if (!groupMemberRepository.existsByGroupIdAndUserId(groupId, userId)) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "You are not a member of this group");
+        }
+        ChatGroup group = ChatGroup.findById(groupId);
+        if (group == null) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Group not found");
+        }
+        return group.getMembers().stream()
+                .map(m -> GroupMemberResponse.builder()
+                        .id(m.getUser().getId())
+                        .fullName(m.getUser().getFullName())
+                        .avatarUrl(m.getUser().getAvatarUrl())
+                        .isOnline(connectionRegistry.isUserOnline(m.getUser().getId()))
+                        .role(m.getRole())
+                        .build())
+                .toList();
+    }
+
+    @Transactional
+    public Map<String, Object> addMembers(Long groupId, Long userId, List<Long> newMemberIds) {
+        if (!groupMemberRepository.existsByGroupIdAndUserId(groupId, userId)) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "You are not a member of this group");
+        }
+        ChatGroup group = ChatGroup.findById(groupId);
+        if (group == null || Boolean.TRUE.equals(group.getIsPrivate())) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Cannot add members to this conversation");
+        }
+        User adder = userRepository.findByIdOptional(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_SESSION));
+
+        Set<Long> existingIds = group.getMembers().stream()
+                .map(m -> m.getUser().getId())
+                .collect(Collectors.toSet());
+
+        List<String> addedNames = new ArrayList<>();
+        for (Long memberId : newMemberIds) {
+            if (existingIds.contains(memberId)) continue;
+            User newMember = userRepository.findByIdOptional(memberId)
+                    .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "User not found: " + memberId));
+            addMember(group, newMember, "member");
+            addedNames.add(newMember.getFullName());
+            existingIds.add(memberId);
+        }
+
+        if (!addedNames.isEmpty()) {
+            String content = adder.getFullName() + " đã thêm " + String.join(", ", addedNames);
+            Message sysMsg = Message.builder()
+                    .group(group)
+                    .sender(adder)
+                    .content(content)
+                    .build();
+            messageRepository.persist(sysMsg);
+
+            List<Long> allMemberIds = group.getMembers().stream()
+                    .map(m -> m.getUser().getId())
+                    .toList();
+            broadcastMessage(allMemberIds, mapToGroupMessage(sysMsg), userId);
+        }
+
+        return Map.of("success", true, "added", addedNames.size());
+    }
+
+    @Transactional
+    public Map<String, Object> deleteGroup(Long groupId, Long userId) {
+        if (!groupMemberRepository.existsByGroupIdAndUserId(groupId, userId)) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "You are not a member of this group");
+        }
+        ChatGroup group = ChatGroup.findById(groupId);
+        if (group == null) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Group not found");
+        }
+
+        if (!Boolean.TRUE.equals(group.getIsPrivate())) {
+            User leaver = userRepository.findByIdOptional(userId)
+                    .orElseThrow(() -> new AppException(ErrorCode.INVALID_SESSION));
+            List<Long> allIds = group.getMembers().stream()
+                    .map(m -> m.getUser().getId())
+                    .toList();
+            List<Long> remainingIds = allIds.stream()
+                    .filter(id -> !id.equals(userId))
+                    .toList();
+            String systemContent = leaver.getFullName() + " đã rời nhóm";
+            Message sysMsg = Message.builder()
+                    .group(group)
+                    .sender(leaver)
+                    .content(systemContent)
+                    .build();
+            messageRepository.persist(sysMsg);
+            broadcastMessage(remainingIds, mapToGroupMessage(sysMsg), userId);
+        }
+
+        groupMemberRepository.delete("group.id = ?1 AND user.id = ?2", groupId, userId);
+        LOG.infof("User %d deleted (left) group %d", userId, groupId);
+        return Map.of("success", true);
+    }
+
+    @Transactional
+    public void markAsRead(Long groupId, Long userId) {
+        GroupMember member = groupMemberRepository.findByGroupIdAndUserId(groupId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "You are not a member of this group"));
+        member.setLastReadAt(LocalDateTime.now(ZoneOffset.UTC));
+    }
+
+    @Transactional
+    public Map<String, Object> togglePin(Long groupId, Long userId) {
+        GroupMember member = groupMemberRepository.findByGroupIdAndUserId(groupId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "You are not a member of this group"));
+        boolean newPinned = !Boolean.TRUE.equals(member.getPinned());
+        member.setPinned(newPinned);
+        return Map.of("success", true, "pinned", newPinned);
+    }
+
+    public long countUnread(Long groupId, Long userId) {
+        GroupMember member = groupMemberRepository.findByGroupIdAndUserId(groupId, userId).orElse(null);
+        if (member == null || member.getLastReadAt() == null) {
+            return messageRepository.count("group.id = ?1", groupId);
+        }
+        return messageRepository.count("group.id = ?1 AND createdAt > ?2", groupId, member.getLastReadAt());
     }
 
     @Transactional
@@ -247,7 +424,7 @@ public class ChatGroupService {
                 .toList();
 
         GroupMessageResponse response = mapToGroupMessage(msg);
-        broadcastMessage(memberIds, response);
+        broadcastMessage(memberIds, response, userId);
 
         return response;
     }
@@ -328,10 +505,17 @@ public class ChatGroupService {
         return value.atOffset(ZoneOffset.UTC);
     }
 
-    private void broadcastMessage(List<Long> memberIds, GroupMessageResponse response) {
+    private void broadcastMessage(List<Long> memberIds, GroupMessageResponse response, Long senderId) {
         try {
-            String json = objectMapper.writeValueAsString(Map.of("type", "chatMessage", "data", response));
-            connectionRegistry.broadcastToUsers(memberIds, json);
+            for (Long memberId : memberIds) {
+                long unread = memberId.equals(senderId) ? 0 : countUnread(response.getGroupId(), memberId);
+                Map<String, Object> payload = new HashMap<>();
+                payload.put("type", "chatMessage");
+                payload.put("data", response);
+                payload.put("unreadCount", unread);
+                String json = objectMapper.writeValueAsString(payload);
+                connectionRegistry.sendToUser(memberId, json);
+            }
         } catch (Exception e) {
             LOG.error("Failed to broadcast chat message", e);
         }
@@ -344,6 +528,7 @@ public class ChatGroupService {
                     .name(name)
                     .isPrivate(isPrivate)
                     .avatarUrl(avatarUrl)
+                    .pinned(false)
                     .build();
             String json = objectMapper.writeValueAsString(Map.of("type", "newGroup", "data", payload));
             connectionRegistry.broadcastToUsers(memberIds, json);

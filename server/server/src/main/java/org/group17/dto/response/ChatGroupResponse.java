@@ -16,7 +16,12 @@ public class ChatGroupResponse {
     private Boolean isPrivate;
     private String avatarUrl;
     private String latestMessage;
+    private String latestMessageAt;
+    private Long latestMessageSenderId;
+    private String latestMessageSender;
     private Long otherUserId;
     private String lastSeen;
+    private long unreadCount;
+    private boolean pinned;
 
 }

@@ -13,12 +13,12 @@ interface ProfileHeaderProps {
   profile: UserProfileResponse;
   currentUser: User | null;
   onFriendAction: () => void;
+  onAcceptRequest?: () => void;
 }
 
 import { useRouter } from "next/navigation";
-import chatService from "@/services/chat.service";
 
-export default function ProfileHeader({ profile, currentUser, onFriendAction }: ProfileHeaderProps) {
+export default function ProfileHeader({ profile, currentUser, onFriendAction, onAcceptRequest }: ProfileHeaderProps) {
   const { userStatuses } = useSocket();
   const isOnline = userStatuses[profile.id] ?? profile.isOnline ?? false;
   const statusText = getStatusText(isOnline, profile.lastSeen);
@@ -30,12 +30,12 @@ export default function ProfileHeader({ profile, currentUser, onFriendAction }: 
   };
 
   const handleMessage = async () => {
-    try {
-      await chatService.createChatGroup("", true, [profile.id]);
-      router.push("/chat");
-    } catch (error: any) {
-      toast.error(error.message || "Lỗi tạo đoạn chat");
+    const isFriend = profile.friendshipStatus === "accepted" || profile.friendshipStatus === "friends";
+    const params = new URLSearchParams({ startChat: String(profile.id) });
+    if (!isFriend) {
+      params.set("greet", "1");
     }
+    router.push(`/chat?${params.toString()}`);
   };
 
   const renderFriendButton = () => {
@@ -43,25 +43,49 @@ export default function ProfileHeader({ profile, currentUser, onFriendAction }: 
 
     if (profile.friendshipStatus === "none") {
       return (
-        <button className="btn btn-primary" onClick={onFriendAction}>
-          <i className="bi bi-person-plus-fill me-2"></i> Thêm bạn bè
-        </button>
+        <>
+          <button className="btn btn-primary" onClick={onFriendAction}>
+            <i className="bi bi-person-plus-fill me-2"></i> Thêm bạn bè
+          </button>
+          <button className="btn btn-outline-primary" onClick={handleMessage}>
+            <i className="bi bi-chat-dots me-2"></i> Nhắn tin
+          </button>
+        </>
       );
     } else if (profile.friendshipStatus === "pending") {
       return (
-        <button className="btn btn-secondary" onClick={onFriendAction}>
-          <i className="bi bi-person-dash-fill me-2"></i> Hủy yêu cầu
-        </button>
+        <>
+          <button className="btn btn-secondary" onClick={onFriendAction}>
+            <i className="bi bi-person-dash-fill me-2"></i> Hủy yêu cầu
+          </button>
+          <button className="btn btn-outline-primary" onClick={handleMessage}>
+            <i className="bi bi-chat-dots me-2"></i> Nhắn tin
+          </button>
+        </>
+      );
+    } else if (profile.friendshipStatus === "received") {
+      return (
+        <>
+          <button className="btn btn-success" onClick={onAcceptRequest}>
+            <i className="bi bi-person-check-fill me-2"></i> Chấp nhận
+          </button>
+          <button className="btn btn-outline-danger" onClick={onFriendAction}>
+            <i className="bi bi-person-x-fill me-2"></i> Từ chối
+          </button>
+          <button className="btn btn-outline-primary" onClick={handleMessage}>
+            <i className="bi bi-chat-dots me-2"></i> Nhắn tin
+          </button>
+        </>
       );
     } else if (profile.friendshipStatus === "accepted" || profile.friendshipStatus === "friends") {
       return (
         <>
-        <button className="btn btn-danger" onClick={onFriendAction}>
-          <i className="bi bi-person-x-fill me-2"></i> Hủy kết bạn
-        </button>
-        <button className="btn btn-primary" onClick={handleMessage}>
-                   <i className="bi bi-chat-dots"></i> Nhắn tin
-        </button>
+          <button className="btn btn-danger" onClick={onFriendAction}>
+            <i className="bi bi-person-x-fill me-2"></i> Hủy kết bạn
+          </button>
+          <button className="btn btn-primary" onClick={handleMessage}>
+            <i className="bi bi-chat-dots me-2"></i> Nhắn tin
+          </button>
         </>
       );
     }

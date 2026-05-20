@@ -104,6 +104,7 @@ export default function ProfileSection({ currentUser, onUpdateUser }: ProfileSec
       <div className={styles.section}>
         <h2 className={styles.sectionTitle}>Họ và Tên</h2>
         <div className={styles.formGroup}>
+          <label>Họ và tên</label>
           <input type="text" className={styles.input} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Nhập họ và tên" />
         </div>
         <button className={styles.button} onClick={handleUpdateName} disabled={nameLoading || !fullName.trim()}>
@@ -115,6 +116,7 @@ export default function ProfileSection({ currentUser, onUpdateUser }: ProfileSec
       <div className={styles.section}>
         <h2 className={styles.sectionTitle}>Tiểu sử</h2>
         <div className={styles.formGroup}>
+          <label>Tiểu sử</label>
           <textarea className={styles.textarea} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Chưa có tiểu sử" />
         </div>
         <button className={styles.button} onClick={handleUpdateBio} disabled={bioLoading}>

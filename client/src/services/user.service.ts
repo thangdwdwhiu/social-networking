@@ -8,7 +8,7 @@ export interface UserProfileResponse {
   avatarUrl: string | null;
   bio: string | null;
   createdAt: string;
-  friendshipStatus: "none" | "pending" | "accepted" | "friends" | "blocked";
+  friendshipStatus: "none" | "pending" | "received" | "accepted" | "friends" | "blocked";
   isOnline?: boolean;
   lastSeen?: string;
 }

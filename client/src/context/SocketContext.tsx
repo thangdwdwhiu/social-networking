@@ -6,6 +6,7 @@ import notificationService from '@/services/notification.service';
 import { toast } from 'react-toastify';
 import getTypeInfo from '@/util/getTypeInfo';
 import getImageUrl from '@/util/getImageUrl';
+import { showBrowserNotification } from '@/util/browserNotification';
 import { useRouter } from 'next/navigation';
 import { CLIENT_AUTH_COOKIE, LEGACY_AUTH_COOKIE, getExpiredCookieHeader } from '@/lib/authCookies';
 
@@ -25,6 +26,8 @@ const getNotifPath = (type: string, targetId: number): string => {
   }
 };
 
+const NOTIF_PAGE_SIZE = 15;
+
 const SocketContext = createContext<SocketContextType>({
   isConnected: false,
   messages: [],
@@ -33,12 +36,16 @@ const SocketContext = createContext<SocketContextType>({
   unreadChatCount: 0,
   pendingChatMessages: [],
   chatRefreshTrigger: 0,
+  themeChangedTrigger: 0,
   userStatuses: {},
   emitEvent: () => { },
   resetNotifCount: () => Promise.resolve(),
   resetChatCount: () => { },
   setNotifications: () => { },
-  clearPendingChatMessages: () => {}
+  clearPendingChatMessages: () => {},
+  hasMoreNotifs: false,
+  loadMoreNotifs: () => Promise.resolve(),
+  notifLoadingMore: false
 });
 
 export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
@@ -47,12 +54,17 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   const [unreadChatCount, setUnreadChatCount] = useState(0);
   const [pendingChatMessages, setPendingChatMessages] = useState<GroupMessageData[]>([]);
   const [chatRefreshTrigger, setChatRefreshTrigger] = useState(0);
+  const [themeChangedTrigger, setThemeChangedTrigger] = useState(0);
   const [userStatuses, setUserStatuses] = useState<Record<number, boolean>>({});
   const [isConnected, setIsConnected] = useState(false);
+  const [hasMoreNotifs, setHasMoreNotifs] = useState(false);
+  const [notifPage, setNotifPage] = useState(1);
+  const [notifLoadingMore, setNotifLoadingMore] = useState(false);
   const navigate = useRouter();
   const { currentUser } = useAuth();
   const ws = useRef<WebSocket | null>(null);
   const reconnectRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const pingRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const attemptRef = useRef(0);
 
   const unreadNotifCount = notifications.filter(n => !n.isRead).length;
@@ -71,6 +83,13 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
         toast.success("🟢 Đã kết nối lại!");
       }
       attemptRef.current = 0;
+
+      if (pingRef.current) clearInterval(pingRef.current);
+      pingRef.current = setInterval(() => {
+        if (ws.current?.readyState === WebSocket.OPEN) {
+          ws.current.send(JSON.stringify({ type: 'ping' }));
+        }
+      }, 25000);
     };
 
     ws.current.onmessage = (event) => {
@@ -121,9 +140,16 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
             </div>
           );
 
+          showBrowserNotification(notification.actor.fullName, {
+            body: t.label,
+            icon: notification.actor.avatarUrl ? getImageUrl(notification.actor.avatarUrl) : '/favicon.ico',
+            onClick: () => navigate.push(getNotifPath(notification.type, notification.targetId)),
+          });
+
         } else if ('type' in incomingData && (incomingData.type === 'CHAT_MSG' || incomingData.type === 'chatMessage')) {
           if (incomingData.type === 'chatMessage' && incomingData.data) {
             const msg = incomingData.data as GroupMessageData;
+            msg.unreadCount = incomingData.unreadCount as number;
             setPendingChatMessages((prev) => prev.some(m => m.id === msg.id) ? prev : [...prev, msg]);
           } else {
             const socketMsg: SocketEvent = {
@@ -152,9 +178,17 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
                   </div>
                 </div>
               );
+
+              showBrowserNotification(data.sender.fullName, {
+                body: data.content,
+                icon: data.sender.avatarUrl ? getImageUrl(data.sender.avatarUrl) : '/favicon.ico',
+                onClick: () => navigate.push('/chat'),
+              });
             }
           }
 
+        } else if ('type' in incomingData && incomingData.type === 'themeChanged') {
+          setThemeChangedTrigger(prev => prev + 1);
         } else if ('type' in incomingData && (incomingData.type === 'newGroup' || incomingData.type === 'changeNameGroup')) {
           setChatRefreshTrigger(prev => prev + 1);
 
@@ -192,6 +226,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     if (!currentUser) {
       if (reconnectRef.current) clearTimeout(reconnectRef.current);
+      if (pingRef.current) clearInterval(pingRef.current);
       if (ws.current) {
         ws.current.onclose = null;
         ws.current.close();
@@ -200,14 +235,19 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       setIsConnected(false);
       setNotifications([]);
       setMessages([]);
+      setHasMoreNotifs(false);
+      setNotifPage(1);
+      setNotifLoadingMore(false);
       attemptRef.current = 0;
       return;
     }
 
     const loadNotifications = async () => {
       try {
-        const data = await notificationService.getNotifications();
-        setNotifications(data);
+        const { notifications, hasMore } = await notificationService.getNotifications(1, NOTIF_PAGE_SIZE);
+        setNotifications(notifications);
+        setHasMoreNotifs(hasMore);
+        setNotifPage(1);
       } catch (error) {
         console.error("❌ Error loading notifications:", error);
       }
@@ -217,6 +257,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
 
     return () => {
       if (reconnectRef.current) clearTimeout(reconnectRef.current);
+      if (pingRef.current) clearInterval(pingRef.current);
       if (ws.current) {
         ws.current.onclose = null;
         ws.current.close();
@@ -224,6 +265,33 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       }
     };
   }, [currentUser, connect]);
+
+  const totalUnread = unreadNotifCount + unreadChatCount;
+
+  useEffect(() => {
+    const baseTitle = 'Social Network';
+    if (totalUnread > 0) {
+      document.title = `(${totalUnread}) ${baseTitle}`;
+    } else {
+      document.title = baseTitle;
+    }
+  }, [totalUnread]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    let requested = false;
+    const handleClick = () => {
+      if (requested) return;
+      requested = true;
+      if (!('Notification' in window)) return;
+      if (window.Notification.permission === 'granted') return;
+      if (window.Notification.permission === 'denied') return;
+      window.Notification.requestPermission();
+      document.removeEventListener('click', handleClick);
+    };
+    document.addEventListener('click', handleClick);
+    return () => document.removeEventListener('click', handleClick);
+  }, [currentUser]);
 
   const emitEvent = (type: string, payload: Partial<SocketEvent>) => {
     if (ws.current && ws.current.readyState === WebSocket.OPEN) {
@@ -250,6 +318,22 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     setPendingChatMessages([]);
   };
 
+  const loadMoreNotifs = useCallback(async () => {
+    if (notifLoadingMore || !hasMoreNotifs) return;
+    setNotifLoadingMore(true);
+    try {
+      const nextPage = notifPage + 1;
+      const { notifications: newNotifs, hasMore } = await notificationService.getNotifications(nextPage, NOTIF_PAGE_SIZE);
+      setNotifications(prev => [...prev, ...newNotifs]);
+      setNotifPage(nextPage);
+      setHasMoreNotifs(hasMore);
+    } catch (error) {
+      console.error("❌ Error loading more notifications:", error);
+    } finally {
+      setNotifLoadingMore(false);
+    }
+  }, [notifLoadingMore, hasMoreNotifs, notifPage]);
+
   return (
     <SocketContext.Provider value={{
       isConnected,
@@ -260,11 +344,15 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       unreadChatCount,
       pendingChatMessages,
       chatRefreshTrigger,
+      themeChangedTrigger,
       userStatuses,
       emitEvent,
       resetNotifCount,
       resetChatCount,
-      clearPendingChatMessages
+      clearPendingChatMessages,
+      hasMoreNotifs,
+      loadMoreNotifs,
+      notifLoadingMore
     }}>
       {children}
     </SocketContext.Provider>

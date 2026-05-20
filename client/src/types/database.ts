@@ -5,6 +5,7 @@ export interface User {
   avatarUrl: string | null;
   bio: string | null;
   createdAt: string;
+  hasPassword: boolean;
 }
 
 export interface Post {

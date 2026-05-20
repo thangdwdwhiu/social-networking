@@ -83,11 +83,26 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
         await friendshipsService.removeFriendOrDecline(userId);
         setProfile({ ...profile, friendshipStatus: "none" });
         toast.info("Đã hủy yêu cầu kết bạn");
+      } else if (profile.friendshipStatus === "received") {
+        await friendshipsService.removeFriendOrDecline(userId);
+        setProfile({ ...profile, friendshipStatus: "none" });
+        toast.info("Đã từ chối lời mời kết bạn");
       } else if (profile.friendshipStatus === "accepted" || profile.friendshipStatus === "friends") {
         await friendshipsService.removeFriendOrDecline(userId);
         setProfile({ ...profile, friendshipStatus: "none" });
         toast.info("Đã hủy kết bạn");
       }
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Có lỗi xảy ra"));
+    }
+  };
+
+  const handleAcceptRequest = async () => {
+    if (!profile) return;
+    try {
+      await friendshipsService.acceptRequest(userId);
+      setProfile({ ...profile, friendshipStatus: "accepted" });
+      toast.success("Đã chấp nhận lời mời kết bạn");
     } catch (error) {
       toast.error(getErrorMessage(error, "Có lỗi xảy ra"));
     }
@@ -121,7 +136,8 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
       <ProfileHeader 
         profile={profile} 
         currentUser={currentUser} 
-        onFriendAction={handleFriendAction} 
+        onFriendAction={handleFriendAction}
+        onAcceptRequest={handleAcceptRequest}
       />
 
       <div className="row">

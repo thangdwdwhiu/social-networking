@@ -8,7 +8,8 @@ export const mockUsers: User[] = [
   
     avatarUrl: "https://ui-avatars.com/api/?name=Thắng+Đào&background=0D8ABC&color=fff",
     bio: "Sinh viên IT",
-    createdAt: "2026-05-12T08:00:00Z"
+    createdAt: "2026-05-12T08:00:00Z",
+    hasPassword: true
   },
   {
     id: 2,
@@ -17,7 +18,8 @@ export const mockUsers: User[] = [
   
     avatarUrl: "https://ui-avatars.com/api/?name=Nguyễn+A&background=random",
     bio: null,
-    createdAt: "2026-05-10T08:00:00Z"
+    createdAt: "2026-05-10T08:00:00Z",
+    hasPassword: true
   }
 ];
 

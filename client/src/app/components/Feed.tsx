@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef, useCallback } from "react";
 import styles from "@/app/page.module.css";
 import CreatePost from "@/app/components/CreatePost";
 import PostItem from "@/app/components/PostItem";
@@ -13,13 +13,14 @@ import getImageUrl from "@/util/getImageUrl";
 import { formatLastSeen } from "@/util/formatLastSeen";
 import { toast } from "react-toastify";
 
-interface FeedProps {
-  initialPosts: PostResponse[];
-}
+const PAGE_SIZE = 10;
 
-export default function Feed({ initialPosts }: FeedProps) {
-  const [posts, setPosts] = useState<PostResponse[]>(initialPosts);
-  const [isLoading, setIsLoading] = useState(initialPosts.length === 0);
+export default function Feed() {
+  const [posts, setPosts] = useState<PostResponse[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
   const [friends, setFriends] = useState<FriendItem[]>([]);
   const [suggestions, setSuggestions] = useState<SuggestionItem[]>([]);
   const [showAllOnline, setShowAllOnline] = useState(false);
@@ -27,22 +28,37 @@ export default function Feed({ initialPosts }: FeedProps) {
   const [sendingIds, setSendingIds] = useState<Set<number>>(new Set());
   const { userStatuses } = useSocket();
   const navigate = useRouter();
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+
+  const loadPage = useCallback(async (pageNum: number) => {
+    const result = await Promise.all([
+      postService.getFeedPosts(pageNum, PAGE_SIZE),
+      ...(pageNum === 1
+        ? [friendshipsService.getFriends(), friendshipsService.getSuggestions()]
+        : []),
+    ] as const);
+
+    const feedData = result[0];
+
+    if (pageNum === 1) {
+      const [, frs, sugs] = result as [typeof feedData, FriendItem[], SuggestionItem[]];
+      setFriends(frs || []);
+      setSuggestions(sugs || []);
+      setPosts(feedData.posts);
+    } else {
+      setPosts((prev) => [...prev, ...feedData.posts]);
+    }
+
+    setHasMore(feedData.hasMore);
+    setPage(pageNum);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
 
     const load = async () => {
       try {
-        const [data, frs, sugs] = await Promise.all([
-          postService.getAllPosts(),
-          friendshipsService.getFriends(),
-          friendshipsService.getSuggestions(),
-        ]);
-        if (!cancelled) {
-          setPosts(data);
-          setFriends(frs || []);
-          setSuggestions(sugs || []);
-        }
+        await loadPage(1);
       } catch (error) {
         console.error("Error loading data:", error);
       } finally {
@@ -52,7 +68,38 @@ export default function Feed({ initialPosts }: FeedProps) {
 
     load();
     return () => { cancelled = true; };
-  }, []);
+  }, [loadPage]);
+
+  const loadMorePosts = useCallback(async () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      await loadPage(page + 1);
+    } catch (error) {
+      console.error("Error loading more posts:", error);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore, hasMore, page, loadPage]);
+
+  useEffect(() => {
+    if (!hasMore || isLoading) return;
+
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          loadMorePosts();
+        }
+      },
+      { rootMargin: "200px" }
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, isLoading, loadMorePosts]);
 
   const handlePostCreated = (newPost: PostResponse) => {
     setPosts((prev) => [newPost, ...prev]);
@@ -170,6 +217,20 @@ export default function Feed({ initialPosts }: FeedProps) {
                 onPostUpdated={handlePostUpdated}
               />
             ))}
+
+            {loadingMore && (
+              <div className="text-center py-4">
+                <div className="spinner-border text-primary" role="status" />
+              </div>
+            )}
+
+            {hasMore && !loadingMore && <div ref={sentinelRef} style={{ height: 1 }} />}
+
+            {!hasMore && posts.length > 0 && (
+              <div className="text-center py-4 text-muted">
+                <i className="bi bi-check-lg me-1"></i>Đã xem toàn bộ bài viết
+              </div>
+            )}
           </div>
 
           <div className="col-lg-3 d-none d-lg-block">

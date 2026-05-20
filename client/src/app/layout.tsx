@@ -27,6 +27,10 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "social networking",
   description: "ứng dụng xã hội mini",
+  icons: {
+    icon: "/logo.png",
+  },
+
 };
 
 export default function RootLayout({

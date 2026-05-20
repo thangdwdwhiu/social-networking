@@ -11,8 +11,14 @@ interface ProfileFriendsProps {
 }
 
 export default function ProfileFriends({ friends }: ProfileFriendsProps) {
-  const [showAllFriends, setShowAllFriends] = useState(false);
+  const [searchText, setSearchText] = useState("");
   const navigate = useRouter();
+
+  const hasMany = friends.length > 6;
+  const filtered = searchText
+    ? friends.filter(f => f.fullName.toLowerCase().includes(searchText.toLowerCase()))
+    : [];
+  const displayFriends = searchText ? filtered : friends.slice(0, 6);
 
   return (
     <div className={styles.friendsCard}>
@@ -21,13 +27,33 @@ export default function ProfileFriends({ friends }: ProfileFriendsProps) {
         <span className={styles.friendsCount}>{friends.length} người bạn</span>
       </div>
 
+      {hasMany && (
+        <div className="input-group input-group-sm mb-3">
+          <span className="input-group-text bg-white border-end-0">
+            <i className="bi bi-search text-muted"></i>
+          </span>
+          <input
+            type="text"
+            className="form-control border-start-0"
+            placeholder="Tìm bạn bè..."
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+          />
+          {searchText && (
+            <button className="btn btn-outline-secondary border-start-0" onClick={() => setSearchText("")}>
+              <i className="bi bi-x"></i>
+            </button>
+          )}
+        </div>
+      )}
+
       {friends.length > 0 ? (
-        <>
-          <div className={styles.friendGrid}>
-            {(showAllFriends ? friends : friends.slice(0, 6)).map((friend) => (
+        <div className={styles.friendGrid}>
+          {displayFriends.length > 0 ? (
+            displayFriends.map((friend) => (
               <div
                 key={friend.id}
-                className={styles.friendItem} // Lưu ý class này theo CSS cũ của bạn
+                className={styles.friendItem}
                 onClick={() => navigate.push(`/profile/${friend.id}`)}
                 style={{ cursor: "pointer" }}
               >
@@ -42,27 +68,17 @@ export default function ProfileFriends({ friends }: ProfileFriendsProps) {
                     className={styles.friendAvatar}
                   />
                 </div>
-                <span title={friend.fullName} className={styles.friendName}>{friend.fullName}</span>
+                <span title={friend.fullName} className={styles.friendName}>
+                  {friend.fullName}
+                </span>
               </div>
-            ))}
-          </div>
-          {!showAllFriends && friends.length > 6 && (
-            <button
-              className={`btn btn-light ${styles.seeAllBtn}`}
-              onClick={() => setShowAllFriends(true)}
-            >
-              Xem tất cả bạn bè
-            </button>
+            ))
+          ) : (
+            <div className="text-center text-muted py-3 w-100">
+              <p className="mb-0">Không tìm thấy bạn bè phù hợp</p>
+            </div>
           )}
-          {showAllFriends && friends.length > 6 && (
-            <button
-              className={`btn btn-light ${styles.seeAllBtn}`}
-              onClick={() => setShowAllFriends(false)}
-            >
-              Ẩn bớt
-            </button>
-          )}
-        </>
+        </div>
       ) : (
         <div className="text-center text-muted py-3">
           <p className="mb-0">Chưa có bạn bè</p>

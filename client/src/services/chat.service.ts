@@ -6,8 +6,13 @@ export interface ChatGroup {
   isPrivate: boolean;
   avatarUrl: string | null;
   latestMessage?: string;
+  latestMessageAt?: string;
+  latestMessageSenderId?: number;
+  latestMessageSender?: string;
   otherUserId?: number;
   lastSeen?: string | null;
+  unreadCount?: number;
+  pinned?: boolean;
 }
 
 export interface ChatMessage {
@@ -20,6 +25,26 @@ export interface ChatMessage {
     fullName: string;
     avatarUrl: string | null;
   };
+}
+
+export interface MessagePageResponse {
+  messages: ChatMessage[];
+  hasMore: boolean;
+}
+
+export interface GroupMember {
+  id: number;
+  fullName: string;
+  avatarUrl: string | null;
+  isOnline: boolean;
+  role: string;
+}
+
+export interface ChatThemeResponse {
+  id: number;
+  groupId: number;
+  type: string;
+  value: string;
 }
 
 export interface UpdateChatGroupNameResponse {
@@ -36,8 +61,8 @@ class ChatService {
     });
   }
 
-  async getMessages(groupId: number): Promise<ChatMessage[]> {
-    return api<ChatMessage[]>(`/chat-groups/${groupId}/messages`, {
+  async getMessages(groupId: number, page: number = 1, size: number = 30): Promise<MessagePageResponse> {
+    return api<MessagePageResponse>(`/chat-groups/${groupId}/messages?page=${page}&size=${size}`, {
       credentials: "include",
     });
   }
@@ -58,12 +83,75 @@ class ChatService {
     });
   }
 
-  // Dự đoán API gửi tin nhắn (dựa trên convention REST)
+  async markAsRead(groupId: number): Promise<void> {
+    await api(`/chat-groups/${groupId}/read`, {
+      method: "POST",
+      credentials: "include",
+    });
+  }
+
+  async addGroupMembers(groupId: number, memberIds: number[]): Promise<void> {
+    await api(`/chat-groups/${groupId}/members`, {
+      method: "POST",
+      credentials: "include",
+      body: JSON.stringify({ memberIds }),
+    });
+  }
+
+  async getGroupMembers(groupId: number): Promise<GroupMember[]> {
+    return api<GroupMember[]>(`/chat-groups/${groupId}/members`, {
+      credentials: "include",
+    });
+  }
+
+  async deleteGroup(groupId: number): Promise<void> {
+    await api(`/chat-groups/${groupId}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+  }
+
   async sendMessage(groupId: number, content: string): Promise<ChatMessage> {
     return api<ChatMessage>(`/chat-groups/${groupId}/messages`, {
       method: "POST",
       credentials: "include",
       body: JSON.stringify({ content }),
+    });
+  }
+
+  async togglePin(groupId: number): Promise<{ success: boolean; pinned: boolean }> {
+    return api<{ success: boolean; pinned: boolean }>(`/chat-groups/${groupId}/pin`, {
+      method: "POST",
+      credentials: "include",
+    });
+  }
+
+  async getChatTheme(groupId: number): Promise<ChatThemeResponse | null> {
+    return api<ChatThemeResponse | null>(`/chat-theme/${groupId}`, {
+      credentials: "include",
+    });
+  }
+
+  async setChatColorTheme(groupId: number, value: string): Promise<ChatThemeResponse> {
+    return api<ChatThemeResponse>(`/chat-theme/${groupId}`, {
+      method: "PUT",
+      credentials: "include",
+      body: JSON.stringify({ type: "COLOR", value }),
+    });
+  }
+
+  async setChatImageTheme(groupId: number, formData: FormData): Promise<ChatThemeResponse> {
+    return api<ChatThemeResponse>(`/chat-theme/${groupId}/image`, {
+      method: "PUT",
+      credentials: "include",
+      body: formData,
+    });
+  }
+
+  async deleteChatTheme(groupId: number): Promise<void> {
+    await api(`/chat-theme/${groupId}`, {
+      method: "DELETE",
+      credentials: "include",
     });
   }
 }

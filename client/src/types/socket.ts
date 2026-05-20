@@ -30,6 +30,7 @@ export interface GroupMessageData {
   groupId: number;
   content: string;
   createdAt: string;
+  unreadCount?: number;
   sender: {
     id: number;
     fullName: string;
@@ -46,10 +47,14 @@ export interface SocketContextType {
   unreadChatCount: number;
   pendingChatMessages: GroupMessageData[];
   chatRefreshTrigger: number;
+  themeChangedTrigger: number;
   userStatuses: Record<number, boolean>;
   emitEvent: (type: string, payload: Partial<SocketEvent>) => void;
   resetNotifCount: () => Promise<void>;
   resetChatCount: () => void;
   setNotifications: React.Dispatch<React.SetStateAction<Notification[]>>;
   clearPendingChatMessages: () => void;
+  hasMoreNotifs: boolean;
+  loadMoreNotifs: () => Promise<void>;
+  notifLoadingMore: boolean;
 }
