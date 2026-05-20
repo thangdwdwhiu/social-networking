@@ -139,6 +139,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
         } else if ('type' in incomingData && (incomingData.type === 'CHAT_MSG' || incomingData.type === 'chatMessage')) {
           if (incomingData.type === 'chatMessage' && incomingData.data) {
             const msg = incomingData.data as GroupMessageData;
+            msg.unreadCount = incomingData.unreadCount as number;
             setPendingChatMessages((prev) => prev.some(m => m.id === msg.id) ? prev : [...prev, msg]);
           } else {
             const socketMsg: SocketEvent = {

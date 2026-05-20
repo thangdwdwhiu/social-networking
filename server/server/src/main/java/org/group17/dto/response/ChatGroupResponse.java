@@ -18,5 +18,6 @@ public class ChatGroupResponse {
     private String latestMessage;
     private Long otherUserId;
     private String lastSeen;
+    private long unreadCount;
 
 }

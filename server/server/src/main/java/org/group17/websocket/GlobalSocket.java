@@ -21,6 +21,7 @@ import org.group17.entity.Message;
 import org.group17.entity.User;
 import org.group17.security.AuthenticatedSession;
 import org.group17.security.CurrentUser;
+import org.group17.service.ChatGroupService;
 import org.group17.service.NotificationService;
 import org.group17.service.UserService;
 import org.jboss.logging.Logger;
@@ -28,6 +29,7 @@ import org.jboss.logging.Logger;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -56,6 +58,9 @@ public class GlobalSocket {
 
     @Inject
     NotificationService notificationService;
+
+    @Inject
+    ChatGroupService chatGroupService;
 
     @Inject
     UserTransaction userTransaction;
@@ -222,13 +227,20 @@ public class GlobalSocket {
                         .build())
                 .build();
 
-        String jsonResponse = objectMapper.writeValueAsString(Map.of("type", "chatMessage", "data", response));
-
         List<Long> memberIds = group.getMembers().stream()
                 .map(m -> m.getUser().getId())
                 .collect(Collectors.toList());
 
-        broadcastToUsers(memberIds, jsonResponse);
+        Long senderId = sender.getId();
+        for (Long memberId : memberIds) {
+            long unread = memberId.equals(senderId) ? 0 : chatGroupService.countUnread(response.getGroupId(), memberId);
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("type", "chatMessage");
+            payload.put("data", response);
+            payload.put("unreadCount", unread);
+            String jsonPerUser = objectMapper.writeValueAsString(payload);
+            connectionRegistry.sendToUser(memberId, jsonPerUser);
+        }
     }
 
     private void handleFriendRequest(SocketEvent incomingEvent, WebSocketConnection connection, User sender) throws Exception {

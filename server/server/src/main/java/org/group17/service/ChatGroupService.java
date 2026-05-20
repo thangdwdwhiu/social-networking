@@ -23,8 +23,10 @@ import org.group17.repository.UserRepository;
 import org.group17.websocket.ConnectionRegistry;
 import org.jboss.logging.Logger;
 
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -72,6 +74,7 @@ public class ChatGroupService {
                             .latestMessage(latestMessages.get(group.getId()))
                             .otherUserId(resolveOtherUserId(group, userId))
                             .lastSeen(resolveLastSeen(group, userId))
+                            .unreadCount(countUnread(group.getId(), userId))
                             .build();
                 })
                 .toList();
@@ -218,6 +221,21 @@ public class ChatGroupService {
     }
 
     @Transactional
+    public void markAsRead(Long groupId, Long userId) {
+        GroupMember member = groupMemberRepository.findByGroupIdAndUserId(groupId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "You are not a member of this group"));
+        member.setLastReadAt(LocalDateTime.now(ZoneOffset.UTC));
+    }
+
+    public long countUnread(Long groupId, Long userId) {
+        GroupMember member = groupMemberRepository.findByGroupIdAndUserId(groupId, userId).orElse(null);
+        if (member == null || member.getLastReadAt() == null) {
+            return messageRepository.count("group.id = ?1", groupId);
+        }
+        return messageRepository.count("group.id = ?1 AND createdAt > ?2", groupId, member.getLastReadAt());
+    }
+
+    @Transactional
     public GroupMessageResponse sendMessage(Long groupId, Long userId, ChatMessageRequest request) {
         if (request.getContent() == null || request.getContent().isBlank()) {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Content is required");
@@ -247,7 +265,7 @@ public class ChatGroupService {
                 .toList();
 
         GroupMessageResponse response = mapToGroupMessage(msg);
-        broadcastMessage(memberIds, response);
+        broadcastMessage(memberIds, response, userId);
 
         return response;
     }
@@ -328,10 +346,17 @@ public class ChatGroupService {
         return value.atOffset(ZoneOffset.UTC);
     }
 
-    private void broadcastMessage(List<Long> memberIds, GroupMessageResponse response) {
+    private void broadcastMessage(List<Long> memberIds, GroupMessageResponse response, Long senderId) {
         try {
-            String json = objectMapper.writeValueAsString(Map.of("type", "chatMessage", "data", response));
-            connectionRegistry.broadcastToUsers(memberIds, json);
+            for (Long memberId : memberIds) {
+                long unread = memberId.equals(senderId) ? 0 : countUnread(response.getGroupId(), memberId);
+                Map<String, Object> payload = new HashMap<>();
+                payload.put("type", "chatMessage");
+                payload.put("data", response);
+                payload.put("unreadCount", unread);
+                String json = objectMapper.writeValueAsString(payload);
+                connectionRegistry.sendToUser(memberId, json);
+            }
         } catch (Exception e) {
             LOG.error("Failed to broadcast chat message", e);
         }

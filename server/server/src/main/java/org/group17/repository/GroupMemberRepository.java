@@ -27,6 +27,10 @@ public class GroupMemberRepository implements PanacheRepository<GroupMember> {
         return find("group.id = ?1 AND user.id = ?2", groupId, userId).count() > 0;
     }
 
+    public Optional<GroupMember> findByGroupIdAndUserId(Long groupId, Long userId) {
+        return find("group.id = ?1 AND user.id = ?2", groupId, userId).firstResultOptional();
+    }
+
     public Optional<Long> findExistingPrivateChatId(Long userId1, Long userId2) {
         return getEntityManager()
                 .createQuery("""

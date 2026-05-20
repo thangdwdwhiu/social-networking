@@ -8,6 +8,7 @@ export interface ChatGroup {
   latestMessage?: string;
   otherUserId?: number;
   lastSeen?: string | null;
+  unreadCount?: number;
 }
 
 export interface ChatMessage {
@@ -55,6 +56,13 @@ class ChatService {
       method: "PATCH",
       credentials: "include",
       body: JSON.stringify({ name }),
+    });
+  }
+
+  async markAsRead(groupId: number): Promise<void> {
+    await api(`/chat-groups/${groupId}/read`, {
+      method: "POST",
+      credentials: "include",
     });
   }
 

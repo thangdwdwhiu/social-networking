@@ -10,6 +10,7 @@ import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import java.util.Map;
 import org.group17.dto.request.ChatMessageRequest;
 import org.group17.dto.request.CreateChatGroupRequest;
 import org.group17.dto.request.UpdateChatGroupNameRequest;
@@ -59,6 +60,14 @@ public class ChatGroupController {
     @Authenticated
     public Response updateGroupName(@PathParam("groupId") Long groupId, UpdateChatGroupNameRequest request) {
         return Response.ok(chatGroupService.updateGroupName(groupId, currentUser.getUserId(), request)).build();
+    }
+
+    @POST
+    @Path("/{groupId}/read")
+    @Authenticated
+    public Response markAsRead(@PathParam("groupId") Long groupId) {
+        chatGroupService.markAsRead(groupId, currentUser.getUserId());
+        return Response.ok(Map.of("success", true)).build();
     }
 
 }

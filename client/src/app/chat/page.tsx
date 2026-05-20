@@ -53,7 +53,11 @@ export default function ChatPage() {
     if (pendingChatMessages.length === 0) return;
 
     pendingChatMessages.forEach(msg => {
-      setChatGroups((prev) => prev.map(g => g.id === msg.groupId ? { ...g, latestMessage: msg.content } : g));
+      setChatGroups((prev) => prev.map(g =>
+        g.id === msg.groupId
+          ? { ...g, latestMessage: msg.content, unreadCount: msg.unreadCount ?? g.unreadCount }
+          : g
+      ));
     });
 
     if (activeGroup) {
@@ -62,6 +66,11 @@ export default function ChatPage() {
         setMessages((prev) => {
           const newMsgs = relevant.filter(m => !prev.some(p => p.id === m.id));
           return newMsgs.length > 0 ? [...prev, ...newMsgs] : prev;
+        });
+        pendingChatMessages.forEach(msg => {
+          if (msg.groupId === activeGroup.id) {
+            handleMarkAsRead(msg.groupId);
+          }
         });
       }
     }
@@ -129,6 +138,11 @@ const handleRenameGroup = async (nextName: string) => {
     }
   };
 
+  const handleMarkAsRead = (groupId: number) => {
+    setChatGroups((prev) => prev.map(g => g.id === groupId ? { ...g, unreadCount: 0 } : g));
+    chatService.markAsRead(groupId).catch(console.error);
+  };
+
   const handleStartNewChat = async (friendId: number) => {
     try {
       const newGroup = await chatService.createChatGroup("", true, [friendId]);
@@ -157,7 +171,7 @@ const handleRenameGroup = async (nextName: string) => {
         loadingGroups={loadingGroups}
         friends={friends}
         isMobileSidebarOpen={isMobileSidebarOpen}
-        onSelectGroup={(g) => { setActiveGroup(g); setIsMobileSidebarOpen(false); }}
+        onSelectGroup={(g) => { setActiveGroup(g); setIsMobileSidebarOpen(false); handleMarkAsRead(g.id); }}
         onCreateGroup={handleCreateGroup}
         onStartNewChat={handleStartNewChat}
         onFetchFriends={fetchFriendsList}

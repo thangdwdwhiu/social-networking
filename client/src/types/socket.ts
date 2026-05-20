@@ -30,6 +30,7 @@ export interface GroupMessageData {
   groupId: number;
   content: string;
   createdAt: string;
+  unreadCount?: number;
   sender: {
     id: number;
     fullName: string;

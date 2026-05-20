@@ -28,4 +28,7 @@ public class GroupMember extends PanacheEntityBase {
     @CreationTimestamp
     @Column(name = "joined_at", updatable = false)
     private LocalDateTime joinedAt;
+
+    @Column(name = "last_read_at")
+    private LocalDateTime lastReadAt;
 }

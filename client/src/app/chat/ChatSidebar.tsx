@@ -204,7 +204,12 @@ export default function ChatSidebar({
                   )}
                 </div>
                 <div className={styles.chatInfo}>
-                  <h6 className={styles.chatName}>{group.name}</h6>
+                  <div className={styles.chatInfoTop}>
+                    <h6 className={styles.chatName}>{group.name}</h6>
+                    {group.unreadCount && group.unreadCount > 0 ? (
+                      <span className={styles.unreadBadge}>{group.unreadCount > 99 ? "99+" : group.unreadCount}</span>
+                    ) : null}
+                  </div>
                   <p className={styles.latestMessage}>{group.latestMessage || "Chưa có tin nhắn"}</p>
                 </div>
               </div>
