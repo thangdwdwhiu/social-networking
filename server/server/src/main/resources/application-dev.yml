@@ -13,7 +13,7 @@ quarkus:
   datasource:
     db-kind: postgresql
     username: ${DB_USER:postgres}
-    password: ${DB_PASS:07122005}
+    password: ${DB_PASS:123456}
     jdbc:
       url: ${DB_URL:jdbc:postgresql://localhost:5432/social_network?TimeZone=UTC}
 
@@ -46,14 +46,14 @@ quarkus:
       password: "mat-khau-ung-dung-gmail-cua-ban"
 
 cloudinary:
-  url: ${CLOUDINARY_URL}
+  url: ${CLOUDINARY_URL:dummy-cloudinary-url}
 
 app:
   cookie:
-    secure: false  # false = SameSite=Lax (cho dev localhost)
+    secure: false
   user:
-    default-avatar-url: ${DEFAULT_AVATAR_URL:https://symbols.vn/wp-content/uploads/2022/01/Hinh-Songoku-Luc-Nho-dang-yeu.jpg}
+    default-avatar-url: ${DEFAULT_AVATAR_URL:https://ui-avatars.com/api/?name=User}
   google:
-    client-id: ${GOOGLE_CLIENT_ID}
-    client-secret: ${GOOGLE_CLIENT_SECRET}
+    client-id: ${GOOGLE_CLIENT_ID:dummy-google-id}
+    client-secret: ${GOOGLE_CLIENT_SECRET:dummy-google-secret}
 

@@ -4,18 +4,17 @@ import { useState } from 'react';
 import { toast } from 'react-toastify';
 import styles from '../auth.module.css';
 import authService from '@/services/auth.service';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
-interface ForgotPasswordFormProps {
-  onBackToLogin: () => void;
-}
-
-export default function ForgotPasswordForm({ onBackToLogin }: ForgotPasswordFormProps) {
+export default function ForgotPasswordForm() {
+  const router = useRouter();
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  const [step, setStep] = useState<1 | 2>(1); // Step 1: Nhập Email, Step 2: Nhập OTP & Pass mới
+  const [step, setStep] = useState<1 | 2>(1);
   const [loading, setLoading] = useState(false);
 
   const handleRequestOtp = async (e: React.FormEvent) => {
@@ -24,8 +23,9 @@ export default function ForgotPasswordForm({ onBackToLogin }: ForgotPasswordForm
     try {
       await authService.forgotPassword(email);
       toast.success('Mã xác nhận đã được gửi đến email của bạn!');
-      setStep(2); // Chuyển sang bước 2
+      setStep(2);
     } catch (error: any) {
+      // Nếu là tài khoản Google, thông báo lỗi từ Backend sẽ hiện ở đây
       toast.error(`Lỗi: ${error.error || error.message || 'Không thể gửi email'}`);
     } finally {
       setLoading(false);
@@ -41,8 +41,8 @@ export default function ForgotPasswordForm({ onBackToLogin }: ForgotPasswordForm
     setLoading(true);
     try {
       await authService.resetPassword(email, otp, newPassword);
-      toast.success('Đổi mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới.');
-      onBackToLogin(); // Tự động quay về form Login
+      toast.success('Đổi mật khẩu thành công! Hãy đăng nhập lại.');
+      router.push('/auth'); // Chuyển hướng người dùng về trang đăng nhập
     } catch (error: any) {
       toast.error(`Lỗi: ${error.error || error.message || 'Xác thực thất bại'}`);
     } finally {
@@ -57,7 +57,7 @@ export default function ForgotPasswordForm({ onBackToLogin }: ForgotPasswordForm
       {step === 1 ? (
         <form onSubmit={handleRequestOtp}>
           <p className="text-muted text-center mb-4">
-            Vui lòng nhập địa chỉ email của bạn. Chúng tôi sẽ gửi một mã OTP gồm 6 chữ số để giúp bạn đặt lại mật khẩu.
+            Vui lòng nhập email của bạn. Chúng tôi sẽ gửi một mã OTP gồm 6 chữ số để đặt lại mật khẩu.
           </p>
           <div className={styles.formGroup}>
             <label htmlFor="email" className={styles.formLabel}>
@@ -72,7 +72,7 @@ export default function ForgotPasswordForm({ onBackToLogin }: ForgotPasswordForm
             />
           </div>
           <button type="submit" disabled={loading} className={`btn ${styles.btnPrimary} w-100 mt-3`}>
-            {loading ? 'Đang gửi...' : 'Gửi mã xác nhận'}
+            {loading ? 'Đang kiểm tra...' : 'Gửi mã xác nhận'}
           </button>
         </form>
       ) : (
@@ -103,6 +103,7 @@ export default function ForgotPasswordForm({ onBackToLogin }: ForgotPasswordForm
                 required
                 className={`form-control ${styles.formControl}`}
                 placeholder="Nhập mật khẩu mới..."
+                style={{ paddingRight: '40px' }}
               />
               <i
                 className={`bi ${showPassword ? 'bi-eye-slash' : 'bi-eye'}`}
@@ -119,9 +120,9 @@ export default function ForgotPasswordForm({ onBackToLogin }: ForgotPasswordForm
       )}
 
       <div className="text-center mt-4">
-        <button type="button" onClick={onBackToLogin} className="btn btn-link text-decoration-none text-muted" disabled={loading}>
+        <Link href="/auth" className="btn btn-link text-decoration-none text-muted">
           <i className="bi bi-arrow-left me-1"></i> Quay lại Đăng nhập
-        </button>
+        </Link>
       </div>
     </div>
   );

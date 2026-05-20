@@ -7,6 +7,7 @@ import authService from '@/services/auth.service';
 import { useAuth } from '@/context/AuthContext';
 import { getClientAuthCookieHeader } from '@/lib/authCookies';
 import { GoogleLogin } from '@react-oauth/google';
+import Link from 'next/link'; // Đã thêm import Link
 
 interface LoginFormProps {
   onSwitchToRegister: () => void;
@@ -30,10 +31,10 @@ export default function LoginForm({ onSwitchToRegister }: LoginFormProps) {
         }),
         credentials: "include"
       });
-      
+
       const data = await res.json();
       if (!res.ok) throw new Error(data.error?.message || "Google Login failed");
-      
+
       localStorage.setItem("user", JSON.stringify(data.user));
       document.cookie = getClientAuthCookieHeader();
       setCurrentUser(data.user);
@@ -87,7 +88,7 @@ export default function LoginForm({ onSwitchToRegister }: LoginFormProps) {
           placeholder="Enter your email"
         />
       </div>
-      
+
       <div className={styles.formGroup}>
         <label htmlFor="password" className={styles.formLabel}>
           <i className="bi bi-lock me-2"></i>Password
@@ -116,12 +117,19 @@ export default function LoginForm({ onSwitchToRegister }: LoginFormProps) {
             }}
           ></i>
         </div>
+
+        {/* Đã thêm Nút Quên mật khẩu ở đây */}
+        <div className="text-end mt-2">
+          <Link href="/auth/forgot-password" className="text-decoration-none text-primary" style={{ fontSize: '0.875rem' }}>
+            Quên mật khẩu?
+          </Link>
+        </div>
       </div>
-      
+
       <button
         type="submit"
         disabled={loading}
-        className={`btn ${styles.btnPrimary} w-100`}
+        className={`btn ${styles.btnPrimary} w-100 mt-2`}
       >
         {loading ? (
           <>

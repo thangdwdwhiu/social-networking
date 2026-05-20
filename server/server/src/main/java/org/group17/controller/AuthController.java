@@ -100,22 +100,7 @@ public class AuthController {
                 .build();
     }
 
-    @POST
-    @Path("/verify-otp")
-    @Consumes(MediaType.APPLICATION_JSON)
-    public Response verifyOtp(Map<String, String> body) {
-        String email = body.get("email");
-        String otp = body.get("otp");
 
-        if (email == null || otp == null) {
-            return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(Map.of("error", "Email và mã OTP không được để trống"))
-                    .build();
-        }
-
-        userService.verifyOtp(email, otp);
-        return Response.ok(Map.of("success", true, "message", "Xác thực tài khoản thành công")).build();
-    }
     @POST
     @Path("/forgot-password")
     @Consumes(MediaType.APPLICATION_JSON)
