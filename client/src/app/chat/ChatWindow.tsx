@@ -20,7 +20,11 @@ interface ChatWindowProps {
   onRenameGroup: (newName: string) => Promise<void>;
   onOpenMobileSidebar: () => void;
   onLoadMoreMessages: () => Promise<void>;
+  onShowGroupInfo: () => void;
   scrollContainerRef: React.RefObject<HTMLDivElement | null>;
+  friends?: { id: number }[];
+  greeting?: string;
+  onClearGreeting?: () => void;
 }
 
 export default function ChatWindow({
@@ -34,11 +38,16 @@ export default function ChatWindow({
   onRenameGroup,
   onOpenMobileSidebar,
   onLoadMoreMessages,
-  scrollContainerRef
+  onShowGroupInfo,
+  scrollContainerRef,
+  friends = [],
+  greeting,
+  onClearGreeting
 }: ChatWindowProps) {
   const { userStatuses } = useSocket();
   const otherUserId = activeGroup.isPrivate ? activeGroup.otherUserId : null;
   const isOnline = otherUserId ? (userStatuses[otherUserId] ?? false) : false;
+  const isFriend = otherUserId ? friends.some(f => f.id === otherUserId) : false;
   const [messageText, setMessageText] = useState("");
   const [editingGroupName, setEditingGroupName] = useState("");
   const [isEditingGroupName, setIsEditingGroupName] = useState(false);
@@ -55,6 +64,13 @@ export default function ChatWindow({
     setIsEditingGroupName(false);
     setEditingGroupName(activeGroup.name);
   }, [activeGroup.id, activeGroup.name]);
+
+  useEffect(() => {
+    if (greeting) {
+      setMessageText(greeting);
+      onClearGreeting?.();
+    }
+  }, [greeting]);
 
   useEffect(() => {
     if (loadingMoreMessages || loadingMessages) return;
@@ -136,7 +152,7 @@ export default function ChatWindow({
             }} />
           )}
         </div>
-        <div className={styles.chatHeaderInfo}>
+        <div className={styles.chatHeaderInfo} style={{ cursor: "pointer" }} onClick={() => { if (!isEditingGroupName) onShowGroupInfo(); }}>
           {isEditingGroupName ? (
             <form className={styles.renameGroupForm} onSubmit={handleSaveName}>
               <input type="text" className={styles.renameGroupInput} value={editingGroupName} onChange={(e) => setEditingGroupName(e.target.value)} disabled={isSavingGroupName} autoFocus />
@@ -155,7 +171,7 @@ export default function ChatWindow({
                   ● {getStatusText(isOnline, activeGroup.lastSeen)}
                 </span>
               )}
-              <small className="text-muted">{activeGroup.isPrivate ? "(bạn bè)" : "(nhóm)"}</small>
+              <small className="text-muted">{activeGroup.isPrivate ? (isFriend ? "(bạn bè)" : "(người lạ)") : "(nhóm)"}</small>
               {!activeGroup.isPrivate && (
                 <button type="button" className={`btn btn-light btn-sm ${styles.renameGroupButton}`} onClick={() => setIsEditingGroupName(true)}>
                   <i className="bi bi-pencil-square"></i>

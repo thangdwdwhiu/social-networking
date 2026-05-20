@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useCallback } from "react";
 import styles from "./chat.module.css";
-import chatService, { ChatGroup, ChatMessage } from "@/services/chat.service";
+import chatService, { ChatGroup, ChatMessage, GroupMember } from "@/services/chat.service";
 import friendshipsService, { FriendItem } from "@/services/friendships.service";
 import { toast } from "react-toastify";
 import { useSocket } from "@/context/SocketContext";
@@ -10,8 +10,14 @@ import { useAuth } from "@/context/AuthContext";
 
 import ChatSidebar from "./ChatSidebar";
 import ChatWindow from "./ChatWindow";
+import GroupInfoPopup from "./GroupInfoPopup";
 
 const MESSAGE_PAGE_SIZE = 30;
+
+function getSearchParams() {
+  if (typeof window === "undefined") return new URLSearchParams();
+  return new URLSearchParams(window.location.search);
+}
 
 export default function ChatPage() {
   const { resetChatCount, pendingChatMessages, clearPendingChatMessages, chatRefreshTrigger } = useSocket();
@@ -26,10 +32,15 @@ export default function ChatPage() {
   const [messageHasMore, setMessageHasMore] = useState(true);
   const [friends, setFriends] = useState<FriendItem[]>([]);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [showGroupInfo, setShowGroupInfo] = useState<ChatGroup | null>(null);
+  const [groupMembers, setGroupMembers] = useState<GroupMember[]>([]);
+  const [loadingGroupMembers, setLoadingGroupMembers] = useState(false);
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const prevScrollHeightRef = useRef(0);
   const loadingMoreRef = useRef(false);
   const processedMsgIdsRef = useRef<Set<number>>(new Set());
+  const processedStartChat = useRef<number | null>(null);
+  const [greeting, setGreeting] = useState("");
 
   useEffect(() => {
     resetChatCount();
@@ -123,6 +134,43 @@ export default function ChatPage() {
     chatService.getChatGroups().then(setChatGroups).catch(console.error);
   }, [chatRefreshTrigger]);
 
+  useEffect(() => {
+    if (!currentUser || loadingGroups) return;
+
+    const params = getSearchParams();
+    const startChatStr = params.get("startChat");
+    if (!startChatStr) return;
+
+    const userId = Number(startChatStr);
+    if (isNaN(userId)) return;
+    if (processedStartChat.current === userId) return;
+
+    const existing = chatGroups.find(g => g.isPrivate && g.otherUserId === userId);
+
+    const handleGreet = (group: ChatGroup) => {
+      if (params.get("greet") === "1" && !group.latestMessage) {
+        const myName = currentUser.fullName || currentUser.email || "";
+        setGreeting(`chào mình là ${myName} 👋`);
+      }
+    };
+
+    if (existing) {
+      setActiveGroup(existing);
+      processedStartChat.current = userId;
+      handleGreet(existing);
+      return;
+    }
+
+    chatService.createChatGroup("", true, [userId])
+      .then((newGroup) => {
+        setChatGroups(prev => !prev.find(g => g.id === newGroup.id) ? [newGroup, ...prev] : prev);
+        setActiveGroup(newGroup);
+        processedStartChat.current = userId;
+        handleGreet(newGroup);
+      })
+      .catch(err => toast.error(err.message || "Lỗi tạo đoạn chat"));
+  }, [chatGroups, loadingGroups, currentUser]);
+
   const fetchFriendsList = async () => {
     try {
       const friendsList = await friendshipsService.getFriends();
@@ -179,6 +227,35 @@ const handleRenameGroup = async (nextName: string) => {
     chatService.markAsRead(groupId).catch(console.error);
   };
 
+  const handleTogglePin = async (groupId: number) => {
+    try {
+      const result = await chatService.togglePin(groupId);
+      setChatGroups((prev) =>
+        prev.map((g) =>
+          g.id === groupId ? { ...g, pinned: result.pinned } : g
+        )
+      );
+      setShowGroupInfo((prev) =>
+        prev?.id === groupId ? { ...prev, pinned: result.pinned } : prev
+      );
+    } catch (err: any) {
+      toast.error(err.message || "Lỗi ghim hội thoại");
+    }
+  };
+
+  const handleShowGroupInfo = async (group: ChatGroup) => {
+    setShowGroupInfo(group);
+    setLoadingGroupMembers(true);
+    try {
+      const members = await chatService.getGroupMembers(group.id);
+      setGroupMembers(members);
+    } catch (err: any) {
+      toast.error(err.message || "Lỗi tải thông tin nhóm");
+    } finally {
+      setLoadingGroupMembers(false);
+    }
+  };
+
   const handleStartNewChat = async (friendId: number) => {
     try {
       const newGroup = await chatService.createChatGroup("", true, [friendId]);
@@ -186,6 +263,32 @@ const handleRenameGroup = async (nextName: string) => {
       setActiveGroup(newGroup);
     } catch (error: any) {
       toast.error(error.message || "Lỗi tạo đoạn chat");
+    }
+  };
+
+  const clearGreeting = useCallback(() => setGreeting(""), []);
+
+  const handleAddMembers = async (groupId: number, memberIds: number[]) => {
+    try {
+      await chatService.addGroupMembers(groupId, memberIds);
+      const members = await chatService.getGroupMembers(groupId);
+      setGroupMembers(members);
+      toast.success("Đã thêm thành viên vào nhóm");
+    } catch (err: any) {
+      toast.error(err.message || "Lỗi thêm thành viên");
+    }
+  };
+
+  const handleDeleteGroup = async (groupId: number) => {
+    try {
+      await chatService.deleteGroup(groupId);
+      setChatGroups((prev) => prev.filter(g => g.id !== groupId));
+      if (activeGroup?.id === groupId) {
+        setActiveGroup(null);
+      }
+      toast.success("Đã xóa cuộc hội thoại");
+    } catch (error: any) {
+      toast.error(error.message || "Lỗi xóa cuộc hội thoại");
     }
   };
 
@@ -211,6 +314,8 @@ const handleRenameGroup = async (nextName: string) => {
         onCreateGroup={handleCreateGroup}
         onStartNewChat={handleStartNewChat}
         onFetchFriends={fetchFriendsList}
+        onDeleteGroup={handleDeleteGroup}
+        onShowGroupInfo={handleShowGroupInfo}
       />
 
       {activeGroup ? (
@@ -225,7 +330,11 @@ const handleRenameGroup = async (nextName: string) => {
           onRenameGroup={handleRenameGroup}
           onOpenMobileSidebar={() => setIsMobileSidebarOpen(true)}
           onLoadMoreMessages={handleLoadMoreMessages}
+          onShowGroupInfo={() => handleShowGroupInfo(activeGroup)}
           scrollContainerRef={scrollContainerRef}
+          friends={friends.map(f => ({ id: f.user.id }))}
+          greeting={greeting}
+          onClearGreeting={clearGreeting}
         />
       ) : (
         <div className={styles.emptyState}>
@@ -235,6 +344,21 @@ const handleRenameGroup = async (nextName: string) => {
           <i className="bi bi-chat-dots fs-1 mb-3 text-primary d-none d-md-block"></i>
           <h4>Chọn một đoạn chat để bắt đầu trò chuyện</h4>
         </div>
+      )}
+      {showGroupInfo && (
+        <GroupInfoPopup
+          group={showGroupInfo}
+          members={groupMembers}
+          friends={friends}
+          onClose={() => setShowGroupInfo(null)}
+          onFetchFriends={fetchFriendsList}
+          onAddMembers={handleAddMembers}
+          onTogglePin={handleTogglePin}
+          onLeaveGroup={async (groupId) => {
+            await handleDeleteGroup(groupId);
+            setShowGroupInfo(null);
+          }}
+        />
       )}
     </div>
   );

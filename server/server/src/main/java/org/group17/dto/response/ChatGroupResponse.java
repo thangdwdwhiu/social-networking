@@ -19,5 +19,6 @@ public class ChatGroupResponse {
     private Long otherUserId;
     private String lastSeen;
     private long unreadCount;
+    private boolean pinned;
 
 }

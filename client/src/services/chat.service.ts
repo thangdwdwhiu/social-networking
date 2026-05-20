@@ -9,6 +9,7 @@ export interface ChatGroup {
   otherUserId?: number;
   lastSeen?: string | null;
   unreadCount?: number;
+  pinned?: boolean;
 }
 
 export interface ChatMessage {
@@ -26,6 +27,14 @@ export interface ChatMessage {
 export interface MessagePageResponse {
   messages: ChatMessage[];
   hasMore: boolean;
+}
+
+export interface GroupMember {
+  id: number;
+  fullName: string;
+  avatarUrl: string | null;
+  isOnline: boolean;
+  role: string;
 }
 
 export interface UpdateChatGroupNameResponse {
@@ -71,12 +80,39 @@ class ChatService {
     });
   }
 
-  // Dự đoán API gửi tin nhắn (dựa trên convention REST)
+  async addGroupMembers(groupId: number, memberIds: number[]): Promise<void> {
+    await api(`/chat-groups/${groupId}/members`, {
+      method: "POST",
+      credentials: "include",
+      body: JSON.stringify({ memberIds }),
+    });
+  }
+
+  async getGroupMembers(groupId: number): Promise<GroupMember[]> {
+    return api<GroupMember[]>(`/chat-groups/${groupId}/members`, {
+      credentials: "include",
+    });
+  }
+
+  async deleteGroup(groupId: number): Promise<void> {
+    await api(`/chat-groups/${groupId}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+  }
+
   async sendMessage(groupId: number, content: string): Promise<ChatMessage> {
     return api<ChatMessage>(`/chat-groups/${groupId}/messages`, {
       method: "POST",
       credentials: "include",
       body: JSON.stringify({ content }),
+    });
+  }
+
+  async togglePin(groupId: number): Promise<{ success: boolean; pinned: boolean }> {
+    return api<{ success: boolean; pinned: boolean }>(`/chat-groups/${groupId}/pin`, {
+      method: "POST",
+      credentials: "include",
     });
   }
 }

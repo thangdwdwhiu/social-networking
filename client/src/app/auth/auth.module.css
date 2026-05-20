@@ -3,8 +3,16 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  background-color: #f8f9fa; /* Light gray background */
   padding: 1rem;
+  background: linear-gradient(-45deg, #f8f9fa, #e3f2fd, #e8eaf6, #f3e5f5);
+  background-size: 400% 400%;
+  animation: gradientShift 15s ease infinite;
+}
+
+@keyframes gradientShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
 }
 
 .authCard {
@@ -14,7 +22,9 @@
   padding: 2rem;
   width: 100%;
   max-width: 450px;
-  border: 1px solid #dee2e6; /* Light gray border */
+  border: 1px solid #dee2e6;
+  position: relative;
+  overflow: visible;
 }
 
 .authTitle {
@@ -112,4 +122,52 @@
 .switchLink:hover {
   text-decoration: underline;
   color: #495057; /* Darker gray */
+}
+
+/* ─────── Doraemon ─────── */
+
+.doraemonContainer {
+  position: absolute;
+  top: -70px;
+  left: -40px;
+  z-index: 10;
+  animation: doraemonFloat 3s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.doraemonSvg {
+  width: 140px;
+  height: auto;
+}
+
+@keyframes doraemonFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+.doraemonWaveArm {
+  transform-origin: 65px 140px;
+  animation: wave 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes wave {
+  0% { transform: rotate(-8deg); }
+  100% { transform: rotate(22deg); }
+}
+
+.doraemonEyes {
+  animation: blink 4.5s ease-in-out infinite;
+}
+
+@keyframes blink {
+  0%, 96%, 100% { transform: scaleY(1); }
+  97%, 98% { transform: scaleY(0.08); }
+}
+
+.doraemonSvg line,
+.doraemonSvg path,
+.doraemonSvg circle,
+.doraemonSvg ellipse,
+.doraemonSvg rect {
+  vector-effect: non-scaling-stroke;
 }

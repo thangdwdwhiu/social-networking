@@ -2,6 +2,7 @@ package org.group17.controller;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
@@ -11,6 +12,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.util.Map;
+import org.group17.dto.request.AddGroupMembersRequest;
 import org.group17.dto.request.ChatMessageRequest;
 import org.group17.dto.request.CreateChatGroupRequest;
 import org.group17.dto.request.UpdateChatGroupNameRequest;
@@ -66,12 +68,40 @@ public class ChatGroupController {
         return Response.ok(chatGroupService.updateGroupName(groupId, currentUser.getUserId(), request)).build();
     }
 
+    @GET
+    @Path("/{groupId}/members")
+    @Authenticated
+    public Response getGroupMembers(@PathParam("groupId") Long groupId) {
+        return Response.ok(chatGroupService.getGroupMembers(groupId, currentUser.getUserId())).build();
+    }
+
+    @POST
+    @Path("/{groupId}/members")
+    @Authenticated
+    public Response addMembers(@PathParam("groupId") Long groupId, AddGroupMembersRequest request) {
+        return Response.ok(chatGroupService.addMembers(groupId, currentUser.getUserId(), request.getMemberIds())).build();
+    }
+
     @POST
     @Path("/{groupId}/read")
     @Authenticated
     public Response markAsRead(@PathParam("groupId") Long groupId) {
         chatGroupService.markAsRead(groupId, currentUser.getUserId());
         return Response.ok(Map.of("success", true)).build();
+    }
+
+    @DELETE
+    @Path("/{groupId}")
+    @Authenticated
+    public Response deleteGroup(@PathParam("groupId") Long groupId) {
+        return Response.ok(chatGroupService.deleteGroup(groupId, currentUser.getUserId())).build();
+    }
+
+    @POST
+    @Path("/{groupId}/pin")
+    @Authenticated
+    public Response togglePin(@PathParam("groupId") Long groupId) {
+        return Response.ok(chatGroupService.togglePin(groupId, currentUser.getUserId())).build();
     }
 
 }
