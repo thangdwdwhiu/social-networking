@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import styles from "./chat.module.css";
 import chatService, { ChatGroup, ChatMessage, ChatThemeResponse, GroupMember } from "@/services/chat.service";
+import { dataSync } from "@/services/dataSync";
 import friendshipsService, { FriendItem } from "@/services/friendships.service";
 import { toast } from "react-toastify";
 import { useSocket } from "@/context/SocketContext";
@@ -20,7 +21,7 @@ function getSearchParams() {
 }
 
 export default function ChatPage() {
-  const { resetChatCount, pendingChatMessages, clearPendingChatMessages, chatRefreshTrigger, themeChangedTrigger } = useSocket();
+  const { resetChatCount, chatRefreshTrigger, themeChangedTrigger } = useSocket();
   const { currentUser } = useAuth();
   const [chatGroups, setChatGroups] = useState<ChatGroup[]>([]);
   const [activeGroup, setActiveGroup] = useState<ChatGroup | null>(null);
@@ -38,50 +39,96 @@ export default function ChatPage() {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const prevScrollHeightRef = useRef(0);
   const loadingMoreRef = useRef(false);
-  const processedMsgIdsRef = useRef<Set<number>>(new Set());
   const processedStartChat = useRef<number | null>(null);
   const sendingRef = useRef(false);
   const [greeting, setGreeting] = useState("");
   const [themeMap, setThemeMap] = useState<Record<number, ChatThemeResponse>>({});
 
+  // === INIT: reset chat count on mount ===
   useEffect(() => {
     resetChatCount();
   }, [resetChatCount]);
 
+  // === SUBSCRIBE TO DATASYNC ===
+
   useEffect(() => {
-    chatService.getChatGroups()
-      .then(setChatGroups)
-      .catch((err) => toast.error(err.message || "Lỗi tải danh sách nhóm chat"))
-      .finally(() => setLoadingGroups(false));
-    fetchFriendsList();
+    const unsub = dataSync.subscribeChatGroups(setChatGroups);
+    return unsub;
   }, []);
+
+  const messagesSubscribedRef = useRef(false);
+
+  useEffect(() => {
+    if (!activeGroup) {
+      setMessages([]);
+      messagesSubscribedRef.current = false;
+      return;
+    }
+    messagesSubscribedRef.current = true;
+    const unsub = dataSync.subscribeMessages(activeGroup.id, (updatedMessages) => {
+      if (messagesSubscribedRef.current) {
+        setMessages(updatedMessages);
+      }
+    });
+    return () => {
+      messagesSubscribedRef.current = false;
+      unsub();
+    };
+  }, [activeGroup?.id]);
+
+  // === INITIAL LOAD: groups + friends ===
+
+  const fetchGroups = useCallback(async () => {
+    try {
+      const groups = await chatService.getChatGroups();
+      dataSync.setChatGroups(groups);
+      return groups;
+    } catch (err: any) {
+      toast.error(err.message || "Lỗi tải danh sách nhóm chat");
+      return null;
+    } finally {
+      setLoadingGroups(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchGroups();
+    fetchFriendsList();
+  }, [fetchGroups]);
+
+  // === LOAD MESSAGES (paginated) ===
 
   const loadMessages = async (groupId: number, page: number) => {
     const result = await chatService.getMessages(groupId, page, MESSAGE_PAGE_SIZE);
     const incoming = result.messages;
     if (page === 1) {
-      setMessages([...incoming].reverse());
+      dataSync.setMessages(groupId, [...incoming].reverse());
     } else {
-      setMessages((prev) => [...[...incoming].reverse(), ...prev]);
+      const existing = dataSync.getMessages(groupId);
+      const olderMsg = [...incoming].reverse();
+      const existingIds = new Set(existing.map(m => m.id));
+      const merged = [...olderMsg.filter(m => !existingIds.has(m.id)), ...existing];
+      dataSync.setMessages(groupId, merged);
     }
     setMessagePage(page);
     setMessageHasMore(result.hasMore);
   };
 
+  // === ON GROUP CHANGE: load messages ===
+
   useEffect(() => {
     if (activeGroup) {
+      dataSync.setMessages(activeGroup.id, []);
       setLoadingMessages(true);
-      setMessages([]);
       setMessagePage(1);
       setMessageHasMore(true);
-      processedMsgIdsRef.current = new Set();
       loadMessages(activeGroup.id, 1)
         .catch((err) => toast.error(err.message || "Lỗi tải tin nhắn"))
         .finally(() => setLoadingMessages(false));
-    } else {
-      setMessages([]);
     }
-  }, [activeGroup]);
+  }, [activeGroup?.id]);
+
+  // === LOAD MORE MESSAGES (pagination) ===
 
   const handleLoadMoreMessages = async () => {
     if (!activeGroup || loadingMoreRef.current || !messageHasMore) return;
@@ -98,6 +145,8 @@ export default function ChatPage() {
     }
   };
 
+  // === SCROLL HANDLER FOR PAGINATION ===
+
   useEffect(() => {
     if (loadingMoreMessages) return;
     if (prevScrollHeightRef.current > 0) {
@@ -109,6 +158,8 @@ export default function ChatPage() {
       prevScrollHeightRef.current = 0;
     }
   }, [messages, loadingMoreMessages]);
+
+  // === THEME ===
 
   useEffect(() => {
     if (!activeGroup) return;
@@ -125,34 +176,18 @@ export default function ChatPage() {
         }
       })
       .catch(console.error);
-  }, [activeGroup, themeChangedTrigger]);
+  }, [activeGroup?.id, themeChangedTrigger]);
+
+  // === REFRESH GROUPS ON WS TRIGGER ===
 
   useEffect(() => {
-    if (pendingChatMessages.length === 0) return;
-
-    const pending = [...pendingChatMessages];
-    clearPendingChatMessages();
-
+    if (chatRefreshTrigger === 0) return;
     chatService.getChatGroups()
-      .then(sorted => {
-        setChatGroups(sorted);
-        const relevant = pending.filter(m => m.groupId === activeGroup?.id && !processedMsgIdsRef.current.has(m.id));
-        if (relevant.length > 0) {
-          relevant.forEach(m => processedMsgIdsRef.current.add(m.id));
-          setMessages((prev) => {
-            const existingIds = new Set(prev.map(m => m.id));
-            const newOnes = relevant.filter(m => !existingIds.has(m.id));
-            return newOnes.length ? [...prev, ...newOnes] : prev;
-          });
-          handleMarkAsRead(activeGroup!.id);
-        }
-      })
+      .then(groups => dataSync.setChatGroups(groups))
       .catch(console.error);
-  }, [pendingChatMessages, activeGroup]);
-
-  useEffect(() => {
-    chatService.getChatGroups().then(setChatGroups).catch(console.error);
   }, [chatRefreshTrigger]);
+
+  // === START CHAT FROM URL PARAM ===
 
   useEffect(() => {
     if (!currentUser || loadingGroups) return;
@@ -165,7 +200,8 @@ export default function ChatPage() {
     if (isNaN(userId)) return;
     if (processedStartChat.current === userId) return;
 
-    const existing = chatGroups.find(g => g.isPrivate && g.otherUserId === userId);
+    const groups = dataSync.getChatGroups();
+    const existing = groups.find(g => g.isPrivate && g.otherUserId === userId);
 
     const handleGreet = (group: ChatGroup) => {
       if (params.get("greet") === "1" && !group.latestMessage) {
@@ -183,13 +219,13 @@ export default function ChatPage() {
 
     chatService.createChatGroup("", true, [userId])
       .then((newGroup) => {
-        setChatGroups(prev => !prev.find(g => g.id === newGroup.id) ? [newGroup, ...prev] : prev);
+        dataSync.setChatGroups([newGroup, ...dataSync.getChatGroups()]);
         setActiveGroup(newGroup);
         processedStartChat.current = userId;
         handleGreet(newGroup);
       })
       .catch(err => toast.error(err.message || "Lỗi tạo đoạn chat"));
-  }, [chatGroups, loadingGroups, currentUser]);
+  }, [currentUser, loadingGroups]);
 
   const fetchFriendsList = async () => {
     try {
@@ -200,27 +236,46 @@ export default function ChatPage() {
     }
   };
 
+  // === SEND MESSAGE (optimistic via DataSync) ===
+
   const handleSendMessage = async (text: string | null, imageFile?: File | null) => {
-    if (!activeGroup || sendingRef.current) return;
+    if (!activeGroup || sendingRef.current || !currentUser) return;
     sendingRef.current = true;
+
+    const tempId = dataSync.generateTempId();
+    const tempMsg: ChatMessage = {
+      id: tempId,
+      groupId: activeGroup.id,
+      content: text || null,
+      imageUrl: null,
+      createdAt: new Date().toISOString(),
+      sender: {
+        id: currentUser.id,
+        fullName: currentUser.fullName || currentUser.email || "",
+        avatarUrl: currentUser.avatarUrl || null,
+      },
+    };
+
+    dataSync.appendMessage(activeGroup.id, tempMsg);
+
     try {
-      const newMsg = await chatService.sendMessage(activeGroup.id, text, imageFile);
-      setMessages((prev) => prev.some(m => m.id === newMsg.id) ? prev : [...prev, newMsg]);
-      chatService.getChatGroups()
-        .then(sorted => setChatGroups(sorted))
-        .catch(console.error);
+      const realMsg = await chatService.sendMessage(activeGroup.id, text, imageFile);
+      dataSync.replaceTempMessage(activeGroup.id, tempId, realMsg);
+      dataSync.updateGroupLatestMessage(activeGroup.id, realMsg);
+    } catch {
+      dataSync.removeMessage(activeGroup.id, tempId);
     } finally {
       sendingRef.current = false;
     }
   };
 
-const handleRenameGroup = async (nextName: string) => {
+  const handleRenameGroup = async (nextName: string) => {
     if (!activeGroup) return;
     try {
       const updatedGroup = await chatService.updateChatGroupName(activeGroup.id, nextName);
 
-      setChatGroups((prevGroups) =>
-        prevGroups.map((g) =>
+      dataSync.setChatGroups(
+        dataSync.getChatGroups().map(g =>
           g.id === updatedGroup.id
             ? { ...g, name: updatedGroup.name, isPrivate: updatedGroup.isPrivate }
             : g
@@ -242,7 +297,11 @@ const handleRenameGroup = async (nextName: string) => {
     if (friendIds.length < 2) { toast.error("Cần chọn ít nhất 2 bạn bè"); return; }
     try {
       const newGroup = await chatService.createChatGroup(name, false, friendIds);
-      setChatGroups((prev) => !prev.find(g => g.id === newGroup.id) ? [newGroup, ...prev] : prev);
+      dataSync.setChatGroups(
+        dataSync.getChatGroups().some(g => g.id === newGroup.id)
+          ? dataSync.getChatGroups()
+          : [newGroup, ...dataSync.getChatGroups()]
+      );
       setActiveGroup(newGroup);
     } catch (error: any) {
       toast.error(error.message || "Lỗi tạo nhóm");
@@ -250,18 +309,15 @@ const handleRenameGroup = async (nextName: string) => {
   };
 
   const handleMarkAsRead = (groupId: number) => {
-    setChatGroups((prev) => prev.map(g => g.id === groupId ? { ...g, unreadCount: 0 } : g));
+    dataSync.resetUnread(groupId);
     chatService.markAsRead(groupId).catch(console.error);
-    chatService.getChatGroups()
-      .then(sorted => setChatGroups(sorted))
-      .catch(console.error);
   };
 
   const handleTogglePin = async (groupId: number) => {
     try {
       const result = await chatService.togglePin(groupId);
-      setChatGroups((prev) =>
-        prev.map((g) =>
+      dataSync.setChatGroups(
+        dataSync.getChatGroups().map(g =>
           g.id === groupId ? { ...g, pinned: result.pinned } : g
         )
       );
@@ -289,7 +345,11 @@ const handleRenameGroup = async (nextName: string) => {
   const handleStartNewChat = async (friendId: number) => {
     try {
       const newGroup = await chatService.createChatGroup("", true, [friendId]);
-      setChatGroups((prev) => !prev.find(g => g.id === newGroup.id) ? [newGroup, ...prev] : prev);
+      dataSync.setChatGroups(
+        dataSync.getChatGroups().some(g => g.id === newGroup.id)
+          ? dataSync.getChatGroups()
+          : [newGroup, ...dataSync.getChatGroups()]
+      );
       setActiveGroup(newGroup);
     } catch (error: any) {
       toast.error(error.message || "Lỗi tạo đoạn chat");
@@ -347,7 +407,7 @@ const handleRenameGroup = async (nextName: string) => {
   const handleDeleteGroup = async (groupId: number) => {
     try {
       await chatService.deleteGroup(groupId);
-      setChatGroups((prev) => prev.filter(g => g.id !== groupId));
+      dataSync.setChatGroups(dataSync.getChatGroups().filter(g => g.id !== groupId));
       if (activeGroup?.id === groupId) {
         setActiveGroup(null);
       }

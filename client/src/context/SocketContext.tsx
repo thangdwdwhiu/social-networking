@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { SocketEvent, SocketContextType, Notification, Actor, GroupMessageData } from '@/types/socket';
 import notificationService from '@/services/notification.service';
+import { dataSync } from '@/services/dataSync';
 import { toast } from 'react-toastify';
 import getTypeInfo from '@/util/getTypeInfo';
 import getImageUrl from '@/util/getImageUrl';
@@ -34,7 +35,6 @@ const SocketContext = createContext<SocketContextType>({
   notifications: [],
   unreadNotifCount: 0,
   unreadChatCount: 0,
-  pendingChatMessages: [],
   chatRefreshTrigger: 0,
   themeChangedTrigger: 0,
   userStatuses: {},
@@ -42,7 +42,6 @@ const SocketContext = createContext<SocketContextType>({
   resetNotifCount: () => Promise.resolve(),
   resetChatCount: () => { },
   setNotifications: () => { },
-  clearPendingChatMessages: () => {},
   hasMoreNotifs: false,
   loadMoreNotifs: () => Promise.resolve(),
   notifLoadingMore: false
@@ -52,7 +51,6 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   const [messages, setMessages] = useState<SocketEvent[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [unreadChatCount, setUnreadChatCount] = useState(0);
-  const [pendingChatMessages, setPendingChatMessages] = useState<GroupMessageData[]>([]);
   const [chatRefreshTrigger, setChatRefreshTrigger] = useState(0);
   const [themeChangedTrigger, setThemeChangedTrigger] = useState(0);
   const [userStatuses, setUserStatuses] = useState<Record<number, boolean>>({});
@@ -150,7 +148,13 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
           if (incomingData.type === 'chatMessage' && incomingData.data) {
             const msg = incomingData.data as GroupMessageData;
             msg.unreadCount = incomingData.unreadCount as number;
-            setPendingChatMessages((prev) => prev.some(m => m.id === msg.id) ? prev : [...prev, msg]);
+
+            dataSync.appendMessage(msg.groupId, msg as any);
+            dataSync.updateGroupLatestMessage(msg.groupId, msg as any);
+
+            if (!window.location.pathname.includes('/chat')) {
+              dataSync.incrementUnreadCount();
+            }
           } else {
             const socketMsg: SocketEvent = {
               type: incomingData.type as string,
@@ -312,10 +316,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
 
   const resetChatCount = () => {
     setUnreadChatCount(0);
-  };
-
-  const clearPendingChatMessages = () => {
-    setPendingChatMessages([]);
+    dataSync.resetUnreadCount();
   };
 
   const loadMoreNotifs = useCallback(async () => {
@@ -342,14 +343,12 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       setNotifications,
       unreadNotifCount,
       unreadChatCount,
-      pendingChatMessages,
       chatRefreshTrigger,
       themeChangedTrigger,
       userStatuses,
       emitEvent,
       resetNotifCount,
       resetChatCount,
-      clearPendingChatMessages,
       hasMoreNotifs,
       loadMoreNotifs,
       notifLoadingMore

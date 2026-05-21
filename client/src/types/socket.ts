@@ -46,7 +46,6 @@ export interface SocketContextType {
   notifications: Notification[];
   unreadNotifCount: number;
   unreadChatCount: number;
-  pendingChatMessages: GroupMessageData[];
   chatRefreshTrigger: number;
   themeChangedTrigger: number;
   userStatuses: Record<number, boolean>;
@@ -54,7 +53,6 @@ export interface SocketContextType {
   resetNotifCount: () => Promise<void>;
   resetChatCount: () => void;
   setNotifications: React.Dispatch<React.SetStateAction<Notification[]>>;
-  clearPendingChatMessages: () => void;
   hasMoreNotifs: boolean;
   loadMoreNotifs: () => Promise<void>;
   notifLoadingMore: boolean;
