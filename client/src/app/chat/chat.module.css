@@ -117,6 +117,7 @@
 .chatHeaderInfo {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
 }
 
 .chatTitleRow {
@@ -124,6 +125,7 @@
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
+  overflow: hidden;
 }
 
 .chatTitle {
@@ -131,6 +133,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 1.1rem;
+}
+
+@media (max-width: 576px) {
+  .chatTitle {
+    font-size: 0.95rem;
+  }
+  .chatHeader {
+    padding: 0.5rem 0.6rem;
+  }
 }
 
 .messagesArea {

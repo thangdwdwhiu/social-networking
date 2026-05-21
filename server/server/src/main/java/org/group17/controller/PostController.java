@@ -61,7 +61,8 @@ public class PostController {
         FeedPostResponse post = postService.createPost(
                 currentUser.getUserId(),
                 request.getContent(),
-                request.getImage()
+                request.getImage(),
+                request.getVideo()
         );
 
         return Response.ok(post).build();

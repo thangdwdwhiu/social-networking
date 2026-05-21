@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import styles from "@/app/page.module.css";
 import { PostResponse } from "@/types/database";
 import getImageUrl from "@/util/getImageUrl";
@@ -36,6 +36,12 @@ const getCreatedComment = (data: unknown): CommentItem | null => {
   return null;
 };
 
+const formatDuration = (seconds: number): string => {
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${s.toString().padStart(2, "0")}`;
+};
+
 export default function PostItem({
   postData,
   onPostDeleted,
@@ -56,6 +62,9 @@ export default function PostItem({
   const [deletingCommentId, setDeletingCommentId] = useState<number | null>(null);
   const [isPostDeleted, setIsPostDeleted] = useState(false);
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
+  const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [videoPlaying, setVideoPlaying] = useState(false);
 
   const isOwnPost = currentUser?.id === postData.author.id;
   const hasLiked = currentUser
@@ -282,6 +291,54 @@ export default function PostItem({
             alt="Post"
             className={styles.postImage}
             onClick={() => setIsImageModalOpen(true)}
+            style={{ cursor: "pointer" }}
+          />
+        )}
+        {postData.videoUrl && !videoPlaying && (
+          <div
+            className={styles.videoWrapper}
+            onClick={() => setVideoPlaying(true)}
+          >
+            <div className={styles.videoThumbnailContainer}>
+              {postData.videoThumbnail ? (
+                <img
+                  src={getImageUrl(postData.videoThumbnail)}
+                  alt="Video thumbnail"
+                  className={styles.postImage}
+                />
+              ) : (
+                <div
+                  className={styles.postImage}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    background: "#e9ecef",
+                    minHeight: 200,
+                  }}
+                >
+                  <i className="bi bi-film" style={{ fontSize: 48, color: "#adb5bd" }}></i>
+                </div>
+              )}
+              <div className={styles.videoPlayButton}>
+                <i className="bi bi-play-fill fs-1 text-white"></i>
+              </div>
+              {postData.videoDuration && (
+                <div className={styles.videoDuration}>
+                  {formatDuration(postData.videoDuration)}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+        {postData.videoUrl && videoPlaying && (
+          <video
+            ref={videoRef}
+            src={getImageUrl(postData.videoUrl)}
+            className={`${styles.postImage} ${styles.postVideo}`}
+            controls
+            preload="metadata"
+            onClick={() => setIsVideoModalOpen(true)}
             style={{ cursor: "pointer" }}
           />
         )}
@@ -533,6 +590,63 @@ export default function PostItem({
                 </button>
               </form>
             </div>
+          </div>
+        </div>
+      )}
+
+      {isVideoModalOpen && postData.videoUrl && (
+        <div
+          style={{
+            position: "fixed",
+            top: 0,
+            left: 0,
+            width: "100vw",
+            height: "100vh",
+            backgroundColor: "rgba(0, 0, 0, 0.95)",
+            zIndex: 1050,
+            display: "flex",
+            justifyContent: "center",
+            alignItems: "center",
+            padding: "20px",
+          }}
+          onClick={() => setIsVideoModalOpen(false)}
+        >
+          <div
+            style={{
+              position: "relative",
+              maxWidth: "90%",
+              maxHeight: "90%",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              style={{
+                position: "absolute",
+                top: "-40px",
+                right: "0",
+                background: "transparent",
+                border: "none",
+                color: "white",
+                fontSize: "30px",
+                cursor: "pointer",
+                padding: "0 10px",
+                zIndex: 1,
+              }}
+              onClick={() => setIsVideoModalOpen(false)}
+            >
+              <i className="bi bi-x"></i>
+            </button>
+            <video
+              src={getImageUrl(postData.videoUrl)}
+              className="w-100"
+              style={{
+                maxHeight: "calc(100vh - 100px)",
+                borderRadius: "8px",
+                boxShadow: "0 4px 12px rgba(0,0,0,0.5)",
+              }}
+              controls
+              autoPlay
+            />
           </div>
         </div>
       )}

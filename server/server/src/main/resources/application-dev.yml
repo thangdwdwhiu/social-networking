@@ -1,6 +1,8 @@
 quarkus:
   http:
     port: ${PORT:8080}
+    limits:
+      max-body-size: 100M
     cors:
       enabled: true
       origins: ${CORS_ORIGINS:http://localhost:3000}

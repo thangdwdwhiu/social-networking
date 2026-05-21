@@ -40,6 +40,17 @@ export interface GroupMessageData {
   };
 }
 
+export interface VideoCallPayload {
+  type: string;
+  targetId?: number;
+  content?: string;
+  senderName?: string;
+  avatarUrl?: string;
+  timestamp?: string;
+}
+
+export type VideoCallback = (data: Record<string, unknown>) => void;
+
 export interface SocketContextType {
   isConnected: boolean;
   messages: SocketEvent[];
@@ -56,4 +67,6 @@ export interface SocketContextType {
   hasMoreNotifs: boolean;
   loadMoreNotifs: () => Promise<void>;
   notifLoadingMore: boolean;
+  onVideoMessage: (cb: VideoCallback) => void;
+  removeVideoListener: () => void;
 }

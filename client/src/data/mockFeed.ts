@@ -29,6 +29,9 @@ export const mockPostResponses: PostResponse[] = [
     id: 101,
     content: "Đang code giao diện cho dự án Local Hub khu vực Nhổn. Anh em rảnh ra cổng trường ĐH Công Nghiệp làm cốc trà đá không nhỉ? ☕💻",
     imageUrl: null,
+    videoUrl: null,
+    videoThumbnail: null,
+    videoDuration: null,
     createdAt: "2026-05-12T10:30:00Z",
     author: {
       id: 1,
@@ -55,6 +58,9 @@ export const mockPostResponses: PostResponse[] = [
     id: 102,
     content: "Vừa fix xong cái bug RBAC ám ảnh suốt 2 ngày trời...",
     imageUrl: "https://images.unsplash.com/photo-1555066931-4365d14bab8c?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80",
+    videoUrl: null,
+    videoThumbnail: null,
+    videoDuration: null,
     createdAt: "2026-05-12T09:15:00Z",
     author: {
       id: 2,

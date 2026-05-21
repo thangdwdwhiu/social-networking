@@ -43,6 +43,9 @@ export interface PostResponse {
   id: number;
   content: string;
   imageUrl: string | null;
+  videoUrl: string | null;
+  videoThumbnail: string | null;
+  videoDuration: number | null;
   createdAt: string;
   author: {
     id: number;
@@ -60,6 +63,4 @@ export interface PostResponse {
       avatarUrl: string | null;
     }
   }[];
-  
-
 }

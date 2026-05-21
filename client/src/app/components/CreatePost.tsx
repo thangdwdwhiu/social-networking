@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import styles from "@/app/page.module.css";
 import getImageUrl from "@/util/getImageUrl";
 import { toast } from "react-toastify";
@@ -14,26 +14,56 @@ interface CreatePostProps {
   onPostCreated?: (newPost: PostResponse) => void;
 }
 
+const MAX_FILE_SIZE_MB = 50;
+
 export default function CreatePost({ onPostCreated }: CreatePostProps) {
   const { currentUser } = useAuth();
-  
-  // State để xử lý lỗi Hydration Mismatch
   const [isMounted, setIsMounted] = useState(false);
   const [content, setContent] = useState("");
-  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const navigate  = useRouter();
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const navigate = useRouter();
 
-  // Đánh dấu component đã render trên client
   useEffect(() => {
     setIsMounted(true);
   }, [currentUser]);
 
-  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setImageFile(file);
+  useEffect(() => {
+    if (!selectedFile) {
+      setPreviewUrl(null);
+      return;
     }
+    const url = URL.createObjectURL(selectedFile);
+    setPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedFile]);
+
+  const isVideo = (file: File) => file.type.startsWith("video/");
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
+      toast.error(`File không được vượt quá ${MAX_FILE_SIZE_MB}MB`);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+    if (isVideo(file) && !["video/mp4", "video/webm", "video/quicktime"].includes(file.type)) {
+      toast.error("Video chỉ hỗ trợ định dạng .mp4, .webm, .mov");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+      return;
+    }
+    setSelectedFile(file);
+    setUploadProgress(0);
+  };
+
+  const removeFile = () => {
+    setSelectedFile(null);
+    setUploadProgress(0);
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const handlePost = async () => {
@@ -41,43 +71,37 @@ export default function CreatePost({ onPostCreated }: CreatePostProps) {
       toast.error("Vui lòng nhập nội dung bài viết");
       return;
     }
-
     setIsLoading(true);
+    setUploadProgress(0);
 
     try {
       const formData = new FormData();
       formData.append("content", content);
-      
-      if (imageFile) {
-        formData.append("image", imageFile);
+      if (selectedFile) {
+        formData.append(isVideo(selectedFile) ? "video" : "image", selectedFile);
       }
 
-      const newPost = await postService.createPost(formData);
-      
+      const newPost = await postService.createPost(formData, (pct) => {
+        setUploadProgress(pct);
+      });
+
       toast.success("Đăng bài viết thành công!");
       playPostSound();
       setContent("");
-      setImageFile(null);
-      
-      // Gọi callback để cập nhật UI danh sách bài viết
+      setSelectedFile(null);
+      setUploadProgress(0);
       onPostCreated?.(newPost);
-      
-      // Reset input file an toàn
-      const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement;
-      if (fileInput) {
-        fileInput.value = "";
-      }
+      if (fileInputRef.current) fileInputRef.current.value = "";
     } catch (err: any) {
       toast.error(err?.message || "Có lỗi xảy ra khi đăng bài");
-      console.error(err);
     } finally {
       setIsLoading(false);
+      setUploadProgress(0);
     }
   };
 
-  // Tạo các biến an toàn để render UI, chỉ lấy dữ liệu User sau khi đã mount xong
-  const avatarSrc = isMounted && currentUser?.avatarUrl 
-    ? getImageUrl(currentUser.avatarUrl) 
+  const avatarSrc = isMounted && currentUser?.avatarUrl
+    ? getImageUrl(currentUser.avatarUrl)
     : "/avatar.jpg";
 
   const placeholderText = isMounted && currentUser?.fullName
@@ -93,7 +117,6 @@ export default function CreatePost({ onPostCreated }: CreatePostProps) {
           alt="Avatar"
           className={`${styles.avatar} me-2`}
         />
-
         <input
           type="text"
           className={`form-control ${styles.createInput}`}
@@ -105,18 +128,56 @@ export default function CreatePost({ onPostCreated }: CreatePostProps) {
         />
       </div>
 
-      {imageFile && (
+      {selectedFile && (
         <div className="mb-3">
           <div className="d-flex align-items-center justify-content-between p-2 bg-light rounded">
-            <small className="text-muted">📎 {imageFile.name}</small>
+            <div className="d-flex align-items-center gap-2 overflow-hidden">
+              {isVideo(selectedFile) ? (
+                <i className="bi bi-film text-primary fs-5"></i>
+              ) : (
+                <i className="bi bi-image text-success fs-5"></i>
+              )}
+              <small className="text-muted text-truncate">{selectedFile.name}</small>
+            </div>
             <button
-              className="btn btn-sm btn-link p-0"
-              onClick={() => setImageFile(null)}
+              className="btn btn-sm btn-link p-0 text-danger"
+              onClick={removeFile}
               disabled={isLoading}
             >
               ✕
             </button>
           </div>
+
+          {isVideo(selectedFile) && previewUrl && (
+            <div className="mt-2 position-relative" style={{ maxHeight: 200, borderRadius: 8, overflow: "hidden" }}>
+              <video
+                src={previewUrl}
+                className="w-100"
+                style={{ maxHeight: 200, objectFit: "cover" }}
+                controls
+              />
+            </div>
+          )}
+
+          {(uploadProgress > 0) && (
+            <div className="mt-2">
+              <div className="progress" style={{ height: 6, borderRadius: 3 }}>
+                <div
+                  className={`progress-bar${uploadProgress < 100 ? " progress-bar-striped progress-bar-animated" : ""}`}
+                  role="progressbar"
+                  style={{ width: `${uploadProgress}%` }}
+                  aria-valuenow={uploadProgress}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                />
+              </div>
+              <small className="text-muted mt-1 d-block text-center">
+                {uploadProgress < 100
+                  ? `Đang tải lên... ${Math.round(uploadProgress)}%`
+                  : "Đang xử lý..."}
+              </small>
+            </div>
+          )}
         </div>
       )}
 
@@ -127,9 +188,10 @@ export default function CreatePost({ onPostCreated }: CreatePostProps) {
           <i className="bi bi-images text-success fs-5 me-2"></i>
           Ảnh/Video
           <input
+            ref={fileInputRef}
             type="file"
-            accept="image/*"
-            onChange={handleImageSelect}
+            accept="image/*,video/mp4,video/webm,video/quicktime"
+            onChange={handleFileSelect}
             style={{ display: "none" }}
             disabled={isLoading}
           />
@@ -138,7 +200,7 @@ export default function CreatePost({ onPostCreated }: CreatePostProps) {
         <button
           onClick={handlePost}
           className={`btn w-50 ${styles.actionButton}`}
-          disabled={isLoading}
+          disabled={isLoading || !content.trim()}
         >
           <i className="bi bi-send-fill text-primary fs-5 me-2"></i>
           {isLoading ? "Đang đăng..." : "Đăng"}

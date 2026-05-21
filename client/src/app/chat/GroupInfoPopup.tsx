@@ -6,6 +6,7 @@ import { ChatGroup, GroupMember } from "@/services/chat.service";
 import { FriendItem } from "@/services/friendships.service";
 import getImageUrl from "@/util/getImageUrl";
 import { useRouter } from "next/navigation";
+import { useVideoCall } from "@/app/components/VideoCallProvider";
 
 interface GroupInfoPopupProps {
   group: ChatGroup;
@@ -36,6 +37,7 @@ export default function GroupInfoPopup({
   chatTheme, onSetColorTheme, onSetImageTheme, onDeleteTheme
 }: GroupInfoPopupProps) {
   const router = useRouter();
+  const { startCall, callState } = useVideoCall();
   const [searchText, setSearchText] = useState("");
   const [showAllMembers, setShowAllMembers] = useState(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
@@ -390,6 +392,15 @@ export default function GroupInfoPopup({
             </div>
           ) : (
             <div className="d-flex flex-column gap-2">
+              {group.isPrivate && (
+                <button
+                  className="btn btn-outline-primary w-100"
+                  onClick={() => startCall(group.otherUserId!, group.name, group.avatarUrl || "")}
+                  disabled={callState !== "idle"}
+                >
+                  <i className="bi bi-camera-video me-1"></i>Gọi video
+                </button>
+              )}
               <button
                 className={`btn w-100 ${group.pinned ? "btn-warning" : "btn-outline-warning"}`}
                 onClick={() => onTogglePin(group.id)}

@@ -46,12 +46,39 @@ class PostService {
       body: JSON.stringify({content})
     })
   }
-  async createPost(formData: FormData): Promise<PostResponse> {
-    return api<PostResponse>("/posts", {
-      method: "POST",
-      credentials: "include",
-      body: formData,
-    })
+  async createPost(formData: FormData, onProgress?: (pct: number) => void): Promise<PostResponse> {
+    if (!onProgress) {
+      return api<PostResponse>("/posts", {
+        method: "POST",
+        credentials: "include",
+        body: formData,
+      });
+    }
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${process.env.NEXT_PUBLIC_API_URL}/posts`);
+      xhr.withCredentials = true;
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) {
+          onProgress(Math.round((e.loaded / e.total) * 100));
+        }
+      };
+      xhr.onload = () => {
+        try {
+          const data = JSON.parse(xhr.responseText);
+          if (xhr.status >= 200 && xhr.status < 300) {
+            resolve(data);
+          } else {
+            reject(new Error(data?.message || "Upload failed"));
+          }
+        } catch {
+          const statusText = xhr.statusText || `HTTP ${xhr.status}`;
+          reject(new Error(statusText));
+        }
+      };
+      xhr.onerror = () => reject(new Error("Không thể kết nối tới máy chủ"));
+      xhr.send(formData);
+    });
   }
 
   async editPostContent(postId: number, content: string): Promise<EditPostResponse> {

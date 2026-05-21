@@ -16,4 +16,7 @@ public class CreatePostRequest {
 
     @RestForm("image")
     private FileUpload image;
+
+    @RestForm("video")
+    private FileUpload video;
 }

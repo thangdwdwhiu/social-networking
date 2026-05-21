@@ -48,6 +48,8 @@ public class PostService {
     private static final Logger LOG = Logger.getLogger(PostService.class);
     private static final String POST_CLOUDINARY_FOLDER = "social-network/posts";
     private static final Set<String> ALLOWED_POST_IMAGE_EXTENSIONS = Set.of("jpg", "jpeg", "png");
+    private static final Set<String> ALLOWED_POST_VIDEO_EXTENSIONS = Set.of("mp4", "webm", "mov");
+    private static final int MAX_VIDEO_SIZE_MB = 50;
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
     private static final double HN_GRAVITY = 1.8;
     private static final int TRENDING_LOOKBACK_DAYS = 7;
@@ -149,6 +151,9 @@ public class PostService {
                             .id(resp.getId())
                             .content(resp.getContent())
                             .imageUrl(resp.getImageUrl())
+                            .videoUrl(resp.getVideoUrl())
+                            .videoThumbnail(resp.getVideoThumbnail())
+                            .videoDuration(resp.getVideoDuration())
                             .createdAt(resp.getCreatedAt())
                             .author(resp.getAuthor())
                             .likes(resp.getLikes())
@@ -160,16 +165,29 @@ public class PostService {
     }
 
     @Transactional
-    public FeedPostResponse createPost(Long userId, String content, FileUpload image) {
+    public FeedPostResponse createPost(Long userId, String content, FileUpload image, FileUpload video) {
         Long authenticatedUserId = requireAuthenticatedUserId(userId);
         User user = findUserOrThrowInvalidSession(authenticatedUserId);
         String normalizedContent = normalizePostContent(content);
         String imageUrl = storePostImage(authenticatedUserId, image);
 
+        String videoUrl = null;
+        String videoThumbnail = null;
+        Double videoDuration = null;
+        if (hasVideo(video)) {
+            CloudinaryService.CloudinaryVideoResult result = storePostVideo(authenticatedUserId, video);
+            videoUrl = result.url();
+            videoThumbnail = result.thumbnailUrl();
+            videoDuration = result.duration();
+        }
+
         Post post = Post.builder()
                 .user(user)
                 .content(normalizedContent)
                 .imageUrl(imageUrl)
+                .videoUrl(videoUrl)
+                .videoThumbnail(videoThumbnail)
+                .videoDuration(videoDuration)
                 .build();
 
         postRepository.persist(post);
@@ -323,13 +341,20 @@ public class PostService {
         Post post = findPostOrThrow(postId);
         requirePostOwner(post, authenticatedUserId);
 
+        if (post.getImageUrl() != null) {
+            cloudinaryService.deleteAsset(post.getImageUrl());
+        }
+        if (post.getVideoUrl() != null) {
+            cloudinaryService.deleteAsset(post.getVideoUrl());
+        }
+
         likeRepository.deleteByPostId(postId);
         commentRepository.deleteByPostId(postId);
         postRepository.delete(post);
 
         return ActionMessageResponse.builder()
                 .success(true)
-                .message("\u0110\u00e3 x\u00f3a b\u00e0i vi\u1ebft th\u00e0nh c\u00f4ng")
+                .message("Đã xóa bài viết thành công")
                 .build();
     }
 
@@ -428,6 +453,38 @@ public class PostService {
                 && image.size() > 0;
     }
 
+    private CloudinaryService.CloudinaryVideoResult storePostVideo(Long userId, FileUpload video) {
+        String safeFileName = sanitizeFileName(video.fileName());
+        validatePostVideoExtension(safeFileName);
+
+        if (video.size() > MAX_VIDEO_SIZE_MB * 1024 * 1024L) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR,
+                    "Video cannot exceed " + MAX_VIDEO_SIZE_MB + "MB");
+        }
+
+        return cloudinaryService.uploadVideo(
+                video,
+                POST_CLOUDINARY_FOLDER,
+                "post-video-" + userId + "-" + UUID.randomUUID(),
+                safeFileName
+        );
+    }
+
+    private boolean hasVideo(FileUpload video) {
+        return video != null
+                && video.filePath() != null
+                && video.fileName() != null
+                && !video.fileName().isBlank()
+                && video.size() > 0;
+    }
+
+    private void validatePostVideoExtension(String fileName) {
+        String extension = extensionOf(fileName);
+        if (!ALLOWED_POST_VIDEO_EXTENSIONS.contains(extension)) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Video phải có dạng .mp4, .webm hoặc .mov");
+        }
+    }
+
     private void notifyPostOwner(Post post, User actor, String type, String content) {
         User postOwner = post.getUser();
         if (postOwner == null
@@ -505,6 +562,9 @@ public class PostService {
                 .id(post.getId())
                 .content(post.getContent())
                 .imageUrl(post.getImageUrl())
+                .videoUrl(post.getVideoUrl())
+                .videoThumbnail(post.getVideoThumbnail())
+                .videoDuration(post.getVideoDuration())
                 .createdAt(toUtcOffset(post.getCreatedAt()))
                 .author(mapToAuthor(post.getUser()))
                 .likes(likes.stream()

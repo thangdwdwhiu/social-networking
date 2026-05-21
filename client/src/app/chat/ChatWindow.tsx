@@ -8,6 +8,7 @@ import { formatDateToVietnam } from "@/util/formatDate";
 import { useRouter } from "next/navigation";
 import { useSocket } from "@/context/SocketContext";
 import { getStatusText } from "@/util/formatLastSeen";
+import { useVideoCall } from "@/app/components/VideoCallProvider";
 
 interface ChatWindowProps {
   activeGroup: ChatGroup;
@@ -45,6 +46,7 @@ export default function ChatWindow({
   themeValue
 }: ChatWindowProps) {
   const { userStatuses } = useSocket();
+  const { startCall, callState } = useVideoCall();
   const otherUserId = activeGroup.isPrivate ? activeGroup.otherUserId : null;
   const isOnline = otherUserId ? (userStatuses[otherUserId] ?? false) : false;
   const isFriend = otherUserId ? friends.some(f => f.id === otherUserId) : false;
@@ -205,7 +207,7 @@ export default function ChatWindow({
             }} />
           )}
         </div>
-        <div className={styles.chatHeaderInfo} style={{ cursor: "pointer" }} onClick={onShowGroupInfo}>
+        <div className={styles.chatHeaderInfo} style={{ cursor: "pointer", minWidth: 0 }} onClick={onShowGroupInfo}>
           <div className={styles.chatTitleRow}>
             <h5 className={`mb-0 fw-bold ${styles.chatTitle}`}>{activeGroup.name}</h5>
             {otherUserId && (
@@ -218,6 +220,17 @@ export default function ChatWindow({
             </small>
           </div>
         </div>
+        {activeGroup.isPrivate && otherUserId && (
+          <button
+            className="btn btn-light rounded-circle ms-2"
+            style={{ width: 38, height: 38, minWidth: 38, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
+            onClick={() => startCall(otherUserId, activeGroup.name, activeGroup.avatarUrl || "")}
+            title="Gọi video"
+            disabled={callState !== "idle"}
+          >
+            <i className="bi bi-camera-video fs-6"></i>
+          </button>
+        )}
       </div>
 
       <div
@@ -312,6 +325,17 @@ export default function ChatWindow({
               >
                 <i className="bi bi-image"></i>
               </button>
+              {activeGroup.isPrivate && otherUserId && (
+                <button
+                  type="button"
+                  className={styles.imagePickerBtn}
+                  onClick={() => startCall(otherUserId, activeGroup.name, activeGroup.avatarUrl || "")}
+                  title="Gọi video"
+                  disabled={callState !== "idle"}
+                >
+                  <i className="bi bi-camera-video"></i>
+                </button>
+              )}
             </>
           )}
 

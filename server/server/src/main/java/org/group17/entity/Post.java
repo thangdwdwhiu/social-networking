@@ -26,6 +26,15 @@ public class Post extends PanacheEntityBase {
     @Column(name = "image_url")
     private String imageUrl;
 
+    @Column(name = "video_url")
+    private String videoUrl;
+
+    @Column(name = "video_thumbnail")
+    private String videoThumbnail;
+
+    @Column(name = "video_duration")
+    private Double videoDuration;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

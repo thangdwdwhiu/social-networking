@@ -1,0 +1,294 @@
+"use client";
+
+import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
+import { useSocket } from "@/context/SocketContext";
+import { useAuth } from "@/context/AuthContext";
+import IncomingCallModal from "./IncomingCallModal";
+import ActiveCall from "./ActiveCall";
+import { useCallSound } from "./useCallSound";
+
+export type CallState = "idle" | "calling" | "ringing" | "connected";
+
+interface VideoCallContextType {
+  callState: CallState;
+  remoteUserId: number | null;
+  remoteName: string;
+  remoteAvatar: string;
+  startCall: (userId: number, userName: string, userAvatar: string) => void;
+  acceptCall: () => void;
+  endCall: () => void;
+  localStream: MediaStream | null;
+  remoteStream: MediaStream | null;
+  isMicOn: boolean;
+  isCameraOn: boolean;
+  toggleMic: () => void;
+  toggleCamera: () => void;
+}
+
+const STUN_SERVERS = {
+  iceServers: [
+    { urls: "stun:stun.l.google.com:19302" },
+    { urls: "stun:stun1.l.google.com:19302" },
+  ],
+};
+
+const VideoCallContext = createContext<VideoCallContextType>({
+  callState: "idle",
+  remoteUserId: null,
+  remoteName: "",
+  remoteAvatar: "",
+  startCall: () => {},
+  acceptCall: () => {},
+  endCall: () => {},
+  localStream: null,
+  remoteStream: null,
+  isMicOn: true,
+  isCameraOn: true,
+  toggleMic: () => {},
+  toggleCamera: () => {},
+});
+
+export const useVideoCall = () => useContext(VideoCallContext);
+
+export default function VideoCallProvider({ children }: { children: React.ReactNode }) {
+  const { currentUser } = useAuth();
+  const { emitEvent, onVideoMessage, removeVideoListener } = useSocket();
+  const [callState, setCallState] = useState<CallState>("idle");
+  const [remoteUserId, setRemoteUserId] = useState<number | null>(null);
+  const [remoteName, setRemoteName] = useState("");
+  const [remoteAvatar, setRemoteAvatar] = useState("");
+  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
+  const [isMicOn, setIsMicOn] = useState(true);
+  const [isCameraOn, setIsCameraOn] = useState(true);
+  const pcRef = useRef<RTCPeerConnection | null>(null);
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const pendingOfferRef = useRef<string | null>(null);
+  const pendingFromIdRef = useRef<number | null>(null);
+  const cleanupInProgress = useRef(false);
+
+  useCallSound(callState);
+
+  const cleanupMedia = useCallback(() => {
+    cleanupInProgress.current = true;
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach(t => t.stop());
+      localStreamRef.current = null;
+    }
+    setLocalStream(null);
+    setRemoteStream(null);
+    if (pcRef.current) {
+      pcRef.current.close();
+      pcRef.current = null;
+    }
+    pendingOfferRef.current = null;
+    pendingFromIdRef.current = null;
+    cleanupInProgress.current = false;
+  }, []);
+
+  const endCall = useCallback(() => {
+    const targetId = remoteUserId || pendingFromIdRef.current;
+    if (targetId) {
+      emitEvent("video:end", { targetId } as any);
+    }
+    cleanupMedia();
+    setCallState("idle");
+    setRemoteUserId(null);
+    setRemoteName("");
+    setRemoteAvatar("");
+  }, [remoteUserId, emitEvent, cleanupMedia]);
+
+  const toggleMic = useCallback(() => {
+    if (localStreamRef.current) {
+      const audioTrack = localStreamRef.current.getAudioTracks()[0];
+      if (audioTrack) {
+        audioTrack.enabled = !audioTrack.enabled;
+        setIsMicOn(audioTrack.enabled);
+      }
+    }
+  }, []);
+
+  const toggleCamera = useCallback(() => {
+    if (localStreamRef.current) {
+      const videoTrack = localStreamRef.current.getVideoTracks()[0];
+      if (videoTrack) {
+        videoTrack.enabled = !videoTrack.enabled;
+        setIsCameraOn(videoTrack.enabled);
+      }
+    }
+  }, []);
+
+  const createPeerConnection = useCallback(async (userId: number) => {
+    const pc = new RTCPeerConnection(STUN_SERVERS);
+    pcRef.current = pc;
+
+    pc.onicecandidate = (e) => {
+      if (e.candidate) {
+        emitEvent("video:ice", {
+          targetId: userId,
+          content: JSON.stringify(e.candidate),
+        } as any);
+      }
+    };
+
+    pc.ontrack = (e) => {
+      setRemoteStream(e.streams[0]);
+    };
+
+    pc.onconnectionstatechange = () => {
+      if (pcRef.current && (pcRef.current.connectionState === "disconnected" || pcRef.current.connectionState === "failed" || pcRef.current.connectionState === "closed")) {
+        if (!cleanupInProgress.current) {
+          endCall();
+        }
+      }
+    };
+
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach(t => pc.addTrack(t, localStreamRef.current!));
+    }
+
+    return pc;
+  }, [emitEvent, endCall]);
+
+  const startCall = useCallback(async (userId: number, userName: string, userAvatar: string) => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      localStreamRef.current = stream;
+      setLocalStream(stream);
+      setIsMicOn(true);
+      setIsCameraOn(true);
+
+      setRemoteUserId(userId);
+      setRemoteName(userName);
+      setRemoteAvatar(userAvatar);
+      setCallState("calling");
+
+      const pc = await createPeerConnection(userId);
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+
+      emitEvent("video:offer", {
+        targetId: userId,
+        content: JSON.stringify(offer),
+        senderName: currentUser?.fullName,
+        avatarUrl: currentUser?.avatarUrl,
+      } as any);
+    } catch (err) {
+      cleanupMedia();
+      setCallState("idle");
+    }
+  }, [currentUser, createPeerConnection, emitEvent, cleanupMedia]);
+
+  const acceptCall = useCallback(async () => {
+    const fromId = pendingFromIdRef.current;
+    const offerSdp = pendingOfferRef.current;
+    if (!fromId || !offerSdp) return;
+
+    try {
+      setCallState("connected");
+      const pc = await createPeerConnection(fromId);
+      const offer = JSON.parse(offerSdp);
+      await pc.setRemoteDescription(new RTCSessionDescription(offer));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+
+      emitEvent("video:answer", {
+        targetId: fromId,
+        content: JSON.stringify(answer),
+      } as any);
+
+      pendingOfferRef.current = null;
+      pendingFromIdRef.current = null;
+    } catch (err) {
+      cleanupMedia();
+      setCallState("idle");
+    }
+  }, [createPeerConnection, emitEvent, cleanupMedia]);
+
+  const handleVideoMessage = useCallback((data: Record<string, unknown>) => {
+    const type = data.type as string;
+    const fromId = data.targetId as number;
+    const content = data.content as string;
+
+    if (type === "video:offer") {
+      if (callState !== "idle") {
+        emitEvent("video:reject", { targetId: fromId } as any);
+        return;
+      }
+      navigator.mediaDevices.getUserMedia({ video: true, audio: true }).then(stream => {
+        localStreamRef.current = stream;
+        setLocalStream(stream);
+        setIsMicOn(true);
+        setIsCameraOn(true);
+
+        pendingOfferRef.current = content;
+        pendingFromIdRef.current = fromId;
+        setRemoteUserId(fromId);
+        setRemoteName(data.senderName as string || "");
+        setRemoteAvatar(data.avatarUrl as string || "");
+        setCallState("ringing");
+      }).catch(() => {
+        setCallState("idle");
+      });
+    } else if (type === "video:answer") {
+      if (pcRef.current && content) {
+        const answer = JSON.parse(content);
+        pcRef.current.setRemoteDescription(new RTCSessionDescription(answer)).then(() => {
+          setCallState("connected");
+        }).catch(() => {});
+      }
+    } else if (type === "video:ice") {
+      if (pcRef.current && content) {
+        const candidate = JSON.parse(content);
+        try {
+          pcRef.current.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => {});
+        } catch (e) {}
+      }
+    } else if (type === "video:reject") {
+      cleanupMedia();
+      setCallState("idle");
+      setRemoteUserId(null);
+      setRemoteName("");
+      setRemoteAvatar("");
+    } else if (type === "video:end") {
+      cleanupMedia();
+      setCallState("idle");
+      setRemoteUserId(null);
+      setRemoteName("");
+      setRemoteAvatar("");
+    }
+  }, [callState, emitEvent, cleanupMedia]);
+
+  useEffect(() => {
+    onVideoMessage(handleVideoMessage);
+    return () => removeVideoListener();
+  }, [onVideoMessage, removeVideoListener, handleVideoMessage]);
+
+  useEffect(() => {
+    if (!currentUser) {
+      endCall();
+    }
+  }, [currentUser, endCall]);
+
+  return (
+    <VideoCallContext.Provider value={{
+      callState,
+      remoteUserId,
+      remoteName,
+      remoteAvatar,
+      startCall,
+      acceptCall,
+      endCall,
+      localStream,
+      remoteStream,
+      isMicOn,
+      isCameraOn,
+      toggleMic,
+      toggleCamera,
+    }}>
+      {children}
+      <IncomingCallModal />
+      <ActiveCall />
+    </VideoCallContext.Provider>
+  );
+}

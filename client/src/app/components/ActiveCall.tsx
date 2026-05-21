@@ -1,0 +1,137 @@
+"use client";
+
+import React from "react";
+import { useVideoCall } from "./VideoCallProvider";
+
+export default function ActiveCall() {
+  const {
+    callState, remoteName, remoteAvatar,
+    localStream, remoteStream,
+    isMicOn, isCameraOn,
+    toggleMic, toggleCamera, endCall,
+  } = useVideoCall();
+
+  const localVideoRef = React.useRef<HTMLVideoElement>(null);
+  const remoteVideoRef = React.useRef<HTMLVideoElement>(null);
+
+  React.useEffect(() => {
+    if (localVideoRef.current && localStream) {
+      localVideoRef.current.srcObject = localStream;
+    }
+  }, [localStream]);
+
+  React.useEffect(() => {
+    if (remoteVideoRef.current && remoteStream) {
+      remoteVideoRef.current.srcObject = remoteStream;
+    }
+  }, [remoteStream]);
+
+  if (callState === "idle" || callState === "ringing") return null;
+
+  return (
+    <div
+      style={{
+        position: "fixed",
+        top: 0,
+        left: 0,
+        width: "100vw",
+        height: "100vh",
+        background: "#111",
+        zIndex: 2000,
+        display: "flex",
+        flexDirection: "column",
+      }}
+    >
+      {callState === "calling" && (
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            color: "#fff",
+            gap: 16,
+          }}
+        >
+          <img
+            src={remoteAvatar || "/avatar.jpg"}
+            alt=""
+            style={{ width: 80, height: 80, borderRadius: "50%", objectFit: "cover" }}
+          />
+          <h4 className="fw-bold mb-0">{remoteName}</h4>
+          <p className="text-muted mb-0"><i className="bi bi-phone-vibrate me-1"></i>Đang gọi...</p>
+        </div>
+      )}
+
+      {callState === "connected" && (
+        <>
+          <video
+            ref={remoteVideoRef}
+            autoPlay
+            playsInline
+            style={{
+              flex: 1,
+              width: "100%",
+              objectFit: "contain",
+              background: "#000",
+            }}
+          />
+          <video
+            ref={localVideoRef}
+            autoPlay
+            playsInline
+            muted
+            style={{
+              position: "absolute",
+              top: 16,
+              right: 16,
+              width: 120,
+              height: 180,
+              borderRadius: 12,
+              objectFit: "cover",
+              background: "#333",
+              border: "2px solid rgba(255,255,255,0.3)",
+              transform: "scaleX(-1)",
+            }}
+          />
+        </>
+      )}
+
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "center",
+          gap: 24,
+          padding: "20px 16px",
+          background: "rgba(0,0,0,0.8)",
+        }}
+      >
+        <button
+          className="btn btn-light rounded-circle"
+          style={{ width: 52, height: 52 }}
+          onClick={toggleMic}
+          title={isMicOn ? "Tắt mic" : "Bật mic"}
+        >
+          <i className={`bi ${isMicOn ? "bi-mic" : "bi-mic-mute text-danger"} fs-5`}></i>
+        </button>
+        <button
+          className="btn btn-danger rounded-circle"
+          style={{ width: 52, height: 52 }}
+          onClick={endCall}
+          title="Kết thúc cuộc gọi"
+        >
+          <i className="bi bi-telephone fs-5"></i>
+        </button>
+        <button
+          className="btn btn-light rounded-circle"
+          style={{ width: 52, height: 52 }}
+          onClick={toggleCamera}
+          title={isCameraOn ? "Tắt camera" : "Bật camera"}
+        >
+          <i className={`bi ${isCameraOn ? "bi-camera-video" : "bi-camera-video-off text-danger"} fs-5`}></i>
+        </button>
+      </div>
+    </div>
+  );
+}

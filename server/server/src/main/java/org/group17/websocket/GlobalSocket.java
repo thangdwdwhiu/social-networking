@@ -109,13 +109,17 @@ public class GlobalSocket {
 
             if (!connectionRegistry.isUserOnline(userId)) {
                 LocalDateTime now = LocalDateTime.now();
-                managedExecutor.execute(() -> {
-                    try {
-                        userService.updateLastSeen(userId, now);
-                    } catch (Exception e) {
-                        LOG.error("Failed to persist lastSeen for user " + userId, e);
-                    }
-                });
+                try {
+                    managedExecutor.execute(() -> {
+                        try {
+                            userService.updateLastSeen(userId, now);
+                        } catch (Exception e) {
+                            LOG.error("Failed to persist lastSeen for user " + userId, e);
+                        }
+                    });
+                } catch (java.util.concurrent.RejectedExecutionException e) {
+                    LOG.warnf("Executor rejected lastSeen update for user %d (likely shutting down)", userId);
+                }
 
                 broadcastToFriends(userId, Map.of(
                     "type", "userOffline",
@@ -169,6 +173,22 @@ public class GlobalSocket {
 
             case "NEW_POST":
                 handleNewPost(incomingEvent, connection, sender);
+                break;
+
+            case "ping":
+                break;
+
+            case "video:offer":
+            case "video:answer":
+            case "video:ice":
+            case "video:reject":
+            case "video:end":
+                if (incomingEvent.getTargetId() != null) {
+                    Long recipientId = incomingEvent.getTargetId();
+                    incomingEvent.setTargetId(userId);
+                    String json = objectMapper.writeValueAsString(incomingEvent);
+                    connectionRegistry.sendToUser(recipientId, json);
+                }
                 break;
 
             default:

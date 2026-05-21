@@ -274,3 +274,51 @@
   text-align: center;
   padding: 8px 0;
 }
+
+/* Video styles */
+.videoWrapper {
+  position: relative;
+  margin-top: 10px;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.videoThumbnailContainer {
+  position: relative;
+  cursor: pointer;
+}
+
+.videoPlayButton {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 60px;
+  height: 60px;
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+}
+
+.videoThumbnailContainer:hover .videoPlayButton {
+  background: rgba(0, 0, 0, 0.8);
+}
+
+.videoDuration {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: rgba(0, 0, 0, 0.75);
+  color: white;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.postVideo {
+  display: block;
+}

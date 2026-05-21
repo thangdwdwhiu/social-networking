@@ -7,6 +7,7 @@ import "react-toastify/dist/ReactToastify.css";
 import { ToastContainer } from "react-toastify";
 import { SocketProvider } from "@/context/SocketContext";
 import ConditionalNavbar from "@/components/ConditionalNavbar";
+import VideoCallProvider from "@/app/components/VideoCallProvider";
 
 import { Inter } from "next/font/google";
 import { AuthProvider } from "@/context/AuthContext";
@@ -46,13 +47,15 @@ export default function RootLayout({
 <body className={`${inter.className} bg-gray-100 min-h-screen`}>
   <GoogleOAuthProvider clientId={process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || ""}>
   <AuthProvider>
-        <SocketProvider>
-          <ConditionalNavbar />
-          <main className="">
-            {children}
-          </main>          
-          <ToastContainer />        
-          </SocketProvider>
+          <SocketProvider>
+            <VideoCallProvider>
+            <ConditionalNavbar />
+            <main className="">
+              {children}
+            </main>          
+            <ToastContainer />        
+            </VideoCallProvider>
+            </SocketProvider>
           </AuthProvider>
   </GoogleOAuthProvider>
       </body>

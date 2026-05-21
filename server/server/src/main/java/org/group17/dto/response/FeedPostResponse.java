@@ -16,6 +16,12 @@ public class FeedPostResponse {
 
     private String imageUrl;
 
+    private String videoUrl;
+
+    private String videoThumbnail;
+
+    private Double videoDuration;
+
     private OffsetDateTime createdAt;
 
     private FeedAuthorResponse author;

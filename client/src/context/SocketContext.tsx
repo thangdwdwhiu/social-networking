@@ -12,6 +12,7 @@ import { useRouter } from 'next/navigation';
 import { CLIENT_AUTH_COOKIE, LEGACY_AUTH_COOKIE, getExpiredCookieHeader } from '@/lib/authCookies';
 
 import { useAuth } from '@/context/AuthContext';
+import { VideoCallback } from '@/types/socket';
 
 const getNotifPath = (type: string, targetId: number): string => {
   switch (type) {
@@ -44,7 +45,9 @@ const SocketContext = createContext<SocketContextType>({
   setNotifications: () => { },
   hasMoreNotifs: false,
   loadMoreNotifs: () => Promise.resolve(),
-  notifLoadingMore: false
+  notifLoadingMore: false,
+  onVideoMessage: () => {},
+  removeVideoListener: () => {}
 });
 
 export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
@@ -64,6 +67,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   const reconnectRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pingRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const attemptRef = useRef(0);
+  const videoCallbackRef = useRef<VideoCallback | null>(null);
 
   const unreadNotifCount = notifications.filter(n => !n.isRead).length;
 
@@ -203,6 +207,9 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
         } else if ('type' in incomingData && incomingData.type === 'userOffline') {
           const uid = incomingData.userId as number;
           if (uid) setUserStatuses(prev => ({ ...prev, [uid]: false }));
+
+        } else if (typeof incomingData.type === 'string' && incomingData.type.startsWith('video:')) {
+          videoCallbackRef.current?.(incomingData);
         }
       } catch (e) {
         console.error("Lỗi parse dữ liệu Socket:", e);
@@ -319,6 +326,14 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     dataSync.resetUnreadCount();
   };
 
+  const onVideoMessage = useCallback((cb: VideoCallback) => {
+    videoCallbackRef.current = cb;
+  }, []);
+
+  const removeVideoListener = useCallback(() => {
+    videoCallbackRef.current = null;
+  }, []);
+
   const loadMoreNotifs = useCallback(async () => {
     if (notifLoadingMore || !hasMoreNotifs) return;
     setNotifLoadingMore(true);
@@ -351,7 +366,9 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       resetChatCount,
       hasMoreNotifs,
       loadMoreNotifs,
-      notifLoadingMore
+      notifLoadingMore,
+      onVideoMessage,
+      removeVideoListener
     }}>
       {children}
     </SocketContext.Provider>

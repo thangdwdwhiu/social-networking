@@ -235,6 +235,143 @@ public class CloudinaryService {
         return isBlank(value) ? null : value;
     }
 
+    public CloudinaryVideoResult uploadVideo(FileUpload video, String folder, String publicId, String fileName) {
+        CloudinaryConfig config = getConfig();
+
+        Map<String, String> signedParams = new TreeMap<>();
+        signedParams.put("folder", normalizeFolder(folder));
+        signedParams.put("public_id", normalizePublicId(publicId));
+        signedParams.put("timestamp", String.valueOf(Instant.now().getEpochSecond()));
+
+        Map<String, String> fields = new LinkedHashMap<>(signedParams);
+        fields.put("api_key", config.apiKey());
+        fields.put("resource_type", "video");
+        fields.put("signature", sign(signedParams, config.apiSecret()));
+
+        MultipartBody multipartBody;
+        try {
+            multipartBody = buildMultipartBody(fields, video, fileName);
+        } catch (IOException exception) {
+            throw new AppException(ErrorCode.INTERNAL_ERROR, "Could not read video file");
+        }
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("https://api.cloudinary.com/v1_1/" + config.cloudName() + "/video/upload"))
+                .timeout(Duration.ofSeconds(60))
+                .header("Content-Type", "multipart/form-data; boundary=" + multipartBody.boundary())
+                .POST(multipartBody.bodyPublisher())
+                .build();
+
+        try {
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                LOG.errorf("Cloudinary video upload failed with status %d: %s",
+                        response.statusCode(), abbreviate(response.body()));
+                throw new AppException(ErrorCode.INTERNAL_ERROR, "Could not upload video to Cloudinary");
+            }
+
+            JsonNode responseBody = objectMapper.readTree(response.body());
+            String secureUrl = textValue(responseBody, "secure_url");
+            if (secureUrl == null) {
+                secureUrl = textValue(responseBody, "url");
+            }
+
+            String thumbnail = textValue(responseBody, "thumbnail_url");
+            if (thumbnail == null) {
+                String videoSecureUrl = textValue(responseBody, "secure_url");
+                if (videoSecureUrl != null) {
+                    thumbnail = videoSecureUrl.replace("/upload/", "/upload/w_400/");
+                    int dot = thumbnail.lastIndexOf('.');
+                    if (dot > 0) thumbnail = thumbnail.substring(0, dot) + ".jpg";
+                }
+            }
+
+            double duration = 0;
+            JsonNode durationNode = responseBody.path("duration");
+            if (!durationNode.isMissingNode()) {
+                duration = durationNode.asDouble(0);
+            }
+
+            return new CloudinaryVideoResult(secureUrl, thumbnail, duration);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new AppException(ErrorCode.INTERNAL_ERROR, "Cloudinary video upload was interrupted");
+        } catch (IOException exception) {
+            throw new AppException(ErrorCode.INTERNAL_ERROR, "Could not upload video to Cloudinary");
+        }
+    }
+
+    public void deleteAsset(String url) {
+        if (url == null || url.isBlank()) return;
+
+        CloudinaryConfig config = getConfig();
+        String publicId = extractPublicId(url);
+        if (publicId == null) return;
+
+        String resourceType = url.contains("/image/upload/") ? "image" : "video";
+
+        Map<String, String> signedParams = new TreeMap<>();
+        signedParams.put("public_id", publicId);
+        signedParams.put("timestamp", String.valueOf(Instant.now().getEpochSecond()));
+
+        Map<String, String> fields = new LinkedHashMap<>(signedParams);
+        fields.put("api_key", config.apiKey());
+        fields.put("signature", sign(signedParams, config.apiSecret()));
+
+        MultipartBody multipartBody = buildTextBody(fields);
+
+        HttpRequest request = HttpRequest.newBuilder()
+                .uri(URI.create("https://api.cloudinary.com/v1_1/" + config.cloudName() + "/" + resourceType + "/destroy"))
+                .timeout(Duration.ofSeconds(15))
+                .header("Content-Type", "multipart/form-data; boundary=" + multipartBody.boundary())
+                .POST(multipartBody.bodyPublisher())
+                .build();
+
+        try {
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                LOG.warnf("Cloudinary delete failed for %s: %d %s", publicId, response.statusCode(), abbreviate(response.body()));
+            }
+        } catch (Exception e) {
+            LOG.warnf("Cloudinary delete error for %s: %s", publicId, e.getMessage());
+        }
+    }
+
+    private String extractPublicId(String url) {
+        int uploadIndex = url.indexOf("/upload/");
+        if (uploadIndex < 0) return null;
+
+        String afterUpload = url.substring(uploadIndex + 8);
+        if (afterUpload.startsWith("v") && afterUpload.length() > 1) {
+            int nextSlash = afterUpload.indexOf('/');
+            if (nextSlash > 0 && nextSlash < 15) {
+                afterUpload = afterUpload.substring(nextSlash + 1);
+            }
+        }
+
+        int dotIndex = afterUpload.lastIndexOf('.');
+        if (dotIndex > 0) {
+            afterUpload = afterUpload.substring(0, dotIndex);
+        }
+
+        return afterUpload.isBlank() ? null : afterUpload;
+    }
+
+    private MultipartBody buildTextBody(Map<String, String> fields) {
+        String boundary = "----SocialNetworkBoundary" + UUID.randomUUID();
+        ArrayList<byte[]> body = new ArrayList<>();
+        String CRLF = "\r\n";
+        for (Map.Entry<String, String> field : fields.entrySet()) {
+            body.add(("--" + boundary + CRLF).getBytes(StandardCharsets.UTF_8));
+            body.add(("Content-Disposition: form-data; name=\"" + field.getKey() + "\"" + CRLF + CRLF)
+                    .getBytes(StandardCharsets.UTF_8));
+            body.add(field.getValue().getBytes(StandardCharsets.UTF_8));
+            body.add(CRLF.getBytes(StandardCharsets.UTF_8));
+        }
+        body.add(("--" + boundary + "--" + CRLF).getBytes(StandardCharsets.UTF_8));
+        return new MultipartBody(boundary, HttpRequest.BodyPublishers.ofByteArrays(body));
+    }
+
     private String abbreviate(String value) {
         if (value == null || value.length() <= 500) {
             return value;
@@ -251,5 +388,8 @@ public class CloudinaryService {
     }
 
     private record CloudinaryConfig(String source, String cloudName, String apiKey, String apiSecret) {
+    }
+
+    public record CloudinaryVideoResult(String url, String thumbnailUrl, double duration) {
     }
 }
