@@ -1,0 +1,2 @@
+ALTER TABLE messages ADD COLUMN image_url VARCHAR(512);
+ALTER TABLE messages ALTER COLUMN content DROP NOT NULL;

@@ -200,11 +200,11 @@ export default function ChatPage() {
     }
   };
 
-  const handleSendMessage = async (text: string) => {
+  const handleSendMessage = async (text: string | null, imageFile?: File | null) => {
     if (!activeGroup || sendingRef.current) return;
     sendingRef.current = true;
     try {
-      const newMsg = await chatService.sendMessage(activeGroup.id, text);
+      const newMsg = await chatService.sendMessage(activeGroup.id, text, imageFile);
       setMessages((prev) => prev.some(m => m.id === newMsg.id) ? prev : [...prev, newMsg]);
       chatService.getChatGroups()
         .then(sorted => setChatGroups(sorted))

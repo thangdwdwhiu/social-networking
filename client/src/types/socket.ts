@@ -28,7 +28,8 @@ export interface SocketEvent {
 export interface GroupMessageData {
   id: number;
   groupId: number;
-  content: string;
+  content: string | null;
+  imageUrl?: string | null;
   createdAt: string;
   unreadCount?: number;
   sender: {

@@ -16,7 +16,7 @@ interface ChatWindowProps {
   loadingMoreMessages: boolean;
   messageHasMore: boolean;
   currentUser: { id: number } | null;
-  onSendMessage: (text: string) => Promise<void>;
+  onSendMessage: (text: string | null, imageFile?: File | null) => Promise<void>;
   onOpenMobileSidebar: () => void;
   onLoadMoreMessages: () => Promise<void>;
   onShowGroupInfo: () => void;
@@ -53,6 +53,11 @@ export default function ChatWindow({
   const navigate = useRouter();
   const atTopRef = useRef(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [showImagePicker, setShowImagePicker] = useState(false);
+  const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   const renderAvatar = (url: string | null, name: string) => {
     return url ? getImageUrl(url) : `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random`;
@@ -103,7 +108,49 @@ export default function ChatWindow({
     return () => container.removeEventListener("scroll", handleScroll);
   }, [handleScroll, scrollContainerRef]);
 
-  const handleSend = async (e: React.FormEvent) => {
+  const handleToggleImagePicker = () => {
+    setShowImagePicker(prev => !prev);
+  };
+
+  const handleInputFocus = () => {
+    if (showImagePicker) {
+      setShowImagePicker(false);
+    }
+  };
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setSelectedImageFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+    if (fileInputRef.current) fileInputRef.current.value = "";
+  };
+
+  const handleSendImage = async () => {
+    if (!selectedImageFile) return;
+    cleanPreview();
+    try {
+      await onSendMessage(null, selectedImageFile);
+    } catch {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    } finally {
+      setSelectedImageFile(null);
+    }
+  };
+
+  const handleCancelImage = () => {
+    cleanPreview();
+    setSelectedImageFile(null);
+  };
+
+  const cleanPreview = () => {
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      setPreviewUrl(null);
+    }
+  };
+
+  const handleSendText = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!messageText.trim()) return;
     const text = messageText;
@@ -118,12 +165,27 @@ export default function ChatWindow({
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      handleSend(e);
+      handleSendText(e);
     }
   };
 
   return (
     <div className={styles.chatMain}>
+      {previewUrl && selectedImageFile && (
+        <div className={styles.imagePreviewOverlay} onClick={handleCancelImage}>
+          <div className={styles.imagePreviewPopup} onClick={(e) => e.stopPropagation()}>
+            <img src={previewUrl} alt="Preview" className={styles.imagePreviewImg} />
+            <p className={styles.imagePreviewName}>{selectedImageFile.name}</p>
+            <div className={styles.imagePreviewActions}>
+              <button className="btn btn-secondary" onClick={handleCancelImage}>Hủy</button>
+              <button className="btn btn-primary" onClick={handleSendImage}>
+                <i className="bi bi-send me-1"></i>Gửi ảnh
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className={styles.chatHeader}>
         <button className={`btn btn-light me-2 d-md-none`} onClick={onOpenMobileSidebar}>
           <i className="bi bi-list fs-4"></i>
@@ -198,7 +260,17 @@ export default function ChatWindow({
                 )}
                 <div>
                   {!isOwn && <span className={styles.messageSender}>{msg.sender.fullName}</span>}
-                  <div className={styles.messageContent}>{msg.content}</div>
+                  <div className={styles.messageContent}>
+                    {msg.imageUrl && (
+                      <img
+                        src={getImageUrl(msg.imageUrl)}
+                        alt="Message image"
+                        className={styles.messageImage}
+                        onClick={() => window.open(getImageUrl(msg.imageUrl!), "_blank")}
+                      />
+                    )}
+                    {msg.content && <span>{msg.content}</span>}
+                  </div>
                   <span className={styles.messageTime}>{formatDateToVietnam(msg.createdAt)}</span>
                 </div>
               </div>
@@ -209,8 +281,41 @@ export default function ChatWindow({
       </div>
 
       <div className={styles.chatFooter}>
-        <form onSubmit={handleSend} className={styles.inputGroup}>
-          <div className={styles.inputWrapper}>
+        <form onSubmit={handleSendText} className={styles.inputGroup}>
+          <button
+            type="button"
+            className={`${styles.toggleImageBtn} ${showImagePicker ? styles.toggleImageBtnActive : ""}`}
+            onClick={handleToggleImagePicker}
+            title={showImagePicker ? "Đóng" : "Chèn ảnh"}
+          >
+            {showImagePicker ? (
+              <i className="bi bi-x-lg"></i>
+            ) : (
+              <i className="bi bi-arrow-right"></i>
+            )}
+          </button>
+
+          {showImagePicker && (
+            <>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                ref={fileInputRef}
+                style={{ display: "none" }}
+                onChange={handleFileSelect}
+              />
+              <button
+                type="button"
+                className={styles.imagePickerBtn}
+                onClick={() => fileInputRef.current?.click()}
+                title="Chọn ảnh"
+              >
+                <i className="bi bi-image"></i>
+              </button>
+            </>
+          )}
+
+          <div className={`${styles.inputWrapper} ${showImagePicker ? styles.inputWrapperShrunk : ""}`}>
             <textarea
               ref={inputRef}
               className={styles.inputField}
@@ -218,6 +323,7 @@ export default function ChatWindow({
               value={messageText}
               onChange={(e) => setMessageText(e.target.value)}
               onKeyDown={handleKeyDown}
+              onFocus={handleInputFocus}
               rows={1}
             />
           </div>

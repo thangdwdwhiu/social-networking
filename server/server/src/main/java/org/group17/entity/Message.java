@@ -22,8 +22,11 @@ public class Message extends PanacheEntityBase {
     @JoinColumn(name = "sender_id")
     private User sender;
 
-    @Column(columnDefinition = "TEXT", nullable = false)
+    @Column(columnDefinition = "TEXT")
     private String content;
+
+    @Column(name = "image_url", length = 512)
+    private String imageUrl;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

@@ -180,7 +180,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
               );
 
               showBrowserNotification(data.sender.fullName, {
-                body: data.content,
+                body: data.content ?? undefined,
                 icon: data.sender.avatarUrl ? getImageUrl(data.sender.avatarUrl) : '/favicon.ico',
                 onClick: () => navigate.push('/chat'),
               });

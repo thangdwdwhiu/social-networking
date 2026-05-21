@@ -16,6 +16,7 @@ public class GroupMessageResponse {
     private Long id;
     private Long groupId;
     private String content;
+    private String imageUrl;
     private OffsetDateTime createdAt;
     private FeedAuthorResponse sender;
 

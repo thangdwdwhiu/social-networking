@@ -13,12 +13,13 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.util.Map;
 import org.group17.dto.request.AddGroupMembersRequest;
-import org.group17.dto.request.ChatMessageRequest;
 import org.group17.dto.request.CreateChatGroupRequest;
 import org.group17.dto.request.UpdateChatGroupNameRequest;
 import org.group17.security.Authenticated;
 import org.group17.security.CurrentUser;
 import org.group17.service.ChatGroupService;
+import org.jboss.resteasy.reactive.RestForm;
+import org.jboss.resteasy.reactive.multipart.FileUpload;
 
 @Path("/api/v1/chat-groups")
 @Consumes(MediaType.APPLICATION_JSON)
@@ -51,8 +52,13 @@ public class ChatGroupController {
     @POST
     @Path("/{groupId}/messages")
     @Authenticated
-    public Response sendMessage(@PathParam("groupId") Long groupId, ChatMessageRequest request) {
-        return Response.ok(chatGroupService.sendMessage(groupId, currentUser.getUserId(), request)).build();
+    @Consumes(MediaType.MULTIPART_FORM_DATA)
+    public Response sendMessage(
+            @PathParam("groupId") Long groupId,
+            @RestForm("content") String content,
+            @RestForm("image") FileUpload image
+    ) {
+        return Response.ok(chatGroupService.sendMessage(groupId, currentUser.getUserId(), content, image)).build();
     }
 
     @POST

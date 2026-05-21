@@ -216,6 +216,7 @@ public class GlobalSocket {
                 .id(msg.getId())
                 .groupId(group.getId())
                 .content(msg.getContent())
+                .imageUrl(msg.getImageUrl())
                 .createdAt(msg.getCreatedAt() != null
                         ? msg.getCreatedAt().atOffset(ZoneOffset.UTC)
                         : OffsetDateTime.now())

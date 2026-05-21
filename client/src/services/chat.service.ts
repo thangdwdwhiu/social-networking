@@ -18,7 +18,8 @@ export interface ChatGroup {
 export interface ChatMessage {
   id: number;
   groupId: number;
-  content: string;
+  content: string | null;
+  imageUrl?: string | null;
   createdAt: string;
   sender: {
     id: number;
@@ -111,11 +112,14 @@ class ChatService {
     });
   }
 
-  async sendMessage(groupId: number, content: string): Promise<ChatMessage> {
+  async sendMessage(groupId: number, content: string | null, imageFile?: File | null): Promise<ChatMessage> {
+    const formData = new FormData();
+    if (content) formData.append("content", content);
+    if (imageFile) formData.append("image", imageFile);
     return api<ChatMessage>(`/chat-groups/${groupId}/messages`, {
       method: "POST",
       credentials: "include",
-      body: JSON.stringify({ content }),
+      body: formData,
     });
   }
 

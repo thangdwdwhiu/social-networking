@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
-import org.group17.dto.request.ChatMessageRequest;
 import org.group17.dto.request.CreateChatGroupRequest;
 import org.group17.dto.request.UpdateChatGroupNameRequest;
 import org.group17.dto.response.ChatGroupNameUpdateResponse;
@@ -23,6 +22,7 @@ import org.group17.repository.MessageRepository;
 import org.group17.repository.UserRepository;
 import org.group17.websocket.ConnectionRegistry;
 import org.jboss.logging.Logger;
+import org.jboss.resteasy.reactive.multipart.FileUpload;
 
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -40,9 +40,14 @@ import java.util.stream.Collectors;
 public class ChatGroupService {
 
     private static final Logger LOG = Logger.getLogger(ChatGroupService.class);
+    private static final String MESSAGE_IMAGE_CLOUDINARY_FOLDER = "social-network/chat-images";
+    private static final java.util.Set<String> ALLOWED_MESSAGE_IMAGE_EXTENSIONS = java.util.Set.of("jpg", "jpeg", "png", "gif", "webp");
 
     @Inject
     GroupMemberRepository groupMemberRepository;
+
+    @Inject
+    CloudinaryService cloudinaryService;
 
     @Inject
     MessageRepository messageRepository;
@@ -77,7 +82,7 @@ public class ChatGroupService {
                             .name(name)
                             .isPrivate(group.getIsPrivate())
                             .avatarUrl(avatarUrl)
-                            .latestMessage(latest != null ? latest.getContent() : null)
+                            .latestMessage(resolveLatestMessage(latest))
                             .latestMessageAt(latest != null ? toUtcOffset(latest.getCreatedAt()).toString() : null)
                             .latestMessageSenderId(latest != null && latest.getSender() != null ? latest.getSender().getId() : null)
                             .latestMessageSender(latest != null && latest.getSender() != null ? latest.getSender().getFullName() : null)
@@ -395,9 +400,9 @@ public class ChatGroupService {
     }
 
     @Transactional
-    public GroupMessageResponse sendMessage(Long groupId, Long userId, ChatMessageRequest request) {
-        if (request.getContent() == null || request.getContent().isBlank()) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Content is required");
+    public GroupMessageResponse sendMessage(Long groupId, Long userId, String content, FileUpload image) {
+        if ((content == null || content.isBlank()) && !hasImage(image)) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Content or image is required");
         }
 
         if (!groupMemberRepository.existsByGroupIdAndUserId(groupId, userId)) {
@@ -412,10 +417,13 @@ public class ChatGroupService {
         User sender = userRepository.findByIdOptional(userId)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_SESSION));
 
+        String imageUrl = storeMessageImage(userId, image);
+
         Message msg = Message.builder()
                 .group(group)
                 .sender(sender)
-                .content(request.getContent().trim())
+                .content(content != null ? content.trim() : null)
+                .imageUrl(imageUrl)
                 .build();
         messageRepository.persist(msg);
 
@@ -490,6 +498,7 @@ public class ChatGroupService {
                 .id(msg.getId())
                 .groupId(msg.getGroup().getId())
                 .content(msg.getContent())
+                .imageUrl(msg.getImageUrl())
                 .createdAt(toUtcOffset(msg.getCreatedAt()))
                 .sender(FeedAuthorResponse.builder()
                         .id(sender.getId())
@@ -498,6 +507,60 @@ public class ChatGroupService {
                         .isOnline(connectionRegistry.isUserOnline(sender.getId()))
                         .build())
                 .build();
+    }
+
+    private String resolveLatestMessage(Message latest) {
+        if (latest == null) return null;
+        if (latest.getImageUrl() != null && (latest.getContent() == null || latest.getContent().isBlank())) {
+            return "📷 Hình ảnh";
+        }
+        return latest.getContent();
+    }
+
+    private String storeMessageImage(Long userId, FileUpload image) {
+        if (!hasImage(image)) {
+            return null;
+        }
+        String safeFileName = sanitizeFileName(image.fileName());
+        validateMessageImageExtension(safeFileName);
+        return cloudinaryService.uploadImage(
+                image,
+                MESSAGE_IMAGE_CLOUDINARY_FOLDER,
+                "chat-" + userId + "-" + java.util.UUID.randomUUID(),
+                safeFileName
+        );
+    }
+
+    private boolean hasImage(FileUpload image) {
+        return image != null
+                && image.filePath() != null
+                && image.fileName() != null
+                && !image.fileName().isBlank()
+                && image.size() > 0;
+    }
+
+    private String sanitizeFileName(String fileName) {
+        String normalizedFileName = fileName.replace('\\', '/');
+        int separatorIndex = normalizedFileName.lastIndexOf('/');
+        if (separatorIndex >= 0) {
+            normalizedFileName = normalizedFileName.substring(separatorIndex + 1);
+        }
+        String safeFileName = normalizedFileName.replaceAll("[^A-Za-z0-9._-]", "_");
+        while (safeFileName.startsWith(".")) {
+            safeFileName = safeFileName.substring(1);
+        }
+        return safeFileName.isBlank() ? "image" : safeFileName;
+    }
+
+    private void validateMessageImageExtension(String fileName) {
+        int dotIndex = fileName.lastIndexOf('.');
+        if (dotIndex < 0 || dotIndex == fileName.length() - 1) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Image file must have an extension");
+        }
+        String extension = fileName.substring(dotIndex + 1).toLowerCase(java.util.Locale.ROOT);
+        if (!ALLOWED_MESSAGE_IMAGE_EXTENSIONS.contains(extension)) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Only JPG, JPEG, PNG, GIF, WEBP images are allowed");
+        }
     }
 
     private OffsetDateTime toUtcOffset(java.time.LocalDateTime value) {
