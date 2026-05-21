@@ -14,15 +14,37 @@ export default function ActiveCall() {
   const localVideoRef = React.useRef<HTMLVideoElement>(null);
   const remoteVideoRef = React.useRef<HTMLVideoElement>(null);
 
+  const setLocalVideo = React.useCallback((el: HTMLVideoElement | null) => {
+    if (el) {
+      (localVideoRef as React.MutableRefObject<HTMLVideoElement | null>).current = el;
+      if (localStream) {
+        el.srcObject = localStream;
+        el.play().catch(() => {});
+      }
+    }
+  }, [localStream]);
+
+  const setRemoteVideo = React.useCallback((el: HTMLVideoElement | null) => {
+    if (el) {
+      (remoteVideoRef as React.MutableRefObject<HTMLVideoElement | null>).current = el;
+      if (remoteStream) {
+        el.srcObject = remoteStream;
+        el.play().catch(() => {});
+      }
+    }
+  }, [remoteStream]);
+
   React.useEffect(() => {
     if (localVideoRef.current && localStream) {
       localVideoRef.current.srcObject = localStream;
+      localVideoRef.current.play().catch(() => {});
     }
   }, [localStream]);
 
   React.useEffect(() => {
     if (remoteVideoRef.current && remoteStream) {
       remoteVideoRef.current.srcObject = remoteStream;
+      remoteVideoRef.current.play().catch(() => {});
     }
   }, [remoteStream]);
 
@@ -67,7 +89,7 @@ export default function ActiveCall() {
       {callState === "connected" && (
         <>
           <video
-            ref={remoteVideoRef}
+            ref={setRemoteVideo}
             autoPlay
             playsInline
             style={{
@@ -78,7 +100,7 @@ export default function ActiveCall() {
             }}
           />
           <video
-            ref={localVideoRef}
+            ref={setLocalVideo}
             autoPlay
             playsInline
             muted
