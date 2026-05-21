@@ -23,6 +23,7 @@ interface VideoCallContextType {
   isCameraOn: boolean;
   toggleMic: () => void;
   toggleCamera: () => void;
+  switchCamera: () => void;
 }
 
 const STUN_SERVERS = {
@@ -46,6 +47,7 @@ const VideoCallContext = createContext<VideoCallContextType>({
   isCameraOn: true,
   toggleMic: () => {},
   toggleCamera: () => {},
+  switchCamera: () => {},
 });
 
 export const useVideoCall = () => useContext(VideoCallContext);
@@ -68,6 +70,7 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
   const cleanupInProgress = useRef(false);
   const isCallerRef = useRef(false);
   const callConnectTimeRef = useRef<number | null>(null);
+  const facingModeRef = useRef<"user" | "environment">("user");
 
   useCallSound(callState);
 
@@ -132,6 +135,39 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
         videoTrack.enabled = !videoTrack.enabled;
         setIsCameraOn(videoTrack.enabled);
       }
+    }
+  }, []);
+
+  const switchCamera = useCallback(async () => {
+    if (!localStreamRef.current) return;
+    const oldStream = localStreamRef.current;
+    const newFacingMode = facingModeRef.current === "user" ? "environment" : "user";
+
+    try {
+      const videoStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: newFacingMode },
+        audio: false,
+      });
+      const newVideoTrack = videoStream.getVideoTracks()[0];
+      if (!newVideoTrack) { videoStream.getTracks().forEach(t => t.stop()); return; }
+
+      const oldVideoTrack = oldStream.getVideoTracks()[0];
+
+      oldStream.removeTrack(oldVideoTrack);
+      oldStream.addTrack(newVideoTrack);
+      oldVideoTrack.stop();
+
+      facingModeRef.current = newFacingMode;
+      setLocalStream(oldStream);
+
+      if (pcRef.current) {
+        const sender = pcRef.current.getSenders().find(s => s.track?.kind === "video");
+        if (sender) {
+          await sender.replaceTrack(newVideoTrack);
+        }
+      }
+    } catch (err) {
+      // ignore – keep old track
     }
   }, []);
 
@@ -322,6 +358,7 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
       isCameraOn,
       toggleMic,
       toggleCamera,
+      switchCamera,
     }}>
       {children}
       <IncomingCallModal />

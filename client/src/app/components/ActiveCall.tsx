@@ -8,7 +8,7 @@ export default function ActiveCall() {
     callState, remoteName, remoteAvatar,
     localStream, remoteStream,
     isMicOn, isCameraOn,
-    toggleMic, toggleCamera, endCall,
+    toggleMic, toggleCamera, switchCamera, endCall,
   } = useVideoCall();
 
   const localVideoRef = React.useRef<HTMLVideoElement>(null);
@@ -155,6 +155,14 @@ export default function ActiveCall() {
           title={isCameraOn ? "Tắt camera" : "Bật camera"}
         >
           <i className={`bi ${isCameraOn ? "bi-camera-video" : "bi-camera-video-off text-danger"} fs-5`}></i>
+        </button>
+        <button
+          className="btn btn-light rounded-circle"
+          style={{ width: 52, height: 52 }}
+          onClick={switchCamera}
+          title="Đổi camera"
+        >
+          <i className="bi bi-arrow-repeat fs-5"></i>
         </button>
       </div>
     </div>
