@@ -394,9 +394,10 @@ public class ChatGroupService {
     public long countUnread(Long groupId, Long userId) {
         GroupMember member = groupMemberRepository.findByGroupIdAndUserId(groupId, userId).orElse(null);
         if (member == null || member.getLastReadAt() == null) {
-            return messageRepository.count("group.id = ?1", groupId);
+            return messageRepository.count("group.id = ?1 AND sender.id != ?2", groupId, userId);
         }
-        return messageRepository.count("group.id = ?1 AND createdAt > ?2", groupId, member.getLastReadAt());
+        return messageRepository.count("group.id = ?1 AND createdAt > ?2 AND sender.id != ?3",
+                groupId, member.getLastReadAt(), userId);
     }
 
     @Transactional
@@ -570,8 +571,9 @@ public class ChatGroupService {
 
     private void broadcastMessage(List<Long> memberIds, GroupMessageResponse response, Long senderId) {
         try {
+            Map<Long, Long> unreadMap = groupMemberRepository.countUnreadByGroupId(response.getGroupId());
             for (Long memberId : memberIds) {
-                long unread = memberId.equals(senderId) ? 0 : countUnread(response.getGroupId(), memberId);
+                long unread = memberId.equals(senderId) ? 0 : unreadMap.getOrDefault(memberId, 0L);
                 Map<String, Object> payload = new HashMap<>();
                 payload.put("type", "chatMessage");
                 payload.put("data", response);

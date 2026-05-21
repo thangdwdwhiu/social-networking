@@ -5,7 +5,9 @@ import jakarta.enterprise.context.ApplicationScoped;
 import org.group17.entity.GroupMember;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @ApplicationScoped
 public class GroupMemberRepository implements PanacheRepository<GroupMember> {
@@ -29,6 +31,25 @@ public class GroupMemberRepository implements PanacheRepository<GroupMember> {
 
     public Optional<GroupMember> findByGroupIdAndUserId(Long groupId, Long userId) {
         return find("group.id = ?1 AND user.id = ?2", groupId, userId).firstResultOptional();
+    }
+
+    public Map<Long, Long> countUnreadByGroupId(Long groupId) {
+        return getEntityManager()
+                .createQuery("""
+                        select gm.user.id, count(m.id)
+                        from GroupMember gm
+                        left join Message m on m.group.id = gm.group.id
+                            and (gm.lastReadAt is null or m.createdAt > gm.lastReadAt)
+                            and m.sender.id != gm.user.id
+                        where gm.group.id = :groupId
+                        group by gm.user.id
+                        """, Object[].class)
+                .setParameter("groupId", groupId)
+                .getResultStream()
+                .collect(Collectors.toMap(
+                        row -> (Long) row[0],
+                        row -> (Long) row[1]
+                ));
     }
 
     public Optional<Long> findExistingPrivateChatId(Long userId1, Long userId2) {

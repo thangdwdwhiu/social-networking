@@ -51,6 +51,7 @@ public class PostService {
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
     private static final double HN_GRAVITY = 1.8;
     private static final int TRENDING_LOOKBACK_DAYS = 7;
+    private static final int TRENDING_MAX_RESULTS = 50;
 
     @Inject
     ConnectionRegistry connectionRegistry;
@@ -116,7 +117,7 @@ public class PostService {
     @Transactional
     public List<FeedPostResponse> getTrendingPosts() {
         LocalDateTime since = LocalDateTime.now().minusDays(TRENDING_LOOKBACK_DAYS);
-        List<Post> posts = postRepository.findPostsSince(since);
+        List<Post> posts = postRepository.findPostsSince(since, TRENDING_MAX_RESULTS);
 
         if (posts.isEmpty()) return List.of();
 

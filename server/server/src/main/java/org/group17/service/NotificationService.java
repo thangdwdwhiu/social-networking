@@ -65,11 +65,10 @@ public class NotificationService {
 
     @Transactional
     public int markAllAsRead(Long userId) {
-        List<Notification> notifications = notificationRepository.findByReceiverIdOrderByCreatedAtDesc(userId);
-        for (Notification n : notifications) {
-            n.setIsRead(true);
-        }
-        return notifications.size();
+        return notificationRepository.update(
+                "isRead = true where receiver.id = ?1 and isRead = false",
+                userId
+        );
     }
 
     private NotificationResponse toResponse(Notification notification) {

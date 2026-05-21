@@ -36,7 +36,7 @@ public class PostRepository implements PanacheRepository<Post> {
                 .getResultList();
     }
 
-    public List<Post> findPostsSince(LocalDateTime since) {
+    public List<Post> findPostsSince(LocalDateTime since, int limit) {
         return getEntityManager()
                 .createQuery("""
                         select p
@@ -46,6 +46,7 @@ public class PostRepository implements PanacheRepository<Post> {
                         order by p.createdAt desc, p.id desc
                         """, Post.class)
                 .setParameter("since", since)
+                .setMaxResults(limit)
                 .getResultList();
     }
 
