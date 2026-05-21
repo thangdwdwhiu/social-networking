@@ -66,6 +66,8 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
   const pendingOfferRef = useRef<string | null>(null);
   const pendingFromIdRef = useRef<number | null>(null);
   const cleanupInProgress = useRef(false);
+  const isCallerRef = useRef(false);
+  const callConnectTimeRef = useRef<number | null>(null);
 
   useCallSound(callState);
 
@@ -83,11 +85,26 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
     }
     pendingOfferRef.current = null;
     pendingFromIdRef.current = null;
+    callConnectTimeRef.current = null;
+    isCallerRef.current = false;
     cleanupInProgress.current = false;
   }, []);
 
   const endCall = useCallback(() => {
     const targetId = remoteUserId || pendingFromIdRef.current;
+
+    if (isCallerRef.current && targetId) {
+      const connectTime = callConnectTimeRef.current;
+      const status = connectTime ? "completed" : "missed";
+      const duration = connectTime ? Math.floor((Date.now() - connectTime) / 1000) : 0;
+      if (status === "completed" || status === "missed") {
+        emitEvent("video:call_ended", {
+          targetId,
+          content: JSON.stringify({ status, duration }),
+        } as any);
+      }
+    }
+
     if (targetId) {
       emitEvent("video:end", { targetId } as any);
     }
@@ -158,6 +175,8 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
       setIsMicOn(true);
       setIsCameraOn(true);
 
+      isCallerRef.current = true;
+      callConnectTimeRef.current = null;
       setRemoteUserId(userId);
       setRemoteName(userName);
       setRemoteAvatar(userAvatar);
@@ -185,6 +204,7 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
     if (!fromId || !offerSdp) return;
 
     try {
+      callConnectTimeRef.current = Date.now();
       setCallState("connected");
       const pc = await createPeerConnection(fromId);
       const offer = JSON.parse(offerSdp);
@@ -215,6 +235,7 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
         emitEvent("video:reject", { targetId: fromId } as any);
         return;
       }
+      isCallerRef.current = false;
       navigator.mediaDevices.getUserMedia({ video: true, audio: true }).then(stream => {
         localStreamRef.current = stream;
         setLocalStream(stream);
@@ -232,6 +253,7 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
       });
     } else if (type === "video:answer") {
       if (pcRef.current && content) {
+        callConnectTimeRef.current = Date.now();
         const answer = JSON.parse(content);
         pcRef.current.setRemoteDescription(new RTCSessionDescription(answer)).then(() => {
           setCallState("connected");
@@ -245,12 +267,27 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
         } catch (e) {}
       }
     } else if (type === "video:reject") {
+      if (isCallerRef.current) {
+        emitEvent("video:call_ended", {
+          targetId: fromId,
+          content: JSON.stringify({ status: "missed", duration: 0 }),
+        } as any);
+      }
       cleanupMedia();
       setCallState("idle");
       setRemoteUserId(null);
       setRemoteName("");
       setRemoteAvatar("");
     } else if (type === "video:end") {
+      if (isCallerRef.current) {
+        const connectTime = callConnectTimeRef.current;
+        const status = connectTime ? "completed" : "missed";
+        const duration = connectTime ? Math.floor((Date.now() - connectTime) / 1000) : 0;
+        emitEvent("video:call_ended", {
+          targetId: fromId,
+          content: JSON.stringify({ status, duration }),
+        } as any);
+      }
       cleanupMedia();
       setCallState("idle");
       setRemoteUserId(null);

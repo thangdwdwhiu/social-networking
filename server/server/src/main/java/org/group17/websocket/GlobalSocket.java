@@ -21,6 +21,8 @@ import org.group17.entity.Message;
 import org.group17.entity.User;
 import org.group17.security.AuthenticatedSession;
 import org.group17.security.CurrentUser;
+import org.group17.entity.Message;
+import org.group17.repository.GroupMemberRepository;
 import org.group17.service.ChatGroupService;
 import org.group17.service.NotificationService;
 import org.group17.service.UserService;
@@ -32,12 +34,16 @@ import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 @WebSocket(path = "/ws")
 public class GlobalSocket {
 
     private static final Logger LOG = Logger.getLogger(GlobalSocket.class);
+
+    private static final ConcurrentHashMap<Long, String> PENDING_OFFERS = new ConcurrentHashMap<>();
 
     private static final UserData.TypedKey<AuthenticatedSession> SESSION_KEY = new UserData.TypedKey<>("auth-session");
 
@@ -61,6 +67,9 @@ public class GlobalSocket {
 
     @Inject
     ChatGroupService chatGroupService;
+
+    @Inject
+    GroupMemberRepository groupMemberRepository;
 
     @Inject
     UserTransaction userTransaction;
@@ -89,6 +98,14 @@ public class GlobalSocket {
 
             if (wasOffline) {
                 broadcastToFriends(userId, Map.of("type", "userOnline", "userId", userId));
+            }
+
+            String pendingOffer = PENDING_OFFERS.remove(userId);
+            if (pendingOffer != null) {
+                connection.sendText(pendingOffer).subscribe().with(
+                    success -> {},
+                    failure -> LOG.warnf("Failed to deliver pending offer to user %d", userId)
+                );
             }
 
             LOG.infof("User %d connected. Online: %d", userId, connectionRegistry.getOnlineUserCount());
@@ -121,11 +138,15 @@ public class GlobalSocket {
                     LOG.warnf("Executor rejected lastSeen update for user %d (likely shutting down)", userId);
                 }
 
-                broadcastToFriends(userId, Map.of(
-                    "type", "userOffline",
-                    "userId", userId,
-                    "lastSeen", now.toString()
-                ));
+                try {
+                    broadcastToFriends(userId, Map.of(
+                        "type", "userOffline",
+                        "userId", userId,
+                        "lastSeen", now.toString()
+                    ));
+                } catch (Exception e) {
+                    LOG.warnf("Failed to broadcast offline status for user %d: %s", userId, e.getMessage());
+                }
             }
 
             LOG.infof("User %d disconnected. Online: %d", userId, connectionRegistry.getOnlineUserCount());
@@ -178,13 +199,27 @@ public class GlobalSocket {
             case "ping":
                 break;
 
+            case "video:call_ended":
+                handleVideoCallEnded(incomingEvent, sender);
+                break;
+
             case "video:offer":
+                if (incomingEvent.getTargetId() != null) {
+                    Long recipientId = incomingEvent.getTargetId();
+                    incomingEvent.setTargetId(userId);
+                    String json = objectMapper.writeValueAsString(incomingEvent);
+                    PENDING_OFFERS.put(recipientId, json);
+                    connectionRegistry.sendToUser(recipientId, json);
+                }
+                break;
+
             case "video:answer":
             case "video:ice":
             case "video:reject":
             case "video:end":
                 if (incomingEvent.getTargetId() != null) {
                     Long recipientId = incomingEvent.getTargetId();
+                    PENDING_OFFERS.remove(recipientId);
                     incomingEvent.setTargetId(userId);
                     String json = objectMapper.writeValueAsString(incomingEvent);
                     connectionRegistry.sendToUser(recipientId, json);
@@ -324,6 +359,76 @@ public class GlobalSocket {
 
         String jsonNotif = objectMapper.writeValueAsString(outgoing);
         broadcastToUsers(friendIds, jsonNotif);
+    }
+
+    private void handleVideoCallEnded(SocketEvent event, User sender) throws Exception {
+        Long otherUserId = event.getTargetId();
+        if (otherUserId == null) return;
+
+        String callData = event.getContent();
+        if (callData == null) return;
+
+        com.fasterxml.jackson.databind.JsonNode callJson = objectMapper.readTree(callData);
+        String status = callJson.has("status") ? callJson.get("status").asText() : "missed";
+        int duration = callJson.has("duration") ? callJson.get("duration").asInt() : 0;
+
+        Optional<Long> groupIdOpt = groupMemberRepository.findExistingPrivateChatId(sender.getId(), otherUserId);
+        if (groupIdOpt.isEmpty()) return;
+
+        ChatGroup group = ChatGroup.findById(groupIdOpt.get());
+        if (group == null) return;
+
+        String messageContent;
+        if ("missed".equals(status)) {
+            messageContent = "\uD83D\uDCF9 Cuộc gọi video nhỡ";
+        } else {
+            long minutes = duration / 60;
+            long seconds = duration % 60;
+            if (minutes > 0 && seconds > 0) {
+                messageContent = String.format("\uD83D\uDCF9 Cuộc gọi video %d ph\u00FAt %d gi\u00E2y", minutes, seconds);
+            } else if (minutes > 0) {
+                messageContent = String.format("\uD83D\uDCF9 Cuộc gọi video %d ph\u00FAt", minutes);
+            } else {
+                messageContent = String.format("\uD83D\uDCF9 Cuộc gọi video %d gi\u00E2y", seconds);
+            }
+        }
+
+        Message msg = Message.builder()
+                .group(group)
+                .sender(sender)
+                .content(messageContent)
+                .build();
+        msg.persist();
+
+        List<Long> memberIds = group.getMembers().stream()
+                .map(m -> m.getUser().getId())
+                .collect(Collectors.toList());
+
+        Long senderId = sender.getId();
+        for (Long memberId : memberIds) {
+            long unread = memberId.equals(senderId) ? 0 : chatGroupService.countUnread(group.getId(), memberId);
+            GroupMessageResponse response = GroupMessageResponse.builder()
+                    .id(msg.getId())
+                    .groupId(group.getId())
+                    .content(msg.getContent())
+                    .createdAt(msg.getCreatedAt() != null
+                            ? msg.getCreatedAt().atOffset(ZoneOffset.UTC)
+                            : OffsetDateTime.now())
+                    .sender(FeedAuthorResponse.builder()
+                            .id(sender.getId())
+                            .fullName(sender.getFullName())
+                            .avatarUrl(sender.getAvatarUrl())
+                            .isOnline(connectionRegistry.isUserOnline(sender.getId()))
+                            .build())
+                    .build();
+
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("type", "chatMessage");
+            payload.put("data", response);
+            payload.put("unreadCount", unread);
+            String json = objectMapper.writeValueAsString(payload);
+            connectionRegistry.sendToUser(memberId, json);
+        }
     }
 
     private void broadcastToUsers(List<Long> userIds, String message) {

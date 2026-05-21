@@ -56,8 +56,8 @@ export default function ActiveCall() {
         position: "fixed",
         top: 0,
         left: 0,
-        width: "100vw",
-        height: "100vh",
+        width: "100%",
+        height: "100dvh",
         background: "#111",
         zIndex: 2000,
         display: "flex",
@@ -74,6 +74,7 @@ export default function ActiveCall() {
             justifyContent: "center",
             color: "#fff",
             gap: 16,
+            minHeight: 0,
           }}
         >
           <img
@@ -87,14 +88,14 @@ export default function ActiveCall() {
       )}
 
       {callState === "connected" && (
-        <>
+        <div style={{ flex: 1, position: "relative", minHeight: 0, overflow: "hidden" }}>
           <video
             ref={setRemoteVideo}
             autoPlay
             playsInline
             style={{
-              flex: 1,
               width: "100%",
+              height: "100%",
               objectFit: "contain",
               background: "#000",
             }}
@@ -117,7 +118,7 @@ export default function ActiveCall() {
               transform: "scaleX(-1)",
             }}
           />
-        </>
+        </div>
       )}
 
       <div
@@ -126,7 +127,9 @@ export default function ActiveCall() {
           justifyContent: "center",
           gap: 24,
           padding: "20px 16px",
+          paddingBottom: "calc(20px + env(safe-area-inset-bottom, 0px))",
           background: "rgba(0,0,0,0.8)",
+          flexShrink: 0,
         }}
       >
         <button
