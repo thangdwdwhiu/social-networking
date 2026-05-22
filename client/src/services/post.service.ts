@@ -17,6 +17,17 @@ export interface FeedPageResponse {
   hasMore: boolean;
 }
 
+export interface LikerUser {
+  userId: number;
+  fullName: string;
+  avatarUrl: string | null;
+}
+
+export interface LikersPageResponse {
+  likers: LikerUser[];
+  hasMore: boolean;
+}
+
 class PostService {
   async getFeedPosts(page: number = 1, size: number = 10): Promise<FeedPageResponse> {
     return api<FeedPageResponse>(`/posts?page=${page}&size=${size}`, {
@@ -27,6 +38,13 @@ class PostService {
   async getPostById(postId: number): Promise<PostResponse> {
     return api<PostResponse>(`/posts/${postId}`, { credentials: "include" });
   }
+
+  async getPostLikers(postId: number, page: number = 1, size: number = 20): Promise<LikersPageResponse> {
+    return api<LikersPageResponse>(`/posts/${postId}/likes?page=${page}&size=${size}`, {
+      credentials: "include",
+    });
+  }
+
   async like(postId: number) {
     return api(`/posts/${postId}/like`, {
       method: "POST",

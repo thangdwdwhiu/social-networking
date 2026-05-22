@@ -87,6 +87,26 @@ export default function ActiveCall() {
         </div>
       )}
 
+      {callState === "connecting" && (
+        <div
+          style={{
+            flex: 1,
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            color: "#fff",
+            gap: 16,
+            minHeight: 0,
+          }}
+        >
+          <div className="spinner-border text-light" style={{ width: 48, height: 48 }} role="status">
+            <span className="visually-hidden">Đang kết nối...</span>
+          </div>
+          <p className="text-muted mb-0"><i className="bi bi-wifi me-1"></i>Đang kết nối...</p>
+        </div>
+      )}
+
       {callState === "connected" && (
         <div style={{ flex: 1, position: "relative", minHeight: 0, overflow: "hidden" }}>
           <video

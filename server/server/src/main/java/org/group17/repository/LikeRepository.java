@@ -46,6 +46,21 @@ public class LikeRepository implements PanacheRepository<Like> {
                 .getResultList();
     }
 
+    public List<Like> listLikersByPostId(Long postId, int page, int size) {
+        return getEntityManager()
+                .createQuery("""
+                        select l
+                        from Like l
+                        join fetch l.user
+                        where l.post.id = :postId
+                        order by l.createdAt desc, l.id desc
+                        """, Like.class)
+                .setParameter("postId", postId)
+                .setFirstResult((page - 1) * size)
+                .setMaxResults(size + 1)
+                .getResultList();
+    }
+
     public int deleteByPostId(Long postId) {
         return getEntityManager()
                 .createQuery("delete from Like l where l.post.id = :postId")

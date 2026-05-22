@@ -8,6 +8,7 @@ import org.group17.dto.response.FeedAuthorResponse;
 import org.group17.dto.response.FeedCommentResponse;
 import org.group17.dto.response.FeedLikeResponse;
 import org.group17.dto.response.FeedPostResponse;
+import org.group17.dto.response.LikerResponse;
 import org.group17.dto.response.PostLikeActionResponse;
 import org.group17.dto.response.PostUpdateResponse;
 import org.group17.entity.Comment;
@@ -316,6 +317,28 @@ public class PostService {
                 .success(true)
                 .action("unliked")
                 .build();
+    }
+
+    @Transactional
+    public Map<String, Object> getPostLikers(Long postId, int page, int size) {
+        findPostOrThrow(postId);
+        List<Like> likes = likeRepository.listLikersByPostId(postId, page, size);
+        boolean hasMore = likes.size() > size;
+        if (hasMore) likes = likes.subList(0, size);
+
+        List<LikerResponse> likers = likes.stream().map(l -> {
+            User u = l.getUser();
+            return LikerResponse.builder()
+                    .userId(u.getId())
+                    .fullName(u.getFullName())
+                    .avatarUrl(u.getAvatarUrl())
+                    .build();
+        }).toList();
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("likers", likers);
+        result.put("hasMore", hasMore);
+        return result;
     }
 
     @Transactional

@@ -7,7 +7,7 @@ import IncomingCallModal from "./IncomingCallModal";
 import ActiveCall from "./ActiveCall";
 import { useCallSound } from "./useCallSound";
 
-export type CallState = "idle" | "calling" | "ringing" | "connected";
+export type CallState = "idle" | "calling" | "ringing" | "connecting" | "connected";
 
 interface VideoCallContextType {
   callState: CallState;
@@ -71,11 +71,35 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
   const isCallerRef = useRef(false);
   const callConnectTimeRef = useRef<number | null>(null);
   const facingModeRef = useRef<"user" | "environment">("user");
+  const callStateRef = useRef<CallState>("idle");
+  const iceTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const queuedCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
+
+  callStateRef.current = callState;
 
   useCallSound(callState);
 
+  const clearIceTimeout = useCallback(() => {
+    if (iceTimeoutRef.current) {
+      clearTimeout(iceTimeoutRef.current);
+      iceTimeoutRef.current = undefined;
+    }
+  }, []);
+
+  const flushQueuedCandidates = useCallback(() => {
+    if (!pcRef.current) return;
+    const candidates = queuedCandidatesRef.current.splice(0);
+    for (const c of candidates) {
+      try {
+        pcRef.current.addIceCandidate(new RTCIceCandidate(c));
+      } catch (e) {}
+    }
+  }, []);
+
   const cleanupMedia = useCallback(() => {
     cleanupInProgress.current = true;
+    clearIceTimeout();
+    queuedCandidatesRef.current = [];
     if (localStreamRef.current) {
       localStreamRef.current.getTracks().forEach(t => t.stop());
       localStreamRef.current = null;
@@ -91,7 +115,7 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
     callConnectTimeRef.current = null;
     isCallerRef.current = false;
     cleanupInProgress.current = false;
-  }, []);
+  }, [clearIceTimeout]);
 
   const endCall = useCallback(() => {
     const targetId = remoteUserId || pendingFromIdRef.current;
@@ -117,6 +141,19 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
     setRemoteName("");
     setRemoteAvatar("");
   }, [remoteUserId, emitEvent, cleanupMedia]);
+
+  const startIceTimeout = useCallback(() => {
+    clearIceTimeout();
+    iceTimeoutRef.current = setTimeout(() => {
+      if (callStateRef.current === "calling" || callStateRef.current === "connecting") {
+        cleanupMedia();
+        setCallState("idle");
+        setRemoteUserId(null);
+        setRemoteName("");
+        setRemoteAvatar("");
+      }
+    }, 35000);
+  }, [clearIceTimeout, cleanupMedia]);
 
   const toggleMic = useCallback(() => {
     if (localStreamRef.current) {
@@ -171,6 +208,13 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
     }
   }, []);
 
+  const setConnectedIfNeeded = useCallback(() => {
+    if (callStateRef.current === "calling" || callStateRef.current === "connecting") {
+      clearIceTimeout();
+      setCallState("connected");
+    }
+  }, [clearIceTimeout]);
+
   const createPeerConnection = useCallback(async (userId: number) => {
     const pc = new RTCPeerConnection(STUN_SERVERS);
     pcRef.current = pc;
@@ -186,10 +230,23 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
 
     pc.ontrack = (e) => {
       setRemoteStream(e.streams[0]);
+      setConnectedIfNeeded();
+    };
+
+    pc.oniceconnectionstatechange = () => {
+      const state = pc.iceConnectionState;
+      if (state === "connected" || state === "completed") {
+        setConnectedIfNeeded();
+      } else if (state === "failed") {
+        if (!cleanupInProgress.current) {
+          endCall();
+        }
+      }
     };
 
     pc.onconnectionstatechange = () => {
-      if (pcRef.current && (pcRef.current.connectionState === "disconnected" || pcRef.current.connectionState === "failed" || pcRef.current.connectionState === "closed")) {
+      const state = pc.connectionState;
+      if (state === "failed" || state === "disconnected" || state === "closed") {
         if (!cleanupInProgress.current) {
           endCall();
         }
@@ -201,7 +258,7 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
     }
 
     return pc;
-  }, [emitEvent, endCall]);
+  }, [emitEvent, endCall, setConnectedIfNeeded]);
 
   const startCall = useCallback(async (userId: number, userName: string, userAvatar: string) => {
     try {
@@ -222,6 +279,8 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
 
+      startIceTimeout();
+
       emitEvent("video:offer", {
         targetId: userId,
         content: JSON.stringify(offer),
@@ -232,7 +291,7 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
       cleanupMedia();
       setCallState("idle");
     }
-  }, [currentUser, createPeerConnection, emitEvent, cleanupMedia]);
+  }, [currentUser, createPeerConnection, emitEvent, cleanupMedia, startIceTimeout]);
 
   const acceptCall = useCallback(async () => {
     const fromId = pendingFromIdRef.current;
@@ -241,12 +300,17 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
 
     try {
       callConnectTimeRef.current = Date.now();
-      setCallState("connected");
+      setCallState("connecting");
       const pc = await createPeerConnection(fromId);
       const offer = JSON.parse(offerSdp);
       await pc.setRemoteDescription(new RTCSessionDescription(offer));
+
+      flushQueuedCandidates();
+
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
+
+      startIceTimeout();
 
       emitEvent("video:answer", {
         targetId: fromId,
@@ -259,7 +323,7 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
       cleanupMedia();
       setCallState("idle");
     }
-  }, [createPeerConnection, emitEvent, cleanupMedia]);
+  }, [createPeerConnection, emitEvent, cleanupMedia, flushQueuedCandidates, startIceTimeout]);
 
   const handleVideoMessage = useCallback((data: Record<string, unknown>) => {
     const type = data.type as string;
@@ -292,17 +356,22 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
         callConnectTimeRef.current = Date.now();
         const answer = JSON.parse(content);
         pcRef.current.setRemoteDescription(new RTCSessionDescription(answer)).then(() => {
-          setCallState("connected");
+          flushQueuedCandidates();
         }).catch(() => {});
       }
     } else if (type === "video:ice") {
       if (pcRef.current && content) {
-        const candidate = JSON.parse(content);
+        const candidate = JSON.parse(content) as RTCIceCandidateInit;
+        if (!pcRef.current.currentRemoteDescription) {
+          queuedCandidatesRef.current.push(candidate);
+          return;
+        }
         try {
           pcRef.current.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => {});
         } catch (e) {}
       }
     } else if (type === "video:reject") {
+      clearIceTimeout();
       if (isCallerRef.current) {
         emitEvent("video:call_ended", {
           targetId: fromId,
@@ -315,6 +384,7 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
       setRemoteName("");
       setRemoteAvatar("");
     } else if (type === "video:end") {
+      clearIceTimeout();
       if (isCallerRef.current) {
         const connectTime = callConnectTimeRef.current;
         const status = connectTime ? "completed" : "missed";
@@ -330,7 +400,7 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
       setRemoteName("");
       setRemoteAvatar("");
     }
-  }, [callState, emitEvent, cleanupMedia]);
+  }, [callState, emitEvent, cleanupMedia, clearIceTimeout, flushQueuedCandidates]);
 
   useEffect(() => {
     onVideoMessage(handleVideoMessage);

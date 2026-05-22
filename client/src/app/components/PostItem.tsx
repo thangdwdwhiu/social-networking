@@ -10,6 +10,7 @@ import postService from "@/services/post.service";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { playLikeSound, playUnlikeSound, playCommentSound } from "@/util/sounds";
+import LikersModal from "./LikersModal";
 
 interface PostItemProps {
   postData: PostResponse;
@@ -63,8 +64,11 @@ export default function PostItem({
   const [isPostDeleted, setIsPostDeleted] = useState(false);
   const [isImageModalOpen, setIsImageModalOpen] = useState(false);
   const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
+  const [showLikers, setShowLikers] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [videoPlaying, setVideoPlaying] = useState(false);
+  const [processingLike, setProcessingLike] = useState(false);
+  const processingLikeRef = useRef(false);
 
   const isOwnPost = currentUser?.id === postData.author.id;
   const hasLiked = currentUser
@@ -73,7 +77,9 @@ export default function PostItem({
   const timeString = formatDateToVietnam(postData.createdAt);
 
   const handleLike = async (postId: number) => {
-    if (!currentUser) return;
+    if (!currentUser || processingLikeRef.current) return;
+    processingLikeRef.current = true;
+    setProcessingLike(true);
 
     const isLiked = likes.some((like) => like.userId === currentUser.id);
 
@@ -90,6 +96,9 @@ export default function PostItem({
     } catch (error) {
       toast.error(getErrorMessage(error, "Có lỗi xảy ra khi like"));
       console.log(error);
+    } finally {
+      processingLikeRef.current = false;
+      setProcessingLike(false);
     }
   };
 
@@ -345,7 +354,10 @@ export default function PostItem({
       </div>
 
       <div className="d-flex justify-content-between text-muted small mb-2 px-1">
-        <span>
+        <span
+          style={{ cursor: "pointer" }}
+          onClick={() => setShowLikers(true)}
+        >
           <i className="bi bi-hand-thumbs-up-fill text-black"></i> {likes.length}
         </span>
 
@@ -362,6 +374,7 @@ export default function PostItem({
       <div className="d-flex justify-content-between">
         <button
           onClick={() => handleLike(postData.id)}
+          disabled={processingLike}
           className={`btn flex-fill d-flex align-items-center justify-content-center ${
             styles.actionButton
           } ${hasLiked ? styles.actionButtonActive : ""}`}
@@ -649,6 +662,14 @@ export default function PostItem({
             />
           </div>
         </div>
+      )}
+
+      {showLikers && (
+        <LikersModal
+          postId={postData.id}
+          totalLikes={likes.length}
+          onClose={() => setShowLikers(false)}
+        />
       )}
     </div>
   );
