@@ -26,12 +26,25 @@ interface VideoCallContextType {
   switchCamera: () => void;
 }
 
-const STUN_SERVERS = {
-  iceServers: [
+function getIceServers(): RTCConfiguration {
+  const servers: RTCIceServer[] = [
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun1.l.google.com:19302" },
-  ],
-};
+    { urls: "stun:stun2.l.google.com:19302" },
+    { urls: "stun:stun3.l.google.com:19302" },
+  ];
+
+  const turnUrl = process.env.NEXT_PUBLIC_TURN_URL;
+  if (turnUrl) {
+    servers.push({
+      urls: turnUrl,
+      username: process.env.NEXT_PUBLIC_TURN_USERNAME || undefined,
+      credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL || undefined,
+    });
+  }
+
+  return { iceServers: servers };
+}
 
 const VideoCallContext = createContext<VideoCallContextType>({
   callState: "idle",
@@ -74,6 +87,7 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
   const callStateRef = useRef<CallState>("idle");
   const iceTimeoutRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const queuedCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
+  const candidatesBeforePeerRef = useRef<RTCIceCandidateInit[]>([]);
 
   callStateRef.current = callState;
 
@@ -100,6 +114,7 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
     cleanupInProgress.current = true;
     clearIceTimeout();
     queuedCandidatesRef.current = [];
+    candidatesBeforePeerRef.current = [];
     if (localStreamRef.current) {
       localStreamRef.current.getTracks().forEach(t => t.stop());
       localStreamRef.current = null;
@@ -216,8 +231,12 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
   }, [clearIceTimeout]);
 
   const createPeerConnection = useCallback(async (userId: number) => {
-    const pc = new RTCPeerConnection(STUN_SERVERS);
+    const pc = new RTCPeerConnection(getIceServers());
     pcRef.current = pc;
+
+    for (const c of candidatesBeforePeerRef.current.splice(0)) {
+      queuedCandidatesRef.current.push(c);
+    }
 
     pc.onicecandidate = (e) => {
       if (e.candidate) {
@@ -229,7 +248,12 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
     };
 
     pc.ontrack = (e) => {
-      setRemoteStream(e.streams[0]);
+      if (e.streams && e.streams[0]) {
+        setRemoteStream(e.streams[0]);
+      } else if (e.track) {
+        const fallbackStream = new MediaStream([e.track]);
+        setRemoteStream(fallbackStream);
+      }
       setConnectedIfNeeded();
     };
 
@@ -360,15 +384,17 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
         }).catch(() => {});
       }
     } else if (type === "video:ice") {
-      if (pcRef.current && content) {
+      if (content) {
         const candidate = JSON.parse(content) as RTCIceCandidateInit;
-        if (!pcRef.current.currentRemoteDescription) {
-          queuedCandidatesRef.current.push(candidate);
-          return;
+        if (pcRef.current) {
+          if (!pcRef.current.currentRemoteDescription) {
+            queuedCandidatesRef.current.push(candidate);
+          } else {
+            pcRef.current.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => {});
+          }
+        } else {
+          candidatesBeforePeerRef.current.push(candidate);
         }
-        try {
-          pcRef.current.addIceCandidate(new RTCIceCandidate(candidate)).catch(() => {});
-        } catch (e) {}
       }
     } else if (type === "video:reject") {
       clearIceTimeout();

@@ -205,20 +205,38 @@ public class GlobalSocket {
 
             case "video:offer":
                 if (incomingEvent.getTargetId() != null) {
-                    Long recipientId = incomingEvent.getTargetId();
+                    Long calleeId = incomingEvent.getTargetId();
                     incomingEvent.setTargetId(userId);
                     String json = objectMapper.writeValueAsString(incomingEvent);
-                    PENDING_OFFERS.put(recipientId, json);
-                    connectionRegistry.sendToUser(recipientId, json);
+                    PENDING_OFFERS.put(calleeId, json);
+                    connectionRegistry.sendToUser(calleeId, json);
                 }
                 break;
 
             case "video:answer":
-            case "video:ice":
             case "video:reject":
+                if (incomingEvent.getTargetId() != null) {
+                    Long callerId = incomingEvent.getTargetId();
+                    PENDING_OFFERS.remove(userId);
+                    incomingEvent.setTargetId(userId);
+                    String json = objectMapper.writeValueAsString(incomingEvent);
+                    connectionRegistry.sendToUser(callerId, json);
+                }
+                break;
+
+            case "video:ice":
+                if (incomingEvent.getTargetId() != null) {
+                    Long recipientId = incomingEvent.getTargetId();
+                    incomingEvent.setTargetId(userId);
+                    String json = objectMapper.writeValueAsString(incomingEvent);
+                    connectionRegistry.sendToUser(recipientId, json);
+                }
+                break;
+
             case "video:end":
                 if (incomingEvent.getTargetId() != null) {
                     Long recipientId = incomingEvent.getTargetId();
+                    PENDING_OFFERS.remove(userId);
                     PENDING_OFFERS.remove(recipientId);
                     incomingEvent.setTargetId(userId);
                     String json = objectMapper.writeValueAsString(incomingEvent);

@@ -14,39 +14,56 @@ export default function ActiveCall() {
   const localVideoRef = React.useRef<HTMLVideoElement>(null);
   const remoteVideoRef = React.useRef<HTMLVideoElement>(null);
 
+  const safelyPlayVideo = React.useCallback((el: HTMLVideoElement) => {
+    const promise = el.play();
+    if (promise) {
+      promise.catch(() => {
+        const onInteraction = () => {
+          el.play().catch(() => {});
+          document.removeEventListener("click", onInteraction);
+          document.removeEventListener("touchstart", onInteraction);
+        };
+        document.addEventListener("click", onInteraction, { once: true });
+        document.addEventListener("touchstart", onInteraction, { once: true });
+      });
+    }
+  }, []);
+
   const setLocalVideo = React.useCallback((el: HTMLVideoElement | null) => {
     if (el) {
       (localVideoRef as React.MutableRefObject<HTMLVideoElement | null>).current = el;
       if (localStream) {
         el.srcObject = localStream;
-        el.play().catch(() => {});
+        el.muted = true;
+        safelyPlayVideo(el);
       }
     }
-  }, [localStream]);
+  }, [localStream, safelyPlayVideo]);
 
   const setRemoteVideo = React.useCallback((el: HTMLVideoElement | null) => {
     if (el) {
       (remoteVideoRef as React.MutableRefObject<HTMLVideoElement | null>).current = el;
       if (remoteStream) {
         el.srcObject = remoteStream;
-        el.play().catch(() => {});
+        safelyPlayVideo(el);
       }
     }
-  }, [remoteStream]);
+  }, [remoteStream, safelyPlayVideo]);
 
   React.useEffect(() => {
     if (localVideoRef.current && localStream) {
       localVideoRef.current.srcObject = localStream;
-      localVideoRef.current.play().catch(() => {});
+      localVideoRef.current.muted = true;
+      safelyPlayVideo(localVideoRef.current);
     }
-  }, [localStream]);
+  }, [localStream, safelyPlayVideo]);
 
   React.useEffect(() => {
     if (remoteVideoRef.current && remoteStream) {
       remoteVideoRef.current.srcObject = remoteStream;
-      remoteVideoRef.current.play().catch(() => {});
+      safelyPlayVideo(remoteVideoRef.current);
     }
-  }, [remoteStream]);
+  }, [remoteStream, safelyPlayVideo]);
 
   if (callState === "idle" || callState === "ringing") return null;
 
