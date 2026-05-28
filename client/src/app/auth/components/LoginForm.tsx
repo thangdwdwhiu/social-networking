@@ -6,6 +6,7 @@ import styles from '../auth.module.css';
 import authService from '@/services/auth.service';
 import { useAuth } from '@/context/AuthContext';
 import { getClientAuthCookieHeader } from '@/lib/authCookies';
+import Link from 'next/link';
 import { GoogleLogin } from '@react-oauth/google';
 
 interface LoginFormProps {
@@ -115,6 +116,20 @@ export default function LoginForm({ onSwitchToRegister }: LoginFormProps) {
               color: '#6c757d'
             }}
           ></i>
+        </div>
+        <div className="text-end mb-3">
+          <Link
+            href="/auth/forgot-password"
+            style={{
+              color: "#6c757d",
+              fontSize: "0.875rem",
+              textDecoration: "none",
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.textDecoration = "underline")}
+            onMouseLeave={(e) => (e.currentTarget.style.textDecoration = "none")}
+          >
+            <i className="bi bi-question-circle me-1"></i>Quên mật khẩu?
+          </Link>
         </div>
       </div>
       

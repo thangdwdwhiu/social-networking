@@ -15,13 +15,17 @@ import jakarta.ws.rs.core.NewCookie;
 import jakarta.ws.rs.core.NewCookie.SameSite;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.group17.dto.request.ForgotPasswordRequest;
 import org.group17.dto.request.GoogleLoginRequest;
+import org.group17.dto.request.ResetPasswordRequest;
 import org.group17.dto.response.GoogleAuthResponse;
+import org.group17.dto.response.ResetTokenResponse;
 import org.group17.dto.response.SessionActionResponse;
 import org.group17.dto.response.SessionResponse;
 import org.group17.security.Authenticated;
 import org.group17.security.CurrentUser;
 import org.group17.service.GoogleAuthService;
+import org.group17.service.PasswordResetService;
 import org.group17.service.UserService;
 
 import java.util.List;
@@ -38,6 +42,9 @@ public class AuthController {
 
     @Inject
     GoogleAuthService googleAuthService;
+
+    @Inject
+    PasswordResetService passwordResetService;
 
     @Inject
     CurrentUser currentUser;
@@ -97,6 +104,26 @@ public class AuthController {
         return Response.ok(response)
                 .cookie(buildAuthCookie(response.getToken()))
                 .build();
+    }
+
+    @POST
+    @Path("/forgot-password")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response forgotPassword(@Valid ForgotPasswordRequest request) {
+        passwordResetService.requestReset(request.getEmail());
+        return Response.ok(ResetTokenResponse.builder()
+                .success(true)
+                .message("Email đặt lại mật khẩu đã được gửi thành công")
+                .build()).build();
+    }
+
+    @POST
+    @Path("/reset-password")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response resetPassword(@Valid ResetPasswordRequest request) {
+        ResetTokenResponse response = passwordResetService.resetPassword(
+                request.getToken(), request.getNewPassword());
+        return Response.ok(response).build();
     }
 
     private NewCookie buildAuthCookie(String token) {

@@ -27,13 +27,13 @@ export function middleware(request: NextRequest) {
     return response;
   }
 
-  const isAuthPage = pathname === "/auth";
+  const isAuthPage = pathname === "/auth" || pathname.startsWith("/auth/");
 
   if (!clientAuth && !isAuthPage) {
     return NextResponse.redirect(new URL("/auth", request.url));
   }
 
-  if (clientAuth && isAuthPage) {
+  if (clientAuth && isAuthPage && pathname === "/auth") {
     return NextResponse.redirect(new URL("/", request.url));
   }
 
