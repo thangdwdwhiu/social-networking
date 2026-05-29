@@ -68,11 +68,16 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   const pingRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const attemptRef = useRef(0);
   const videoCallbackRef = useRef<VideoCallback | null>(null);
+  const currentUserRef = useRef(currentUser);
+  const connectRef = useRef<() => void>(() => {});
+
+  useEffect(() => { currentUserRef.current = currentUser; }, [currentUser]);
 
   const unreadNotifCount = notifications.filter(n => !n.isRead).length;
 
   const connect = useCallback(() => {
     if (!currentUser) return;
+    if (!document.cookie.includes(CLIENT_AUTH_COOKIE) && !document.cookie.includes(LEGACY_AUTH_COOKIE)) return;
     if (ws.current?.readyState === WebSocket.OPEN || ws.current?.readyState === WebSocket.CONNECTING) return;
 
     const finalUrl = `${process.env.NEXT_PUBLIC_WS_URL}`;
@@ -224,7 +229,11 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       }
       const delay = Math.min(1000 * Math.pow(2, attemptRef.current), 30000);
       attemptRef.current++;
-      reconnectRef.current = setTimeout(connect, delay);
+      reconnectRef.current = setTimeout(() => {
+        if (currentUserRef.current) {
+          connectRef.current();
+        }
+      }, delay);
     };
 
     ws.current.onerror = () => {
@@ -233,6 +242,8 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       }
     };
   }, [currentUser, navigate]);
+
+  useEffect(() => { connectRef.current = connect; }, [connect]);
 
   useEffect(() => {
     if (!currentUser) {

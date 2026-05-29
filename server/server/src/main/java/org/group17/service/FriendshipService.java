@@ -96,17 +96,17 @@ public class FriendshipService {
     @Transactional
     public Map<String, Object> sendRequest(Long currentUserId, Long targetUserId) {
         if (currentUserId.equals(targetUserId)) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Cannot send friend request to yourself");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "không được gửi lời mời cho chính bản thân");
         }
 
         User target = userRepository.findByIdOptional(targetUserId)
-                .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "User not found"));
+                .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "Không tìm thấy người dùng"));
 
         User sender = userRepository.findByIdOptional(currentUserId)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_SESSION));
 
         friendshipRepository.findAnyBetween(currentUserId, targetUserId).ifPresent(f -> {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Friend request already exists");
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Yêu cầu kết bạn đã tồn tại");
         });
 
         Friendship friendship = Friendship.builder()
