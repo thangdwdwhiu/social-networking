@@ -87,7 +87,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       console.log("🟢 [Socket] Đã kết nối thành công!");
       setIsConnected(true);
       if (attemptRef.current > 0) {
-        toast.success("🟢 Đã kết nối lại!");
+        console.log("🟢 Đã kết nối lại!");
       }
       attemptRef.current = 0;
 
@@ -225,7 +225,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       console.log("🔴 [Socket] Đã ngắt kết nối.");
       setIsConnected(false);
       if (attemptRef.current === 0) {
-        toast.warn("🔴 Mất kết nối tới máy chủ, đang thử kết nối lại...");
+        console.log("🔴 Mất kết nối tới máy chủ, đang thử kết nối lại...");
       }
       const delay = Math.min(1000 * Math.pow(2, attemptRef.current), 30000);
       attemptRef.current++;
@@ -238,7 +238,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
 
     ws.current.onerror = () => {
       if (attemptRef.current === 0) {
-        toast.error("🔴 Lỗi kết nối mạng, vui lòng kiểm tra đường truyền");
+        console.log("🔴 Lỗi kết nối mạng, vui lòng kiểm tra đường truyền");
       }
     };
   }, [currentUser, navigate]);
