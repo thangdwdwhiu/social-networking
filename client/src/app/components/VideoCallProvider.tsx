@@ -28,18 +28,6 @@ interface VideoCallContextType {
   switchCamera: () => void;
 }
 
-// TURN dự phòng miễn phí (Open Relay). Chỉ dùng khi chưa cấu hình NEXT_PUBLIC_TURN_URL.
-// Khi có TURN riêng (coturn/VPS) thì biến môi trường sẽ ghi đè.
-const FALLBACK_TURN: RTCIceServer = {
-  urls: [
-    "turn:openrelay.metered.ca:80",
-    "turn:openrelay.metered.ca:443",
-    "turn:openrelay.metered.ca:443?transport=tcp",
-  ],
-  username: "openrelayproject",
-  credential: "openrelayproject",
-};
-
 function getIceServers(): RTCConfiguration {
   const servers: RTCIceServer[] = [
     { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
@@ -52,8 +40,6 @@ function getIceServers(): RTCConfiguration {
       username: process.env.NEXT_PUBLIC_TURN_USERNAME || undefined,
       credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL || undefined,
     });
-  } else {
-    servers.push(FALLBACK_TURN);
   }
 
   return { iceServers: servers, iceCandidatePoolSize: 2 };
