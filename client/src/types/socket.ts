@@ -9,7 +9,7 @@ export interface Actor {
 
 export interface Notification {
   id: number;
-  type: "like" | "comment" | "friendRequest" | "friendAccepted" | "newPost";
+  type: "like" | "comment" | "friendRequest" | "friendAccepted" | "newPost" | "mention";
   targetId: number;
   isRead: boolean;
   createdAt: string;

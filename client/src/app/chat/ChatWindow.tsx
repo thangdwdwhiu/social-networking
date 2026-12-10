@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import styles from "./chat.module.css";
+import chatService, { GroupMember } from "@/services/chat.service";
 import { ChatGroup, ChatMessage } from "@/services/chat.service";
 import getImageUrl from "@/util/getImageUrl";
 import { formatDateToVietnam } from "@/util/formatDate";
@@ -48,9 +49,15 @@ export default function ChatWindow({
   const { userStatuses } = useSocket();
   const { startCall, callState } = useVideoCall();
   const otherUserId = activeGroup.isPrivate ? activeGroup.otherUserId : null;
-  const isOnline = otherUserId ? (userStatuses[otherUserId] ?? false) : false;
+  const isOnline = otherUserId ? (userStatuses[otherUserId] ?? activeGroup.online ?? false) : false;
   const isFriend = otherUserId ? friends.some(f => f.id === otherUserId) : false;
   const [messageText, setMessageText] = useState("");
+  const [mentionMembers,setMentionMembers]=useState<GroupMember[]>([]);
+  useEffect(()=>{let active=true;setMentionMembers([]);if(!activeGroup.isPrivate)chatService.getGroupMembers(activeGroup.id).then(m=>{if(active)setMentionMembers(m)}).catch(()=>{});return()=>{active=false}},[activeGroup.id,activeGroup.isPrivate]);
+  const mentionMatch=messageText.match(/@([^@\n]*)$/);
+  const mentionChoices=mentionMatch?mentionMembers.filter(m=>m.fullName.toLocaleLowerCase().includes(mentionMatch[1].toLocaleLowerCase())).slice(0,8):[];
+  const insertMention=(value:string)=>setMessageText(text=>text.replace(/@[^@\n]*$/,value+" "));
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const navigate = useRouter();
   const atTopRef = useRef(false);
@@ -282,7 +289,7 @@ export default function ChatWindow({
                         onClick={() => window.open(getImageUrl(msg.imageUrl!), "_blank")}
                       />
                     )}
-                    {msg.content && <span>{msg.content}</span>}
+                    {msg.content && <span>{msg.content?.replace(/@\[([^\]]+)\]\(\d+\)/g,"@$1")}</span>}
                   </div>
                   <span className={styles.messageTime}>{formatDateToVietnam(msg.createdAt)}</span>
                 </div>
@@ -339,6 +346,10 @@ export default function ChatWindow({
             </>
           )}
 
+          {!activeGroup.isPrivate && mentionMatch && <div className="position-absolute bg-white border shadow rounded p-2" style={{bottom:70,maxHeight:220,overflowY:"auto",zIndex:10}}>
+            <button type="button" className="btn btn-light d-block" onClick={()=>insertMention("@everyone")}>@ mọi người</button>
+            {mentionChoices.map(m=><button key={m.id} type="button" className="btn btn-light d-block" onClick={()=>insertMention(`@[${m.fullName}](${m.id})`)}>{m.fullName}</button>)}
+          </div>}
           <div className={`${styles.inputWrapper} ${showImagePicker ? styles.inputWrapperShrunk : ""}`}>
             <textarea
               ref={inputRef}

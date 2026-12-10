@@ -1,5 +1,5 @@
-import api from "@/lib/api";
-import { PostResponse } from "@/types/database";
+import api, { resolveApiBaseUrl } from "@/lib/api";
+import { PostReaction, PostResponse } from "@/types/database";
 
 export interface EditPostResponse {
   success: boolean;
@@ -21,6 +21,7 @@ export interface LikerUser {
   userId: number;
   fullName: string;
   avatarUrl: string | null;
+  reaction?: PostReaction;
 }
 
 export interface LikersPageResponse {
@@ -51,13 +52,24 @@ class PostService {
       credentials: "include",
     })
   }
-    async unlike(postId: number) {
+  async react(postId: number, reaction: PostReaction) {
+    return api<{ success: boolean; reaction: PostReaction }>(`/posts/${postId}/reaction/${reaction}`, {
+      method: "PUT",
+      credentials: "include",
+    });
+  }
+
+  async unlike(postId: number) {
     return api(`/posts/${postId}/unlike`, {
       method: "POST",
       credentials: "include",
     })
   }
-  async comment(content: string, postId: number) {
+  async comment(content: string, postId: number, image?: File | null) {
+    if (image) {
+      const form = new FormData(); form.append("content", content); form.append("image", image);
+      return api(`/posts/${postId}/comments`, {method: "POST", body: form, credentials: "include"});
+    }
     return api(`/posts/${postId}/comments`, {
       method: "POST",
       credentials: "include",
@@ -74,7 +86,7 @@ class PostService {
     }
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", `${process.env.NEXT_PUBLIC_API_URL}/posts`);
+      xhr.open("POST", `${resolveApiBaseUrl()}/posts`);
       xhr.withCredentials = true;
       xhr.upload.onprogress = (e) => {
         if (e.lengthComputable) {

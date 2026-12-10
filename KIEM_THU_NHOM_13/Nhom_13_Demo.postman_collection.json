@@ -1,0 +1,242 @@
+{
+  "info": {
+    "name": "Nhóm 13 - Demo kiểm thử tự động",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Chạy theo thứ tự trên PostgreSQL QA riêng. Các assertion kiểm phần API của từng ca trong Excel."
+  },
+  "item": [
+    {
+      "name": "AUT-001 | Đăng ký tài khoản thử",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/users/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"fullName\": \"QA Nhóm 13\", \"email\": \"{{qaEmail}}\", \"password\": \"{{qaPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"qaEmail\", \"qa.postman.\" + pm.variables.replaceIn(\"{{$guid}}\") + \"@example.test\");",
+              "pm.collectionVariables.set(\"qaPassword\", \"QA-\" + pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"AUT-001 | HTTP 201 và đúng email\", () => {",
+              "    pm.response.to.have.status(201);",
+              "    pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get(\"qaEmail\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "AUT-002 | Từ chối email trùng",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/users/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"fullName\": \"QA Nhóm 13\", \"email\": \"{{qaEmail}}\", \"password\": \"{{qaPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"AUT-002 | HTTP 409 và EMAIL_ALREADY_EXISTS\", () => {",
+              "    pm.response.to.have.status(409);",
+              "    pm.expect(pm.response.json().code).to.eql(\"EMAIL_ALREADY_EXISTS\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "AUT-009 | Từ chối mật khẩu sai",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/users/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"{{qaEmail}}\", \"password\": \"Sai-mat-khau-QA\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"AUT-009 | HTTP 401 và INVALID_CREDENTIALS\", () => {",
+              "    pm.response.to.have.status(401);",
+              "    pm.expect(pm.response.json().code).to.eql(\"INVALID_CREDENTIALS\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "AUT-008 | Đăng nhập thành công",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/users/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\": \"{{qaEmail}}\", \"password\": \"{{qaPassword}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"AUT-008 | HTTP 200 và đúng người dùng\", () => {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().user.email).to.eql(pm.collectionVariables.get(\"qaEmail\"));",
+              "});",
+              "pm.test(\"AUT-019 | Cookie token có HttpOnly\", () => {",
+              "    const cookie = pm.response.headers.get(\"Set-Cookie\") || \"\";",
+              "    pm.expect(cookie).to.match(/^token=/i);",
+              "    pm.expect(cookie).to.match(/;\\s*HttpOnly(?:;|$)/i);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ENV-003 | Bảng tin trống sau đăng nhập",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/posts?page=1&size=10",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"ENV-003 | HTTP 200 và danh sách bài trống\", () => {",
+              "    pm.response.to.have.status(200);",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.posts).to.be.an(\"array\").that.is.empty;",
+              "    pm.expect(data.hasMore).to.equal(false);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "AUT-017 | Đăng xuất phiên thử",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/users/logout",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"AUT-017 | HTTP 200 và cookie bị xóa\", () => {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.headers.get(\"Set-Cookie\") || \"\").to.match(/Max-Age=0|Expires=/i);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "AUT-018 | Bảng tin yêu cầu đăng nhập",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/posts?page=1&size=10",
+        "header": []
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"AUT-018 | HTTP 401 sau khi đăng xuất\", () => {",
+              "    pm.response.to.have.status(401);",
+              "    pm.expect(pm.response.json().code).to.eql(\"MISSING_AUTH_COOKIE\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:18085/api/v1"
+    }
+  ]
+}

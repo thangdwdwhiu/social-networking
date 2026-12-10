@@ -95,6 +95,10 @@ public class GlobalSocket {
 
             boolean wasOffline = !connectionRegistry.isUserOnline(userId);
             connectionRegistry.register(userId, connection);
+            Map<Long, Boolean> snapshot = new HashMap<>();
+            for (User peer : User.<User>listAll()) snapshot.put(peer.getId(), connectionRegistry.isUserOnline(peer.getId()));
+            for (Long id : connectionRegistry.onlineUserIds()) snapshot.put(id,true);
+            connection.sendTextAndAwait(objectMapper.writeValueAsString(Map.of("type","presenceSnapshot","statuses",snapshot)));
 
             if (wasOffline) {
                 broadcastToFriends(userId, Map.of("type", "userOnline", "userId", userId));
@@ -165,6 +169,7 @@ public class GlobalSocket {
 
                 userTransaction.begin();
                 try {
+                    userService.requireActiveSession(session.token());
                     processEvent(incomingEvent, connection, session.userId());
                     userTransaction.commit();
                 } catch (Exception e) {
@@ -204,6 +209,8 @@ public class GlobalSocket {
                 break;
 
             case "video:offer":
+                incomingEvent.setSenderName(sender.getFullName());
+                incomingEvent.setAvatarUrl(sender.getAvatarUrl());
                 if (incomingEvent.getTargetId() != null) {
                     Long calleeId = incomingEvent.getTargetId();
                     incomingEvent.setTargetId(userId);
@@ -276,6 +283,7 @@ public class GlobalSocket {
     }
 
     private void handleChatMessage(SocketEvent incomingEvent, WebSocketConnection connection, User sender) throws Exception {
+        if (!groupMemberRepository.existsByGroupIdAndUserId(incomingEvent.getTargetId(), sender.getId())) return;
         ChatGroup group = ChatGroup.findById(incomingEvent.getTargetId());
         if (group == null) return;
 
@@ -456,7 +464,7 @@ public class GlobalSocket {
     private void broadcastToFriends(Long userId, Map<String, Object> payload) {
         try {
             String json = objectMapper.writeValueAsString(payload);
-            List<Long> friendIds = userService.getFriendIds(userId);
+            List<Long> friendIds = java.util.stream.Stream.concat(userService.getFriendIds(userId).stream(),connectionRegistry.onlineUserIds().stream()).distinct().toList();
             if (!friendIds.isEmpty()) {
                 managedExecutor.execute(() -> broadcastToUsers(friendIds, json));
             }

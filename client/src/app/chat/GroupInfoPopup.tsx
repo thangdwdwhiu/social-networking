@@ -1,5 +1,9 @@
 "use client";
 
+import {useSocket} from "@/context/SocketContext";
+import api from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
+import {toast} from "react-toastify";
 import { useState, useEffect, useRef } from "react";
 import styles from "./chat.module.css";
 import { ChatGroup, GroupMember } from "@/services/chat.service";
@@ -53,6 +57,12 @@ export default function GroupInfoPopup({
   const [settingTheme, setSettingTheme] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const {currentUser}=useAuth();
+  const {userStatuses}=useSocket();
+  const isGroupAdmin=members.some(m=>m.id===currentUser?.id&&m.role==="admin");
+  async function transfer(id:number){if(!confirm("Chuyển quyền quản trị nhóm cho thành viên này?"))return;
+    try{await api(`/chat-groups/${group.id}/admin/${id}`,{method:"POST"});toast.success("Đã chuyển quyền quản trị");onClose();}
+    catch(e){toast.error(e instanceof Error?e.message:"Không thể chuyển quyền")}}
   const memberIds = new Set(members.map(m => m.id));
 
   useEffect(() => {
@@ -342,6 +352,7 @@ export default function GroupInfoPopup({
                     />
                     <div className={styles.memberInfo}>
                       <span className={styles.memberName}>{m.fullName}</span>
+                      {isGroupAdmin&&m.id!==currentUser?.id&&!group.isPrivate&&<button type="button" className="btn btn-sm btn-outline-primary" onClick={e=>{e.stopPropagation();void transfer(m.id)}}>Nhường quản trị</button>}
                       <span className={styles.memberRole}>
                         {m.role === "admin" ? "Quản trị viên" : "Thành viên"}
                       </span>
@@ -349,7 +360,7 @@ export default function GroupInfoPopup({
                     <span
                       style={{
                         width: 10, height: 10, borderRadius: "50%",
-                        backgroundColor: m.isOnline ? "#31a24c" : "#ced4da",
+                        backgroundColor: (userStatuses[m.id] ?? m.isOnline) ? "#31a24c" : "#ced4da",
                         flexShrink: 0,
                       }}
                     />

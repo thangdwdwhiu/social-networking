@@ -58,6 +58,9 @@ public class ChatGroupService {
     @Inject
     ConnectionRegistry connectionRegistry;
 
+    @Inject org.group17.websocket.RealtimePublisher realtimePublisher;
+    @Inject NotificationService mentionNotifications;
+
     @Inject
     ObjectMapper objectMapper;
 
@@ -86,6 +89,7 @@ public class ChatGroupService {
                             .latestMessageAt(latest != null ? toUtcOffset(latest.getCreatedAt()).toString() : null)
                             .latestMessageSenderId(latest != null && latest.getSender() != null ? latest.getSender().getId() : null)
                             .latestMessageSender(latest != null && latest.getSender() != null ? latest.getSender().getFullName() : null)
+                            .online(resolveOtherUserId(group,userId)!=null && connectionRegistry.isUserOnline(resolveOtherUserId(group,userId)))
                             .otherUserId(resolveOtherUserId(group, userId))
                             .lastSeen(resolveLastSeen(group, userId))
                             .unreadCount(countUnread(group.getId(), userId))
@@ -188,6 +192,8 @@ public class ChatGroupService {
 
     @Transactional
     public ChatGroupNameUpdateResponse updateGroupName(Long groupId, Long userId, UpdateChatGroupNameRequest request) {
+        GroupMember manager=groupMemberRepository.findByGroupIdAndUserId(groupId,userId).orElseThrow(()->new AppException(ErrorCode.CHAT_GROUP_ACCESS_FORBIDDEN));
+        if(!"admin".equals(manager.getRole()))throw new AppException(ErrorCode.CHAT_GROUP_ACCESS_FORBIDDEN);
         if (request == null || request.getName() == null || request.getName().isBlank()) {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Group name is required");
         }
@@ -346,11 +352,16 @@ public class ChatGroupService {
         if (!groupMemberRepository.existsByGroupIdAndUserId(groupId, userId)) {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "You are not a member of this group");
         }
-        ChatGroup group = ChatGroup.findById(groupId);
-        if (group == null) {
-            throw new AppException(ErrorCode.VALIDATION_ERROR, "Group not found");
+        ChatGroup group = ChatGroup.findById(groupId, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if (group == null) throw new AppException(ErrorCode.VALIDATION_ERROR, "Group not found");
+        List<GroupMember> lockedMembers = GroupMember.list("group.id = ?1 order by id", groupId);
+        GroupMember leaving = lockedMembers.stream().filter(m -> m.getUser().getId().equals(userId)).findFirst().orElseThrow();
+        if (!Boolean.TRUE.equals(group.getIsPrivate()) && "admin".equals(leaving.getRole())) {
+            var remaining = lockedMembers.stream().filter(m -> !m.getUser().getId().equals(userId)).toList();
+            if (remaining.stream().noneMatch(m -> "admin".equals(m.getRole())) && !remaining.isEmpty()) {
+                remaining.get(0).setRole("admin");
+            }
         }
-
         if (!Boolean.TRUE.equals(group.getIsPrivate())) {
             User leaver = userRepository.findByIdOptional(userId)
                     .orElseThrow(() -> new AppException(ErrorCode.INVALID_SESSION));
@@ -434,8 +445,33 @@ public class ChatGroupService {
 
         GroupMessageResponse response = mapToGroupMessage(msg);
         broadcastMessage(memberIds, response, userId);
+        java.util.Set<Long> mentioned = new java.util.HashSet<>();
+        String text = content == null ? "" : content;
+        if (text.contains("@everyone") || text.contains("@mọi người")) mentioned.addAll(memberIds);
+        var matcher = java.util.regex.Pattern.compile("@\\[[^\\]]+\\]\\((\\d+)\\)").matcher(text);
+        while (matcher.find()) { try { mentioned.add(Long.valueOf(matcher.group(1))); } catch (NumberFormatException ignored) {} }
+        mentioned.retainAll(memberIds); mentioned.remove(userId);
+        for (Long id : mentioned) {
+            User receiver = userRepository.findById(id);
+            var notification = mentionNotifications.createNotification("mention", receiver, sender, groupId);
+            try {
+                String json=objectMapper.writeValueAsString(Map.of("id",notification.getId(),"type","mention","targetId",groupId,
+                    "actor",Map.of("id",sender.getId(),"fullName",sender.getFullName()),"isRead",false,"createdAt",java.time.OffsetDateTime.now().toString()));
+                realtimePublisher.send(List.of(id),json);
+            } catch (Exception ex) { LOG.warn("Cannot serialize mention",ex); }
+        }
 
         return response;
+    }
+
+    @Transactional
+    public void transferAdmin(Long groupId, Long actorId, Long targetId) {
+        ChatGroup group=ChatGroup.findById(groupId,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if(group==null || Boolean.TRUE.equals(group.getIsPrivate()))throw new AppException(ErrorCode.CHAT_GROUP_ACCESS_FORBIDDEN);
+        GroupMember actor=groupMemberRepository.findByGroupIdAndUserId(groupId,actorId).orElseThrow(() -> new AppException(ErrorCode.CHAT_GROUP_ACCESS_FORBIDDEN));
+        if(!"admin".equals(actor.getRole()))throw new AppException(ErrorCode.CHAT_GROUP_ACCESS_FORBIDDEN);
+        GroupMember target=groupMemberRepository.findByGroupIdAndUserId(groupId,targetId).orElseThrow(() -> new AppException(ErrorCode.CHAT_GROUP_ACCESS_FORBIDDEN));
+        target.setRole("admin");if(!actorId.equals(targetId))actor.setRole("member");
     }
 
     private void addMember(ChatGroup group, User user, String role) {
@@ -596,7 +632,7 @@ public class ChatGroupService {
                     .pinned(false)
                     .build();
             String json = objectMapper.writeValueAsString(Map.of("type", "newGroup", "data", payload));
-            connectionRegistry.broadcastToUsers(memberIds, json);
+            realtimePublisher.send(memberIds, json);
         } catch (Exception e) {
             LOG.error("Failed to broadcast new group", e);
         }

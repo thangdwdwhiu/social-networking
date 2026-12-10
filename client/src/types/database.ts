@@ -6,6 +6,7 @@ export interface User {
   bio: string | null;
   createdAt: string;
   hasPassword: boolean;
+  role?: "USER" | "ADMIN";
 }
 
 export interface Post {
@@ -30,6 +31,8 @@ export interface FriendUser {
   bio: string | null;
   friendSince: string;
 }
+export type PostReaction = "LIKE" | "LOVE" | "HAHA" | "WOW" | "SAD" | "ANGRY";
+
 export interface Like {
   id: number;
   postId: number;
@@ -52,8 +55,9 @@ export interface PostResponse {
     fullName: string;
     avatarUrl: string | null;
   };
-  likes: { userId: number }[];
+  likes: { userId: number; reaction?: PostReaction }[];
   comments: {
+    imageUrl?: string | null;
     id: number;
     content: string;
     createdAt: string;

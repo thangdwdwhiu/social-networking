@@ -1,5 +1,6 @@
 "use client";
 
+import EmojiPicker from "@/components/EmojiPicker";
 import React, { useState, useEffect, useRef } from "react";
 import styles from "@/app/page.module.css";
 import getImageUrl from "@/util/getImageUrl";
@@ -126,6 +127,7 @@ export default function CreatePost({ onPostCreated }: CreatePostProps) {
           onKeyDown={(e) => e.key === "Enter" && handlePost()}
           disabled={isLoading}
         />
+        <EmojiPicker disabled={isLoading} onSelect={emoji => setContent(value => value + emoji)} />
       </div>
 
       {selectedFile && (
@@ -198,6 +200,7 @@ export default function CreatePost({ onPostCreated }: CreatePostProps) {
         </label>
 
         <button
+          aria-label="Đăng bài viết"
           onClick={handlePost}
           className={`btn w-50 ${styles.actionButton}`}
           disabled={isLoading || !content.trim()}

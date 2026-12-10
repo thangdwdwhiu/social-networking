@@ -41,7 +41,6 @@ export default function RootLayout({
 }>)
 
  {
-  console.log(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID);
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
 <body className={`${inter.className} bg-gray-100 min-h-screen`}>

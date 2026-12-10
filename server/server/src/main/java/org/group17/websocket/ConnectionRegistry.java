@@ -17,18 +17,14 @@ public class ConnectionRegistry {
     private final ConcurrentMap<Long, Set<WebSocketConnection>> connections = new ConcurrentHashMap<>();
 
     public void register(Long userId, WebSocketConnection connection) {
-        connections.computeIfAbsent(userId, k -> ConcurrentHashMap.newKeySet()).add(connection);
+        connections.compute(userId,(id,set) -> { if(set==null)set=ConcurrentHashMap.newKeySet();set.add(connection);return set; });
     }
 
     public void unregister(Long userId, WebSocketConnection connection) {
-        Set<WebSocketConnection> userConnections = connections.get(userId);
-        if (userConnections != null) {
-            userConnections.remove(connection);
-            if (userConnections.isEmpty()) {
-                connections.remove(userId);
-            }
-        }
+        connections.computeIfPresent(userId,(id,set) -> {set.remove(connection);return set.isEmpty()?null:set;});
     }
+
+    public Set<Long> onlineUserIds() { return Set.copyOf(connections.keySet()); }
 
     public void sendToUser(Long userId, String message) {
         Set<WebSocketConnection> userConnections = connections.get(userId);
@@ -42,9 +38,7 @@ public class ConnectionRegistry {
                 userConnections.remove(conn);
             }
         }
-        if (userConnections.isEmpty()) {
-            connections.remove(userId);
-        }
+        connections.computeIfPresent(userId,(id,set)->set.isEmpty()?null:set);
     }
 
     public void broadcastToUsers(Collection<Long> userIds, String message) {

@@ -40,6 +40,10 @@ public class User extends PanacheEntityBase {
     @Column(columnDefinition = "TEXT")
     private String bio;
 
+    @Builder.Default
+    @Column(nullable = false, length = 16)
+    private String role = "USER";
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;

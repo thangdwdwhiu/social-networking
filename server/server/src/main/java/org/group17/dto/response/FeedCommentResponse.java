@@ -13,6 +13,8 @@ public class FeedCommentResponse {
 
     private String content;
 
+    private String imageUrl;
+
     private OffsetDateTime createdAt;
 
     private FeedAuthorResponse author;

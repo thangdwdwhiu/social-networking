@@ -14,3 +14,13 @@ node_modules/
 .idea/
 .sql
 .DS_Store
+.idea
+
+# Deploy runtime
+.deploy/
+.env.deploy
+client/.env.production.local
+
+# Python
+__pycache__/
+*.pyc

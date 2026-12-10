@@ -12,3 +12,4 @@ import java.lang.annotation.Target;
 @Target({ElementType.TYPE, ElementType.METHOD})
 public @interface Authenticated {
 }
+// lọc request chỉ cho phép người dùng đã đăng nhập

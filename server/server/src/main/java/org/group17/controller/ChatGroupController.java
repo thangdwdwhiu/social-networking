@@ -103,6 +103,12 @@ public class ChatGroupController {
         return Response.ok(chatGroupService.deleteGroup(groupId, currentUser.getUserId())).build();
     }
 
+    @POST @Path("/{groupId}/admin/{userId}") @Authenticated
+    public Response transferAdmin(@PathParam("groupId") Long groupId,@PathParam("userId") Long userId) {
+        chatGroupService.transferAdmin(groupId,currentUser.getUserId(),userId);
+        return Response.ok(Map.of("success",true)).build();
+    }
+
     @POST
     @Path("/{groupId}/pin")
     @Authenticated

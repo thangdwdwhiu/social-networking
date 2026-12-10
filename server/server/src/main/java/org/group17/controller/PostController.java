@@ -95,6 +95,16 @@ public class PostController {
         return Response.ok(postService.createComment(postId, currentUser.getUserId(), request.getContent())).build();
     }
 
+    @POST
+    @Path("/{postId}/comments")
+    @Authenticated
+    @Consumes(MediaType.MULTIPART_FORM_DATA)
+    public Response createImageComment(@PathParam("postId") Long postId,
+            @org.jboss.resteasy.reactive.RestForm("content") String content,
+            @org.jboss.resteasy.reactive.RestForm("image") org.jboss.resteasy.reactive.multipart.FileUpload image) {
+        return Response.ok(postService.createComment(postId, currentUser.getUserId(), content, image)).build();
+    }
+
     @DELETE
     @Path("/{postId}/comments/{commentId}")
     @Authenticated

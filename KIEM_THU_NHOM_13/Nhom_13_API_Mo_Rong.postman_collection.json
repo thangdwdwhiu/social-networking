@@ -1,0 +1,3954 @@
+{
+  "info": {
+    "name": "Nhóm 13 - Kiểm thử API mở rộng",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Dùng Collection Runner theo thứ tự thư mục. CSDL PostgreSQL QA riêng trên 127.0.0.1:18087. SETUP, SWITCH và VERIFY là bước chuẩn bị hoặc đối chiếu. Mã còn lại nối với dòng trong Excel và kiểm phần API của ca."
+  },
+  "item": [
+    {
+      "name": "01 · Đăng ký, đăng nhập và hồ sơ",
+      "item": [
+        {
+          "name": "AUT-001 | Đăng ký email mới",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/register",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fullName\": \"QA An {{run}}\", \"email\": \"{{emailA}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const run = pm.variables.replaceIn(\"{{$guid}}\").slice(0, 12);",
+                  "pm.collectionVariables.set(\"run\", run);",
+                  "pm.collectionVariables.set(\"qaPassword\", \"Local-QA-\" + pm.variables.replaceIn(\"{{$guid}}\"));",
+                  "for (const letter of [\"A\", \"B\", \"C\", \"D\"]) {",
+                  "    pm.collectionVariables.set(\"email\" + letter, \"qa.\" + letter.toLowerCase() + \".\" + run + \"@example.test\");",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUT-001 | Đăng ký email mới\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.id).to.be.a(\"number\");",
+                  "});",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set(\"idA\", body.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUT-002 | Email đã tồn tại",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/register",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fullName\": \"QA An\", \"email\": \"{{emailA}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUT-002 | Email đã tồn tại\", function () {",
+                  "    pm.response.to.have.status(409);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"EMAIL_ALREADY_EXISTS\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUT-003 | Email sai định dạng",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/register",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fullName\": \"QA\", \"email\": \"khong-co-at\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUT-003 | Email sai định dạng\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUT-004 | Thiếu họ tên",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/register",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fullName\": \"   \", \"email\": \"emptyname.{{run}}@example.test\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUT-004 | Thiếu họ tên\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUT-005 | Mật khẩu đăng ký 5 ký tự",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/register",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fullName\": \"QA\", \"email\": \"short.{{run}}@example.test\", \"password\": \"Ab123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUT-005 | Mật khẩu đăng ký 5 ký tự\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUT-006 | Mật khẩu đăng ký đúng 6 ký tự",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/register",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fullName\": \"QA Boundary\", \"email\": \"limit.{{run}}@example.test\", \"password\": \"Ab1234\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUT-006 | Mật khẩu đăng ký đúng 6 ký tự\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.id).to.be.a(\"number\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "VERIFY-AUT-006 | Đăng nhập bằng mật khẩu đúng 6 ký tự",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"limit.{{run}}@example.test\", \"password\": \"Ab1234\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"VERIFY-AUT-006 | Đăng nhập bằng mật khẩu đúng 6 ký tự\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.user.email).to.eql(\"limit.\" + pm.collectionVariables.get(\"run\") + \"@example.test\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SETUP-B | Tạo tài khoản thử B",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/register",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fullName\": \"QA Bình {{run}}\", \"email\": \"{{emailB}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SETUP-B | Tạo tài khoản thử B\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.id).to.be.a(\"number\");",
+                  "});",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set(\"idB\", body.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SETUP-C | Tạo tài khoản thử C",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/register",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fullName\": \"QA Chi {{run}}\", \"email\": \"{{emailC}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SETUP-C | Tạo tài khoản thử C\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.id).to.be.a(\"number\");",
+                  "});",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set(\"idC\", body.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SETUP-D | Tạo tài khoản thử D",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/register",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fullName\": \"QA Duy {{run}}\", \"email\": \"{{emailD}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SETUP-D | Tạo tài khoản thử D\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.id).to.be.a(\"number\");",
+                  "});",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set(\"idD\", body.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUT-009 | Đăng nhập với mật khẩu sai",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{emailA}}\", \"password\": \"Khac-mat-khau-QA\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUT-009 | Đăng nhập với mật khẩu sai\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"INVALID_CREDENTIALS\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUT-010 | Đăng nhập email chưa đăng ký",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"unknown.{{run}}@example.test\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUT-010 | Đăng nhập email chưa đăng ký\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"INVALID_CREDENTIALS\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUT-008 | Đăng nhập email và mật khẩu đúng",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{emailA}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUT-008 | Đăng nhập email và mật khẩu đúng\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.user.email).to.eql(pm.collectionVariables.get(\"emailA\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUT-011 | Chuẩn hóa hoa thường của email",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{emailUpper}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set(\"emailUpper\", pm.collectionVariables.get(\"emailA\").toUpperCase());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUT-011 | Chuẩn hóa hoa thường của email\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.user.email).to.eql(pm.collectionVariables.get(\"emailA\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUT-012 | Thiếu mật khẩu trong JSON",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{emailA}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUT-012 | Thiếu mật khẩu trong JSON\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUT-016 | Thiếu ID token Google",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/google",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"idToken\": \"\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUT-016 | Thiếu ID token Google\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUT-019 | Kiểm tra thuộc tính cookie phiên",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{emailA}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUT-019 | Kiểm tra thuộc tính cookie phiên\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    const header = pm.response.headers.get(\"Set-Cookie\"); pm.expect(header).to.match(/^token=/i); pm.expect(header).to.match(/;\\s*HttpOnly(?:;|$)/i); pm.expect(header).to.match(/Max-Age=604800/i);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ENV-003 | Bảng tin khi chưa có bài",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/posts?page=1&size=10",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ENV-003 | Bảng tin khi chưa có bài\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.posts).to.be.an(\"array\").that.is.empty; pm.expect(body.hasMore).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ENV-004 | Danh sách bạn khi chưa có kết bạn",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/friendships",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ENV-004 | Danh sách bạn khi chưa có kết bạn\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.be.an(\"array\").that.is.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ENV-005 | Danh sách chat khi chưa có hội thoại",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/chat-groups",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ENV-005 | Danh sách chat khi chưa có hội thoại\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.be.an(\"array\").that.is.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PRO-001 | Xem hồ sơ của mình",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/users/{{idA}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PRO-001 | Xem hồ sơ của mình\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.id).to.eql(Number(pm.collectionVariables.get(\"idA\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PRO-002 | Xem hồ sơ người khác",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/users/{{idB}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PRO-002 | Xem hồ sơ người khác\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.id).to.eql(Number(pm.collectionVariables.get(\"idB\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PRO-006 | Danh sách người dùng dạng DTO",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/users",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PRO-006 | Danh sách người dùng dạng DTO\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.some(row => row.id === Number(pm.collectionVariables.get(\"idA\")))).to.be.true; pm.expect(body.every(u => !(\"passwordHash\" in u) && !(\"password\" in u))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PRO-007 | Cập nhật họ tên Unicode",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/users/me/name",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fullName\": \"Nguyễn Ánh QA\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PRO-007 | Cập nhật họ tên Unicode\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.fullName).to.eql(\"Nguyễn Ánh QA\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PRO-009 | Cập nhật tiểu sử đa dòng",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/users/me/bio",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"bio\": \"Dòng một\\nDòng hai 🎉\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PRO-009 | Cập nhật tiểu sử đa dòng\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.bio).to.eql(\"Dòng một\\nDòng hai 🎉\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PRO-010 | Xóa nội dung tiểu sử",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/users/me/bio",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"bio\": \"\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PRO-010 | Xóa nội dung tiểu sử\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.bio == null).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PWD-002 | Email quên mật khẩu không tồn tại",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/forgot-password",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"unknown.{{run}}@example.test\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PWD-002 | Email quên mật khẩu không tồn tại\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"EMAIL_NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PWD-004 | Quên mật khẩu với email sai dạng",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/forgot-password",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"not-an-email\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PWD-004 | Quên mật khẩu với email sai dạng\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PWD-011 | Đổi mật khẩu với mật khẩu cũ sai",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/users/me/password",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"oldPassword\": \"Sai-mat-khau\", \"newPassword\": \"Local-QA-Other\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PWD-011 | Đổi mật khẩu với mật khẩu cũ sai\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"OLD_PASSWORD_INCORRECT\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 · Bài viết, tương tác và tìm kiếm",
+      "item": [
+        {
+          "name": "PST-001 | Đăng bài văn bản",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/posts",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "content",
+                  "value": "QA-{{run}} bài mẫu",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PST-001 | Đăng bài văn bản\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.content).to.eql(\"QA-\" + pm.collectionVariables.get(\"run\") + \" bài mẫu\");",
+                  "});",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set(\"postA\", body.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PST-002 | Chèn emoji vào bài viết",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/posts",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "content",
+                  "value": "QA-{{run}} emoji 🚀",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PST-002 | Chèn emoji vào bài viết\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.content).to.include(\"🚀\");",
+                  "});",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set(\"postEmoji\", body.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PST-003 | Đăng bài chỉ có khoảng trắng",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/posts",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "content",
+                  "value": "   ",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PST-003 | Đăng bài chỉ có khoảng trắng\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PST-016 | Vào chi tiết bài từ liên kết",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/posts/{{postA}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PST-016 | Vào chi tiết bài từ liên kết\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.id).to.eql(Number(pm.collectionVariables.get(\"postA\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PRO-004 | Bài viết theo tác giả",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/users/{{idA}}/posts",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PRO-004 | Bài viết theo tác giả\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.some(row => row.id === Number(pm.collectionVariables.get(\"postA\")))).to.be.true; pm.expect(body.every(post => post.author.id === Number(pm.collectionVariables.get(\"idA\")))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PST-018 | Tác giả sửa bài",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/posts/{{postA}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"content\": \"QA-{{run}} đã sửa\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PST-018 | Tác giả sửa bài\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true); pm.expect(body.content).to.include(\"đã sửa\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PST-019 | Sửa bài thành chuỗi rỗng",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/posts/{{postA}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"content\": \"   \"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PST-019 | Sửa bài thành chuỗi rỗng\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SWITCH-B | Chuyển phiên sang tài khoản B",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{emailB}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SWITCH-B | Chuyển phiên sang tài khoản B\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.user.email).to.eql(pm.collectionVariables.get(\"emailB\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PST-020 | Người dùng thường không sửa bài người khác",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/posts/{{postA}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"content\": \"Thao tác kiểm thử quyền\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PST-020 | Người dùng thường không sửa bài người khác\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"POST_MODIFY_FORBIDDEN\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PST-022 | Người dùng thường không xóa bài người khác",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/posts/{{postA}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PST-022 | Người dùng thường không xóa bài người khác\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"POST_MODIFY_FORBIDDEN\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "INT-001 | Thích bài của người khác",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/posts/{{postA}}/like",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"INT-001 | Thích bài của người khác\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.action).to.eql(\"liked\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "INT-002 | Thích lần hai không nhân bản",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/posts/{{postA}}/like",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"INT-002 | Thích lần hai không nhân bản\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.action).to.eql(\"liked\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "INT-005 | Xem và phân trang người đã thích",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/posts/{{postA}}/likes?page=1&size=2",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"INT-005 | Xem và phân trang người đã thích\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.likers.filter(row => row.userId === Number(pm.collectionVariables.get(\"idB\"))).length).to.eql(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "INT-003 | Bỏ thích bài",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/posts/{{postA}}/unlike",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"INT-003 | Bỏ thích bài\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.action).to.eql(\"unliked\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "INT-004 | Bỏ thích khi chưa thích",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/posts/{{postA}}/unlike",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"INT-004 | Bỏ thích khi chưa thích\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.action).to.eql(\"unliked\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "VERIFY-UNLIKE | Đối chiếu danh sách thích sau khi bỏ thích",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/posts/{{postA}}/likes?page=1&size=2",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"VERIFY-UNLIKE | Đối chiếu danh sách thích sau khi bỏ thích\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.likers).to.be.an(\"array\").that.is.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "INT-006 | Bình luận văn bản JSON",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/posts/{{postA}}/comments",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"content\": \"Bình luận QA\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"INT-006 | Bình luận văn bản JSON\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.content).to.eql(\"Bình luận QA\");",
+                  "});",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set(\"commentB\", body.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "INT-007 | Bình luận có emoji",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/posts/{{postA}}/comments",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"content\": \"Emoji 🎉\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"INT-007 | Bình luận có emoji\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.content).to.include(\"🎉\");",
+                  "});",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set(\"commentEmoji\", body.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "INT-008 | Bình luận chữ trống",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/posts/{{postA}}/comments",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"content\": \"   \"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"INT-008 | Bình luận chữ trống\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SEA-001 | Tìm người theo một phần tên",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/search/users?q=Nguy%E1%BB%85n%20%C3%81nh%20QA",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SEA-001 | Tìm người theo một phần tên\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.some(row => row.id === Number(pm.collectionVariables.get(\"idA\")))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SEA-002 | Tìm kiếm không phân biệt hoa thường",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/search/users?q=NGUY%E1%BB%84N%20%C3%81NH%20QA",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SEA-002 | Tìm kiếm không phân biệt hoa thường\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.some(row => row.id === Number(pm.collectionVariables.get(\"idA\")))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SEA-004 | Tìm bài theo nội dung",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/search/posts?q=QA-{{run}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SEA-004 | Tìm bài theo nội dung\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.some(row => row.id === Number(pm.collectionVariables.get(\"postA\")))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SEA-005 | Từ khóa không trùng bài nào",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/search/posts?q=KhongTonTai-{{run}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SEA-005 | Từ khóa không trùng bài nào\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.be.an(\"array\").that.is.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SEA-006 | Từ khóa rỗng hoặc toàn khoảng trắng",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/search/users?q=%20%20",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SEA-006 | Từ khóa rỗng hoặc toàn khoảng trắng\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.be.an(\"array\").that.is.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SWITCH-C | Chuyển phiên sang tài khoản C",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{emailC}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SWITCH-C | Chuyển phiên sang tài khoản C\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.user.email).to.eql(pm.collectionVariables.get(\"emailC\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "INT-016 | Không xóa bình luận của người khác",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/posts/{{postA}}/comments/{{commentB}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"INT-016 | Không xóa bình luận của người khác\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"COMMENT_DELETE_FORBIDDEN\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SWITCH-B | Chuyển phiên sang tài khoản B",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{emailB}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SWITCH-B | Chuyển phiên sang tài khoản B\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.user.email).to.eql(pm.collectionVariables.get(\"emailB\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "INT-017 | ID bình luận không thuộc bài đang chọn",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/posts/{{postEmoji}}/comments/{{commentB}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"INT-017 | ID bình luận không thuộc bài đang chọn\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"COMMENT_NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "INT-015 | Xóa bình luận của mình",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/posts/{{postA}}/comments/{{commentEmoji}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"INT-015 | Xóa bình luận của mình\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 · Bạn bè và thông báo",
+      "item": [
+        {
+          "name": "SWITCH-A | Chuyển phiên sang tài khoản A",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{emailA}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SWITCH-A | Chuyển phiên sang tài khoản A\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.user.email).to.eql(pm.collectionVariables.get(\"emailA\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "FRI-001 | Gửi lời mời kết bạn mới",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/friendships/{{idB}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"FRI-001 | Gửi lời mời kết bạn mới\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"pending\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "FRI-002 | Gửi lặp lời mời đang chờ",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/friendships/{{idB}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"FRI-002 | Gửi lặp lời mời đang chờ\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "FRI-003 | Không kết bạn với chính mình",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/friendships/{{idA}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"FRI-003 | Không kết bạn với chính mình\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "FRI-004 | Người nhận không tồn tại",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/friendships/2147483647",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"FRI-004 | Người nhận không tồn tại\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SWITCH-B | Chuyển phiên sang tài khoản B",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{emailB}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SWITCH-B | Chuyển phiên sang tài khoản B\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.user.email).to.eql(pm.collectionVariables.get(\"emailB\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "FRI-005 | Danh sách lời mời nhận đúng người",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/friendships/requests",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"FRI-005 | Danh sách lời mời nhận đúng người\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.some(row => row.requesterId === Number(pm.collectionVariables.get(\"idA\")))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "FRI-006 | Chấp nhận lời mời hợp lệ",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/friendships/{{idA}}/accept",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"FRI-006 | Chấp nhận lời mời hợp lệ\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.status).to.eql(\"accepted\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "FRI-007 | Không có lời mời pending",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/friendships/{{idC}}/accept",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"FRI-007 | Không có lời mời pending\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "FRI-011 | Chỉ trả quan hệ đã chấp nhận",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/friendships",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"FRI-011 | Chỉ trả quan hệ đã chấp nhận\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.some(row => row.friendId === Number(pm.collectionVariables.get(\"idA\")))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PRO-005 | Bạn bè hiển thị theo hồ sơ",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/users/{{idA}}/friends",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PRO-005 | Bạn bè hiển thị theo hồ sơ\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.some(row => row.id === Number(pm.collectionVariables.get(\"idB\")))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NOT-003 | Thông báo lời mời và chấp nhận",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/notifications?page=1&size=20",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"NOT-003 | Thông báo lời mời và chấp nhận\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.notifications.some(n => n.type === \"friendRequest\" && n.targetId === Number(pm.collectionVariables.get(\"idA\")))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SWITCH-A | Chuyển phiên sang tài khoản A",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{emailA}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SWITCH-A | Chuyển phiên sang tài khoản A\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.user.email).to.eql(pm.collectionVariables.get(\"emailA\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NOT-002 | Thông báo có bình luận mới",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/notifications?page=1&size=20",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"NOT-002 | Thông báo có bình luận mới\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.notifications.some(n => n.type === \"comment\" && n.targetId === Number(pm.collectionVariables.get(\"postA\")))).to.be.true;",
+                  "});",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set(\"notifA\", body.notifications.find(n => n.type === \"comment\" && n.targetId === Number(pm.collectionVariables.get(\"postA\")))?.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NOT-006 | Đánh dấu một thông báo đã đọc",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/notifications/{{notifA}}/read",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"NOT-006 | Đánh dấu một thông báo đã đọc\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "VERIFY-READ | Đối chiếu trạng thái đọc của thông báo",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/notifications?page=1&size=20",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"VERIFY-READ | Đối chiếu trạng thái đọc của thông báo\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.notifications.find(n => n.id === Number(pm.collectionVariables.get(\"notifA\"))).isRead).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NOT-007 | Đánh dấu đọc tất cả",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/notifications/read-all",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"NOT-007 | Đánh dấu đọc tất cả\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "VERIFY-READ-ALL | Đối chiếu tất cả thông báo đã đọc",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/notifications?page=1&size=20",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"VERIFY-READ-ALL | Đối chiếu tất cả thông báo đã đọc\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.notifications.every(n => n.isRead)).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SWITCH-D | Chuyển phiên sang tài khoản D",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{emailD}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SWITCH-D | Chuyển phiên sang tài khoản D\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.user.email).to.eql(pm.collectionVariables.get(\"emailD\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NOT-009 | Không xóa thông báo của tài khoản khác",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/notifications/{{notifA}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"NOT-009 | Không xóa thông báo của tài khoản khác\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NOT-010 | Không đổi trạng thái đọc của người khác",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/notifications/{{notifA}}/read",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"NOT-010 | Không đổi trạng thái đọc của người khác\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SWITCH-A | Chuyển phiên sang tài khoản A",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{emailA}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SWITCH-A | Chuyển phiên sang tài khoản A\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.user.email).to.eql(pm.collectionVariables.get(\"emailA\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NOT-008 | Xóa thông báo của mình",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/notifications/{{notifA}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"NOT-008 | Xóa thông báo của mình\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 · Chat nhóm, tin nhắn và chủ đề",
+      "item": [
+        {
+          "name": "CHA-003 | Tạo nhóm chat đủ thành viên",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/chat-groups",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"QA Group {{run}}\", \"isPrivate\": false, \"memberIds\": [\"{{idB}}\", \"{{idC}}\"]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CHA-003 | Tạo nhóm chat đủ thành viên\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.id).to.be.a(\"number\"); pm.expect(body.name).to.include(\"QA Group\");",
+                  "});",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set(\"groupId\", body.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CHA-004 | Tạo nhóm không chọn thành viên",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/chat-groups",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"QA Group {{run}}\", \"isPrivate\": false, \"memberIds\": []}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CHA-004 | Tạo nhóm không chọn thành viên\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CHA-005 | Tạo nhóm có ID thành viên không tồn tại",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/chat-groups",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"QA Group {{run}}\", \"isPrivate\": false, \"memberIds\": [\"{{idB}}\", 2147483647]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CHA-005 | Tạo nhóm có ID thành viên không tồn tại\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CHA-009 | Tên và quyền của từng thành viên",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/chat-groups/{{groupId}}/members",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CHA-009 | Tên và quyền của từng thành viên\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.find(row => row.id === Number(pm.collectionVariables.get(\"idA\"))).role).to.eql(\"admin\"); pm.expect(body.find(row => row.id === Number(pm.collectionVariables.get(\"idB\"))).role).to.eql(\"member\"); pm.expect(body).to.have.lengthOf(3);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CHA-011 | Quản trị nhóm đổi tên",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/chat-groups/{{groupId}}/name",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"QA đã đổi tên\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CHA-011 | Quản trị nhóm đổi tên\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.name).to.eql(\"QA đã đổi tên\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CHA-013 | Đổi tên với khoảng trắng",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/chat-groups/{{groupId}}/name",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"   \"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CHA-013 | Đổi tên với khoảng trắng\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "MSG-001 | Gửi tin văn bản và đồng bộ realtime",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/chat-groups/{{groupId}}/messages",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "content",
+                  "value": "QA test tin nhắn",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"MSG-001 | Gửi tin văn bản và đồng bộ realtime\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.content).to.eql(\"QA test tin nhắn\");",
+                  "});",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set(\"messageA\", body.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "VERIFY-MESSAGE | Đối chiếu tin nhắn trong lịch sử",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/chat-groups/{{groupId}}/messages?page=1&size=30",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"VERIFY-MESSAGE | Đối chiếu tin nhắn trong lịch sử\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.messages.some(row => row.id === Number(pm.collectionVariables.get(\"messageA\")))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "MSG-003 | Không gửi tin chỉ có khoảng trắng",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/chat-groups/{{groupId}}/messages",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "content",
+                  "value": "   ",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"MSG-003 | Không gửi tin chỉ có khoảng trắng\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "THM-001 | Hội thoại chưa đặt chủ đề",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/chat-theme/{{groupId}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"THM-001 | Hội thoại chưa đặt chủ đề\", function () {",
+                  "    pm.expect([200,204]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "THM-002 | Đổi chủ đề màu",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/chat-theme/{{groupId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"type\": \"COLOR\", \"value\": \"#f8f9fa\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"THM-002 | Đổi chủ đề màu\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.type).to.eql(\"COLOR\"); pm.expect(body.value).to.eql(\"#f8f9fa\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "THM-004 | Xóa tùy chỉnh chủ đề",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/chat-theme/{{groupId}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"THM-004 | Xóa tùy chỉnh chủ đề\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CHA-023 | Ghim và bỏ ghim cho riêng mình",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/chat-groups/{{groupId}}/pin",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CHA-023 | Ghim và bỏ ghim cho riêng mình\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.pinned).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "VERIFY-UNPIN | Bỏ ghim và đối chiếu cờ pinned",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/chat-groups/{{groupId}}/pin",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"VERIFY-UNPIN | Bỏ ghim và đối chiếu cờ pinned\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.pinned).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "MSG-011 | Nhắc mọi người trong nhóm",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/chat-groups/{{groupId}}/messages",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "content",
+                  "value": "@everyone tin nhắn QA",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"MSG-011 | Nhắc mọi người trong nhóm\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.content).to.include(\"@everyone\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SWITCH-D | Chuyển phiên sang tài khoản D",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{emailD}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SWITCH-D | Chuyển phiên sang tài khoản D\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.user.email).to.eql(pm.collectionVariables.get(\"emailD\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "MSG-005 | Người ngoài không thể gửi tin vào nhóm",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/chat-groups/{{groupId}}/messages",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "content",
+                  "value": "QA ngoài nhóm",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"MSG-005 | Người ngoài không thể gửi tin vào nhóm\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "MSG-007 | Người ngoài không đọc lịch sử",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/chat-groups/{{groupId}}/messages?page=1&size=30",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"MSG-007 | Người ngoài không đọc lịch sử\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "THM-005 | Người ngoài không đổi được chủ đề",
+          "request": {
+            "method": "PUT",
+            "url": "{{baseUrl}}/chat-theme/{{groupId}}",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"type\": \"COLOR\", \"value\": \"#f8f9fa\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"THM-005 | Người ngoài không đổi được chủ đề\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"VALIDATION_ERROR\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SWITCH-B | Chuyển phiên sang tài khoản B",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{emailB}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SWITCH-B | Chuyển phiên sang tài khoản B\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.user.email).to.eql(pm.collectionVariables.get(\"emailB\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CHA-012 | Thành viên thường không được đổi tên",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/chat-groups/{{groupId}}/name",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Tên bị từ chối\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CHA-012 | Thành viên thường không được đổi tên\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"CHAT_GROUP_ACCESS_FORBIDDEN\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CHA-018 | Thành viên thường không được bàn giao",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/chat-groups/{{groupId}}/admin/{{idC}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CHA-018 | Thành viên thường không được bàn giao\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"CHAT_GROUP_ACCESS_FORBIDDEN\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "MSG-008 | Mở hội thoại đánh dấu đã đọc",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/chat-groups/{{groupId}}/read",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"MSG-008 | Mở hội thoại đánh dấu đã đọc\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "VERIFY-MENTION | Đối chiếu mention đã lưu của B",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/notifications?page=1&size=20",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"VERIFY-MENTION | Đối chiếu mention đã lưu của B\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.notifications.some(n => n.type === \"mention\" && n.targetId === Number(pm.collectionVariables.get(\"groupId\")))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SWITCH-A | Chuyển phiên sang tài khoản A",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{emailA}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SWITCH-A | Chuyển phiên sang tài khoản A\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.user.email).to.eql(pm.collectionVariables.get(\"emailA\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CHA-019 | Bàn giao cho người ngoài nhóm",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/chat-groups/{{groupId}}/admin/{{idD}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CHA-019 | Bàn giao cho người ngoài nhóm\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"CHAT_GROUP_ACCESS_FORBIDDEN\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CHA-021 | Admin cuối rời nhóm có người kế nhiệm",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/chat-groups/{{groupId}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CHA-021 | Admin cuối rời nhóm có người kế nhiệm\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SWITCH-B | Chuyển phiên sang tài khoản B",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{emailB}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SWITCH-B | Chuyển phiên sang tài khoản B\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.user.email).to.eql(pm.collectionVariables.get(\"emailB\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "VERIFY-SUCCESSOR | Đối chiếu bàn giao sau khi A rời nhóm",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/chat-groups/{{groupId}}/members",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"VERIFY-SUCCESSOR | Đối chiếu bàn giao sau khi A rời nhóm\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.find(row => row.id === Number(pm.collectionVariables.get(\"idB\"))).role).to.eql(\"admin\"); pm.expect(body.some(m => m.id === Number(pm.collectionVariables.get(\"idA\")))).to.eql(false);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "CHA-017 | Quản trị nhóm bàn giao chủ động",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/chat-groups/{{groupId}}/admin/{{idC}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"CHA-017 | Quản trị nhóm bàn giao chủ động\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "VERIFY-TRANSFER | Đối chiếu quyền B và C sau bàn giao",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/chat-groups/{{groupId}}/members",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"VERIFY-TRANSFER | Đối chiếu quyền B và C sau bàn giao\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.find(row => row.id === Number(pm.collectionVariables.get(\"idC\"))).role).to.eql(\"admin\"); pm.expect(body.find(row => row.id === Number(pm.collectionVariables.get(\"idB\"))).role).to.eql(\"member\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 · Quản trị, dọn bài thử và kiểm tra phiên",
+      "item": [
+        {
+          "name": "ADM-002 | Người thường mở trang quản trị",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/overview",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ADM-002 | Người thường mở trang quản trị\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"FORBIDDEN\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-007 | Người dùng thường không tự cấp quyền",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/admin/users/{{idB}}/role",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"role\": \"ADMIN\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ADM-007 | Người dùng thường không tự cấp quyền\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"FORBIDDEN\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-014 | Người thường không gỡ bài qua API admin",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/admin/posts/{{postA}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ADM-014 | Người thường không gỡ bài qua API admin\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"FORBIDDEN\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SETUP-Q | Chuẩn bị quản trị viên trên server QA",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/register",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"fullName\": \"QA Admin Runner\", \"email\": \"qa.runner.admin@example.test\", \"password\": \"SoloUsoQA-Postman-04Dec!\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SETUP-Q | Chuẩn bị quản trị viên trên server QA\", function () {",
+                  "    pm.expect([201,409]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SWITCH-Q | Đăng nhập quản trị viên QA",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"qa.runner.admin@example.test\", \"password\": \"SoloUsoQA-Postman-04Dec!\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SWITCH-Q | Đăng nhập quản trị viên QA\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.user.email).to.eql(\"qa.runner.admin@example.test\");",
+                  "});",
+                  "if (pm.response.code >= 200 && pm.response.code < 300) {",
+                  "    const body = pm.response.json();",
+                  "    pm.collectionVariables.set(\"idQ\", body.user.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-001 | Quản trị viên xem thống kê",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/overview",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ADM-001 | Quản trị viên xem thống kê\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    for (const key of [\"users\", \"posts\", \"groups\"]) pm.expect(body[key]).to.be.a(\"number\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-004 | Danh sách tài khoản quản trị dạng DTO",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/users?page=0",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ADM-004 | Danh sách tài khoản quản trị dạng DTO\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.every(u => !(\"password\" in u) && !(\"passwordHash\" in u))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-008 | Vai trò không hợp lệ",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/admin/users/{{idD}}/role",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"role\": \"OWNER\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ADM-008 | Vai trò không hợp lệ\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"BAD_REQUEST\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-009 | Admin không thể tự hạ quyền",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/admin/users/{{idQ}}/role",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"role\": \"USER\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ADM-009 | Admin không thể tự hạ quyền\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"BAD_REQUEST\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-010 | Không đổi quyền cho user không tồn tại",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/admin/users/2147483647/role",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"role\": \"ADMIN\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ADM-010 | Không đổi quyền cho user không tồn tại\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-011 | Danh sách bài để kiểm duyệt",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/posts?page=1",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ADM-011 | Danh sách bài để kiểm duyệt\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.posts.some(row => row.id === Number(pm.collectionVariables.get(\"postA\")))).to.be.true;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-013 | Quản trị gỡ bài của người khác",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/admin/posts/{{postA}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ADM-013 | Quản trị gỡ bài của người khác\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-015 | Gỡ bài đã xóa",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/admin/posts/{{postA}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ADM-015 | Gỡ bài đã xóa\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PST-017 | Chi tiết bài đã xóa hoặc không tồn tại",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/posts/{{postA}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PST-017 | Chi tiết bài đã xóa hoặc không tồn tại\", function () {",
+                  "    pm.response.to.have.status(404);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"POST_NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "SWITCH-A | Chuyển phiên sang tài khoản A",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\": \"{{emailA}}\", \"password\": \"{{qaPassword}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"SWITCH-A | Chuyển phiên sang tài khoản A\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.user.email).to.eql(pm.collectionVariables.get(\"emailA\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "PST-021 | Tác giả xóa bài kèm tương tác",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/posts/{{postEmoji}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PST-021 | Tác giả xóa bài kèm tương tác\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.success).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUT-017 | Đăng xuất phiên hiện tại",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/users/logout",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUT-017 | Đăng xuất phiên hiện tại\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AUT-018 | Truy cập bảng tin khi chưa đăng nhập",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/posts",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"AUT-018 | Truy cập bảng tin khi chưa đăng nhập\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"MISSING_AUTH_COOKIE\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "ADM-003 | Quản trị khi chưa đăng nhập",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/admin/overview",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"ADM-003 | Quản trị khi chưa đăng nhập\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql(\"MISSING_AUTH_COOKIE\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:18087/api/v1"
+    }
+  ]
+}

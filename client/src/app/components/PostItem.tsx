@@ -1,10 +1,14 @@
 "use client";
 
+import EmojiPicker from "@/components/EmojiPicker";
 import React, { useState, useRef } from "react";
 import styles from "@/app/page.module.css";
 import { PostResponse } from "@/types/database";
 import getImageUrl from "@/util/getImageUrl";
 import { formatDateToVietnam } from "@/util/formatDate";
+import { POST_REACTIONS } from "@/util/postReactions";
+import type { PostReaction } from "@/types/database";
+import PostReactionButton from "./PostReactionButton";
 import { toast } from "react-toastify";
 import postService from "@/services/post.service";
 import { useRouter } from "next/navigation";
@@ -53,10 +57,14 @@ export default function PostItem({
 
   const [content, setContent] = useState(postData.content);
   const [editingContent, setEditingContent] = useState(postData.content);
-  const [likes, setLikes] = useState<{ userId: number }[]>(postData.likes);
+  const [likes, setLikes] = useState<PostResponse["likes"]>(postData.likes);
   const [comments, setComments] = useState<CommentItem[]>(postData.comments);
   const [showComments, setShowComments] = useState(false);
   const [commentText, setCommentText] = useState("");
+  const [commentImage, setCommentImage] = useState<File | null>(null);
+  const [sendingComment, setSendingComment] = useState(false);
+  const commentSendingRef = useRef(false);
+  const commentFileRef = useRef<HTMLInputElement>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isDeletingPost, setIsDeletingPost] = useState(false);
@@ -71,31 +79,30 @@ export default function PostItem({
   const processingLikeRef = useRef(false);
 
   const isOwnPost = currentUser?.id === postData.author.id;
-  const hasLiked = currentUser
-    ? likes.some((like) => like.userId === currentUser.id)
-    : false;
+  const ownLike = currentUser ? likes.find((like) => like.userId === currentUser.id) : undefined;
+  const activeReaction = ownLike ? POST_REACTIONS[ownLike.reaction ?? "LIKE"] : null;
+  const reactionTypes = Array.from(new Set(likes.map((like) => like.reaction ?? "LIKE")));
   const timeString = formatDateToVietnam(postData.createdAt);
 
-  const handleLike = async (postId: number) => {
+  const handleReaction = async (reaction: PostReaction | null) => {
     if (!currentUser || processingLikeRef.current) return;
     processingLikeRef.current = true;
     setProcessingLike(true);
 
-    const isLiked = likes.some((like) => like.userId === currentUser.id);
-
     try {
-      if (isLiked) {
-        await postService.unlike(postId);
-        setLikes((prev) => prev.filter((like) => like.userId !== currentUser.id));
-        playUnlikeSound();
-      } else {
-        await postService.like(postId);
-        setLikes((prev) => [...prev, { userId: currentUser.id }]);
+      if (reaction) {
+        await postService.react(postData.id, reaction);
         playLikeSound();
+      } else {
+        await postService.unlike(postData.id);
+        playUnlikeSound();
       }
+      setLikes((previous) => {
+        const others = previous.filter((like) => like.userId !== currentUser.id);
+        return reaction ? [...others, { userId: currentUser.id, reaction }] : others;
+      });
     } catch (error) {
-      toast.error(getErrorMessage(error, "Có lỗi xảy ra khi like"));
-      console.log(error);
+      toast.error(getErrorMessage(error, "Không thể cập nhật cảm xúc"));
     } finally {
       processingLikeRef.current = false;
       setProcessingLike(false);
@@ -106,7 +113,8 @@ export default function PostItem({
     event.preventDefault();
 
     const nextCommentText = commentText.trim();
-    if (!nextCommentText || !currentUser) return;
+    if ((!nextCommentText && !commentImage) || !currentUser || commentSendingRef.current) return;
+    commentSendingRef.current = true; setSendingComment(true);
 
     const optimisticComment: CommentItem = {
       id: Date.now(),
@@ -120,14 +128,14 @@ export default function PostItem({
     };
 
     try {
-      const response = await postService.comment(nextCommentText, postData.id);
+      const response = await postService.comment(nextCommentText, postData.id, commentImage);
       setComments((prev) => [...prev, getCreatedComment(response) ?? optimisticComment]);
-      setCommentText("");
+      setCommentText(""); setCommentImage(null); if(commentFileRef.current)commentFileRef.current.value="";
       playCommentSound();
     } catch (error) {
       toast.error(getErrorMessage(error, "Có lỗi xảy ra khi bình luận"));
       console.log(error);
-    }
+    } finally { commentSendingRef.current=false; setSendingComment(false); }
   };
 
   const handleStartEdit = () => {
@@ -358,7 +366,7 @@ export default function PostItem({
           style={{ cursor: "pointer" }}
           onClick={() => setShowLikers(true)}
         >
-          <i className="bi bi-hand-thumbs-up-fill text-black"></i> {likes.length}
+          {reactionTypes.length ? reactionTypes.map((type) => POST_REACTIONS[type].emoji).join(" ") : "👍"} {likes.length}
         </span>
 
         <span
@@ -372,22 +380,17 @@ export default function PostItem({
       <hr className="text-muted opacity-25 my-2" />
 
       <div className="d-flex justify-content-between">
-        <button
-          onClick={() => handleLike(postData.id)}
+        <PostReactionButton
+          reaction={ownLike ? ownLike.reaction ?? "LIKE" : null}
           disabled={processingLike}
-          className={`btn flex-fill d-flex align-items-center justify-content-center ${
-            styles.actionButton
-          } ${hasLiked ? styles.actionButtonActive : ""}`}
-        >
-          <i
-            className={`bi ${
-              hasLiked ? "bi-hand-thumbs-up-fill" : "bi-hand-thumbs-up"
-            } me-2`}
-          ></i>
-          Thích
-        </button>
+          onChange={handleReaction}
+          className={"btn w-100 d-flex align-items-center justify-content-center " +
+            styles.actionButton + (activeReaction ? " " + styles.actionButtonActive : "")}
+          wrapperClassName="flex-fill"
+        />
 
         <button
+          aria-label="Bình luận"
           onClick={() => setShowComments((prev) => !prev)}
           className={`btn flex-fill d-flex align-items-center justify-content-center ${styles.actionButton}`}
         >
@@ -423,7 +426,8 @@ export default function PostItem({
                     >
                       {comment.author.fullName}
                     </strong>
-                    <span style={{ fontSize: "0.9rem" }}>{comment.content}</span>
+                    <span style={{ fontSize: "0.9rem", whiteSpace:"pre-wrap" }}>{comment.content}</span>
+                    {comment.imageUrl && <a href={getImageUrl(comment.imageUrl)} target="_blank" rel="noreferrer"><img src={getImageUrl(comment.imageUrl)} alt="Ảnh bình luận" className="d-block rounded mt-2" style={{maxWidth:240,maxHeight:240}} /></a>}
                   </div>
 
                   {isOwnComment && (
@@ -461,7 +465,15 @@ export default function PostItem({
                 value={commentText}
                 onChange={(event) => setCommentText(event.target.value)}
               />
-              <button className="btn input-group-text" type="submit">
+              <EmojiPicker disabled={sendingComment} onSelect={emoji=>setCommentText(value=>value+emoji)} />
+              <input type="file" ref={commentFileRef} accept="image/jpeg,image/png" hidden onChange={e=>{
+                const file=e.target.files?.[0];if(!file)return;
+                if(file.size>5*1024*1024){toast.error("Ảnh tối đa 5 MB");e.target.value="";return;}
+                setCommentImage(file);
+              }} />
+              <button type="button" disabled={sendingComment} aria-label="Thêm ảnh bình luận" className="btn btn-light" onClick={()=>commentFileRef.current?.click()}>📷</button>
+              {commentImage&&<button type="button" className="btn btn-light" onClick={()=>{setCommentImage(null);if(commentFileRef.current)commentFileRef.current.value="";}}>{commentImage.name} ×</button>}
+              <button disabled={sendingComment} className="btn input-group-text" type="submit">
                 <i className="bi bi-send text-primary"></i>
               </button>
             </div>
@@ -545,21 +557,21 @@ export default function PostItem({
                 justifyContent: "center",
                 marginBottom: "12px",
               }}>
-                <button
-                  onClick={() => handleLike(postData.id)}
+                <PostReactionButton
+                  reaction={ownLike ? ownLike.reaction ?? "LIKE" : null}
+                  disabled={processingLike}
+                  onChange={handleReaction}
                   className="d-flex align-items-center"
                   style={{
                     background: "transparent",
                     border: "none",
-                    color: hasLiked ? "#0d6efd" : "white",
+                    color: activeReaction ? "#0d6efd" : "white",
                     fontSize: "1.1rem",
                     cursor: "pointer",
-                    padding: "0",
+                    padding: 0,
                   }}
-                >
-                  <i className={`bi ${hasLiked ? "bi-hand-thumbs-up-fill" : "bi-hand-thumbs-up"} me-2 fs-5`}></i>
-                  {likes.length} Thích
-                </button>
+                  count={likes.length}
+                />
                 <span className="d-flex align-items-center">
                   <i className="bi bi-chat-fill text-primary me-2 fs-5"></i>
                   {comments.length} Bình luận

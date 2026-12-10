@@ -13,6 +13,7 @@ import org.group17.dto.response.PostLikeActionResponse;
 import org.group17.dto.response.PostUpdateResponse;
 import org.group17.entity.Comment;
 import org.group17.entity.Like;
+import org.group17.entity.PostReaction;
 import org.group17.entity.Post;
 import org.group17.entity.User;
 import org.group17.exception.AppException;
@@ -282,21 +283,13 @@ public class PostService {
         Long authenticatedUserId = requireAuthenticatedUserId(userId);
         Post post = findPostOrThrow(postId);
 
+        likeRepository.lockPost(post);
         boolean alreadyLiked = likeRepository
                 .findByPostIdAndUserId(postId, authenticatedUserId)
                 .isPresent();
 
         if (!alreadyLiked) {
-            User user = userRepository.findByIdOptional(authenticatedUserId)
-                    .orElseThrow(() -> new AppException(ErrorCode.INVALID_SESSION));
-
-            Like like = Like.builder()
-                    .post(post)
-                    .user(user)
-                    .build();
-
-            likeRepository.persist(like);
-            notifyPostOwner(post, user, "like", null);
+            createReaction(post, authenticatedUserId, PostReaction.LIKE);
         }
 
         return PostLikeActionResponse.builder()
@@ -306,9 +299,33 @@ public class PostService {
     }
 
     @Transactional
+    public PostLikeActionResponse reactToPost(Long postId, Long userId, PostReaction reaction) {
+        Long authenticatedUserId = requireAuthenticatedUserId(userId);
+        Post post = findPostOrThrow(postId);
+        likeRepository.lockPost(post);
+        likeRepository.findByPostIdAndUserId(postId, authenticatedUserId).ifPresentOrElse(
+                like -> like.setReaction(reaction),
+                () -> createReaction(post, authenticatedUserId, reaction)
+        );
+
+        return PostLikeActionResponse.builder()
+                .success(true)
+                .action("reacted")
+                .reaction(reaction)
+                .build();
+    }
+
+    private void createReaction(Post post, Long userId, PostReaction reaction) {
+        User user = userRepository.findByIdOptional(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.INVALID_SESSION));
+        likeRepository.persist(Like.builder().post(post).user(user).reaction(reaction).build());
+        notifyPostOwner(post, user, "like", null);
+    }
+
+    @Transactional
     public PostLikeActionResponse unlikePost(Long postId, Long userId) {
         Long authenticatedUserId = requireAuthenticatedUserId(userId);
-        findPostOrThrow(postId);
+        likeRepository.lockPost(findPostOrThrow(postId));
 
         likeRepository.listByPostIdAndUserId(postId, authenticatedUserId)
                 .forEach(likeRepository::delete);
@@ -332,6 +349,7 @@ public class PostService {
                     .userId(u.getId())
                     .fullName(u.getFullName())
                     .avatarUrl(u.getAvatarUrl())
+                    .reaction(l.getReaction())
                     .build();
         }).toList();
 
@@ -371,6 +389,7 @@ public class PostService {
             cloudinaryService.deleteAsset(post.getVideoUrl());
         }
 
+        likeRepository.lockPost(post);
         likeRepository.deleteByPostId(postId);
         commentRepository.deleteByPostId(postId);
         postRepository.delete(post);
@@ -383,6 +402,17 @@ public class PostService {
 
     @Transactional
     public FeedCommentResponse createComment(Long postId, Long userId, String content) {
+        return createComment(postId, userId, content, null);
+    }
+
+    @Transactional
+    public FeedCommentResponse createComment(Long postId, Long userId, String content, FileUpload image) {
+        if ((content == null || content.isBlank()) && !hasPostImage(image)) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Comment content or image is required");
+        }
+        if (image != null && image.size() > 5 * 1024 * 1024L) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Comment image cannot exceed 5 MB");
+        }
         Long authenticatedUserId = requireAuthenticatedUserId(userId);
         Post post = findPostOrThrow(postId);
         User user = findUserOrThrowInvalidSession(authenticatedUserId);
@@ -390,7 +420,8 @@ public class PostService {
         Comment comment = Comment.builder()
                 .post(post)
                 .user(user)
-                .content(content.trim())
+                .content(content == null ? "" : content.trim())
+                .imageUrl(storePostImage(authenticatedUserId, image))
                 .build();
 
         commentRepository.persist(comment);
@@ -601,6 +632,7 @@ public class PostService {
 
     private FeedCommentResponse mapToComment(Comment comment) {
         return FeedCommentResponse.builder()
+                .imageUrl(comment.getImageUrl())
                 .id(comment.getId())
                 .content(comment.getContent())
                 .createdAt(toUtcOffset(comment.getCreatedAt()))
@@ -613,6 +645,7 @@ public class PostService {
 
         return FeedLikeResponse.builder()
                 .userId(user == null ? null : user.getId())
+                .reaction(like.getReaction())
                 .build();
     }
 

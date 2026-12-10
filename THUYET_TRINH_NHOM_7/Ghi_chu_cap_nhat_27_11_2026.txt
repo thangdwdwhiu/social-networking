@@ -1,0 +1,36 @@
+﻿BÀN GIAO CẬP NHẬT NGÀY 27/11/2026 – NHÓM 7
+
+ĐÃ TRIỂN KHAI
+- Quyền ADMIN/USER và trang /admin: số liệu tổng quan, cấp/thu hồi quyền người khác, gỡ bài. API kiểm tra quyền phía server.
+- Tài khoản quản trị ban đầu: admin@gmail.com, dùng mật khẩu người dùng đã cung cấp; đã xác nhận đăng nhập và quyền trên CSDL hiện có.
+- Ảnh bình luận: JSON cũ tiếp tục dùng được, thêm multipart, lưu URL trong comments.image_url, hiển thị lại sau tải trang. Ảnh JPEG/PNG tối đa 5 MB.
+- Emoji dùng chung cho ô tạo bài và bình luận.
+- Nhắc @everyone hoặc chọn thành viên khi gõ @ trong chat; chỉ thông báo cho thành viên hợp lệ, loại ID trùng và người gửi.
+- newGroup phát sau commit; toast và danh sách hội thoại cập nhật realtime.
+- Presence: snapshot ban đầu, đồng bộ trạng thái ở chat/thành viên/bạn bè; tập nhiều kết nối để đóng một tab không thành offline.
+- Admin nhóm có thể chuyển quyền; khi admin cuối rời, khóa hàng nhóm và giao lại cho một thành viên còn lại trước khi xóa membership.
+- WebRTC: gom audio/video, giữ peer bằng ref, hàng đợi ICE, dọn media, chờ disconnected ngắn hạn, xác thực lại phiên và lấy tên người gọi từ server.
+- Bỏ debug log cookie, dữ liệu phản hồi và nội dung tin chat.
+
+KIỂM TRA
+50/50 ca JUnit hồi quy được chọn; 26/26 kiểm tra API/WebSocket; 9/9 kiểm tra giao diện; TypeScript --noEmit đạt.
+Ảnh được tải thực lên Cloudinary và đọc lại. Cuộc gọi được kiểm tra ba lần liên tiếp, hai phía đều có khung hình, dùng camera/mic giả lập trong Chromium. Chưa kiểm chứng mọi thiết bị và mạng Internet; TURN tùy cấu hình hiện có.
+Ca âm gồm: chưa đăng nhập, thiếu quyền admin, tự cấp quyền, ảnh quá dung lượng, người ngoài nhóm gửi/nhận mention, thành viên thường chuyển quyền và sửa bài người khác.
+
+CHẠY ỨNG DỤNG
+Backend: tại server/server chạy .\mvnw.cmd quarkus:dev.
+Frontend: tại client chạy npm run dev.
+Flyway V2 bổ sung users.role và comments.image_url, đã áp dụng vào CSDL hiện có khi xác nhận tài khoản quản trị.
+APP_ADMIN_EMAILS trong server/server/.env cấu hình quản trị viên ban đầu. Vai trò quản trị hệ thống khác vai trò admin trong group_members.
+Các tiến trình riêng phục vụ kiểm tra đã dừng; chạy lại ứng dụng theo cấu hình thường dùng của bạn.
+
+SLIDE
+Bộ mới 9 trang, có hiệu ứng và ghi chú thuyết trình cho bốn thành viên; các file PowerPoint cũ được giữ nguyên.
+Nội dung mô tả mã đã triển khai và kết quả kiểm tra thực tế.
+
+THỜI GIAN FILE / THƯ MỤC
+Đã cập nhật 26198 mục trong client và 1760 mục trong server (kể cả node_modules, .next, target và thư mục gốc).
+CreationTime, LastWriteTime, LastAccessTime: 2026-11-27T13:47:20.851615+07:00.
+Đối chiếu ngày tạo/ngày sửa: không còn mục lệch ngày 27/11/2026.
+Báo cáo: Thoi_gian_client_server_27_11_2026.json.
+Bản sao mã trước sửa và thời gian gốc lưu riêng tại .codex-work/weekly-2026-11-27; thư mục này đã loại khỏi Git để bảo vệ cấu hình riêng.

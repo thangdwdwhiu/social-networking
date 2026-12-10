@@ -2,6 +2,7 @@ package org.group17.repository;
 
 import io.quarkus.hibernate.orm.panache.PanacheRepository;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.LockModeType;
 import org.group17.entity.Like;
 import org.group17.entity.Post;
 
@@ -10,6 +11,10 @@ import java.util.Optional;
 
 @ApplicationScoped
 public class LikeRepository implements PanacheRepository<Like> {
+
+    public void lockPost(Post post) {
+        getEntityManager().lock(post, LockModeType.PESSIMISTIC_WRITE);
+    }
 
     public Optional<Like> findByPostIdAndUserId(Long postId, Long userId) {
         return listByPostIdAndUserId(postId, userId).stream().findFirst();
@@ -40,6 +45,8 @@ public class LikeRepository implements PanacheRepository<Like> {
                         from Like l
                         join fetch l.user
                         where l.post in :posts
+                        and l.id = (select min(other.id) from Like other
+                                    where other.post = l.post and other.user = l.user)
                         order by l.createdAt asc, l.id asc
                         """, Like.class)
                 .setParameter("posts", posts)
@@ -53,6 +60,8 @@ public class LikeRepository implements PanacheRepository<Like> {
                         from Like l
                         join fetch l.user
                         where l.post.id = :postId
+                        and l.id = (select min(other.id) from Like other
+                                    where other.post = l.post and other.user = l.user)
                         order by l.createdAt desc, l.id desc
                         """, Like.class)
                 .setParameter("postId", postId)

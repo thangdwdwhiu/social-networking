@@ -16,6 +16,7 @@ import { VideoCallback } from '@/types/socket';
 
 const getNotifPath = (type: string, targetId: number): string => {
   switch (type) {
+    case "mention": return `/chat?group=${targetId}`;
     case "like":
     case "comment":
     case "newPost":
@@ -26,6 +27,21 @@ const getNotifPath = (type: string, targetId: number): string => {
     default:
       return "/notifications";
   }
+};
+
+/**
+ * Tính URL WebSocket lúc chạy. Nếu cấu hình là đường dẫn tương đối (vd: /ws)
+ * thì tự ghép với host hiện tại, nên đổi tên miền tunnel không cần build lại.
+ */
+const resolveWebSocketUrl = (): string => {
+  const configured = (process.env.NEXT_PUBLIC_WS_URL || "").trim();
+  if (/^wss?:\/\//i.test(configured)) return configured;
+
+  const path = configured.startsWith("/") ? configured : "/ws";
+  if (typeof window === "undefined") return path;
+
+  const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+  return `${protocol}//${window.location.host}${path}`;
 };
 
 const NOTIF_PAGE_SIZE = 15;
@@ -80,7 +96,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     if (!document.cookie.includes(CLIENT_AUTH_COOKIE) && !document.cookie.includes(LEGACY_AUTH_COOKIE)) return;
     if (ws.current?.readyState === WebSocket.OPEN || ws.current?.readyState === WebSocket.CONNECTING) return;
 
-    const finalUrl = `${process.env.NEXT_PUBLIC_WS_URL}`;
+    const finalUrl = resolveWebSocketUrl();
     ws.current = new WebSocket(finalUrl);
 
     ws.current.onopen = () => {
@@ -102,13 +118,15 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     ws.current.onmessage = (event) => {
       try {
         const incomingData = JSON.parse(event.data) as Record<string, unknown>;
-        console.log(" Socket received:", incomingData);
 
         const playNotificationSound = () => {
           const audio = new Audio('/notification.wav');
           audio.play().catch(e => console.log("Audio play failed:", e));
         };
 
+        if (incomingData.type === 'presenceSnapshot') {
+          setUserStatuses(incomingData.statuses as Record<number,boolean>); return;
+        }
         if ('type' in incomingData && incomingData.type === 'logout') {
           localStorage.removeItem("user");
           localStorage.removeItem("token");
@@ -122,7 +140,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
 
           const notification: Notification = {
             id: (incomingData.id as number) || Date.now(),
-            type: incomingData.type as "like" | "comment" | "friendRequest" | "friendAccepted" | "newPost",
+            type: incomingData.type as "like" | "comment" | "friendRequest" | "friendAccepted" | "newPost" | "mention",
             targetId: incomingData.targetId as number,
             isRead: (incomingData.isRead as boolean) || false,
             createdAt: incomingData.createdAt as string,
@@ -134,7 +152,10 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
 
           const t = getTypeInfo(notification.type);
           toast(
-            <div className="d-flex align-items-center gap-2" onClick={() => navigate.push(getNotifPath(notification.type, notification.targetId))}>
+            <div className="d-flex align-items-center gap-2" onClick={() => {
+              const path=getNotifPath(notification.type,notification.targetId);
+              if(notification.type==='mention')window.location.assign(path);else navigate.push(path);
+            }}>
               <img
                 src={notification?.actor?.avatarUrl ? getImageUrl(notification.actor.avatarUrl) : "/avatar.jpg"}
                 alt="" width={40} height={40}
@@ -150,7 +171,10 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
           showBrowserNotification(notification.actor.fullName, {
             body: t.label,
             icon: notification.actor.avatarUrl ? getImageUrl(notification.actor.avatarUrl) : '/favicon.ico',
-            onClick: () => navigate.push(getNotifPath(notification.type, notification.targetId)),
+            onClick: () => {
+              const path=getNotifPath(notification.type,notification.targetId);
+              if(notification.type==='mention')window.location.assign(path);else navigate.push(path);
+            },
           });
 
         } else if ('type' in incomingData && (incomingData.type === 'CHAT_MSG' || incomingData.type === 'chatMessage')) {
@@ -203,6 +227,10 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
         } else if ('type' in incomingData && incomingData.type === 'themeChanged') {
           setThemeChangedTrigger(prev => prev + 1);
         } else if ('type' in incomingData && (incomingData.type === 'newGroup' || incomingData.type === 'changeNameGroup')) {
+          if(incomingData.type==='newGroup') {
+            const group=incomingData.data as {id:number;name:string};
+            toast.info(<span onClick={()=>window.location.assign(`/chat?group=${group.id}`)}>Bạn đã được thêm vào nhóm {group.name}</span>);
+          }
           setChatRefreshTrigger(prev => prev + 1);
 
         } else if ('type' in incomingData && incomingData.type === 'userOnline') {
@@ -224,6 +252,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
     ws.current.onclose = () => {
       console.log("🔴 [Socket] Đã ngắt kết nối.");
       setIsConnected(false);
+      setUserStatuses(previous=>Object.fromEntries(Object.keys(previous).map(id=>[id,false])));
       if (attemptRef.current === 0) {
         console.log("🔴 Mất kết nối tới máy chủ, đang thử kết nối lại...");
       }

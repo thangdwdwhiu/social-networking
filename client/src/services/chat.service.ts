@@ -13,6 +13,7 @@ export interface ChatGroup {
   lastSeen?: string | null;
   unreadCount?: number;
   pinned?: boolean;
+  online?: boolean;
 }
 
 export interface ChatMessage {

@@ -22,4 +22,6 @@ public class UserResponse {
     private LocalDateTime createdAt;
 
     private boolean hasPassword;
+
+    private String role;
 }

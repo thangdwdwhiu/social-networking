@@ -391,6 +391,7 @@ public class UserService {
                 .avatarUrl(user.getAvatarUrl())
                 .bio(user.getBio())
                 .createdAt(user.getCreatedAt())
+                .role(user.getRole())
                 .hasPassword(user.getPasswordHash() != null)
                 .build();
     }

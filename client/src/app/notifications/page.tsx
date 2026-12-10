@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 
 function getNotifPath(type: string, targetId: number): string {
   switch (type) {
+    case "mention": return `/chat?group=${targetId}`;
     case "like":
     case "comment":
     case "newPost":

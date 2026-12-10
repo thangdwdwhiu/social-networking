@@ -1,5 +1,6 @@
 quarkus:
   http:
+    host: 0.0.0.0
     port: ${PORT:8080}
     limits:
       max-body-size: 100M
@@ -53,11 +54,10 @@ cloudinary:
 
 app:
   cookie:
-    secure: false  # false = SameSite=Lax (cho dev localhost)
+    secure: false
   user:
     default-avatar-url: ${DEFAULT_AVATAR_URL:https://symbols.vn/wp-content/uploads/2022/01/Hinh-Songoku-Luc-Nho-dang-yeu.jpg}
   google:
     client-id: ${GOOGLE_CLIENT_ID}
     client-secret: ${GOOGLE_CLIENT_SECRET}
   client-url: ${CLIENT_URL:http://localhost:3000}
-

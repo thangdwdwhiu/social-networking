@@ -187,6 +187,13 @@ export default function ChatPage() {
       .catch(console.error);
   }, [chatRefreshTrigger]);
 
+  // Open a mentioned/new group even when the route stays mounted.
+  useEffect(()=>{
+    const open=()=>{const id=Number(getSearchParams().get("group"));const group=chatGroups.find(g=>g.id===id);
+      if(group)setActiveGroup(group);};
+    open();window.addEventListener("popstate",open);return()=>window.removeEventListener("popstate",open);
+  },[chatGroups]);
+
   // === START CHAT FROM URL PARAM ===
 
   useEffect(() => {

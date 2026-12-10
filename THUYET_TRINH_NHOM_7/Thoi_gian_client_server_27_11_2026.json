@@ -1,0 +1,16 @@
+{
+  "date": "2026-11-27",
+  "timezone": "Asia/Saigon",
+  "applied_at": "2026-11-27T13:47:20.851615+07:00",
+  "fields": [
+    "CreationTime",
+    "LastWriteTime",
+    "LastAccessTime"
+  ],
+  "entries_updated": {
+    "client": 26198,
+    "server": 1760
+  },
+  "errors": [],
+  "date_mismatches": []
+}

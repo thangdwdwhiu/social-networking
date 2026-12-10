@@ -244,6 +244,7 @@ export default function Navbar() {
                     <div className={styles.settingName}>{user?.fullName}</div>
                   </div>
 
+                  <Link className={styles.settingItem} href="/admin" onClick={() => setShowSetting(false)}>Quản trị hệ thống</Link>
                   <Link className={styles.settingItem} href="/settings" onClick={() => setShowSetting(false)}>
                     <i className="bi bi-gear"></i>
                     Cài đặt tài khoản

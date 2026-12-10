@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import postService, { LikerUser } from "@/services/post.service";
 import getImageUrl from "@/util/getImageUrl";
+import { POST_REACTIONS } from "@/util/postReactions";
 
 interface LikersModalProps {
   postId: number;
@@ -104,7 +105,7 @@ export default function LikersModal({ postId, totalLikes, onClose }: LikersModal
           }}
         >
           <h5 style={{ margin: 0, fontWeight: 600, fontSize: 18 }}>
-            Lượt thích ({totalLikes})
+            Cảm xúc ({totalLikes})
           </h5>
           <button
             onClick={onClose}
@@ -131,7 +132,7 @@ export default function LikersModal({ postId, totalLikes, onClose }: LikersModal
             </div>
           ) : likers.length === 0 ? (
             <div style={{ textAlign: "center", padding: "40px 0", color: "#999" }}>
-              Chưa có lượt thích nào
+              Chưa có cảm xúc nào
             </div>
           ) : (
             likers.map((liker) => (
@@ -177,6 +178,9 @@ export default function LikersModal({ postId, totalLikes, onClose }: LikersModal
                     {liker.fullName}
                   </div>
                 </div>
+                <span className="ms-auto" title={POST_REACTIONS[liker.reaction ?? "LIKE"].label}>
+                  {POST_REACTIONS[liker.reaction ?? "LIKE"].emoji}
+                </span>
               </div>
             ))
           )}

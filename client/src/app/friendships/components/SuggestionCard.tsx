@@ -1,5 +1,6 @@
 "use client";
 
+import {useSocket} from "@/context/SocketContext";
 import React from "react";
 import styles from "../friendships.module.css";
 import getImageUrl from "@/util/getImageUrl";
@@ -14,6 +15,7 @@ interface Props {
 
 export default function SuggestionCard({ suggestion, onSendRequest, sending }: Props) {
   const navigate = useRouter();
+  const {userStatuses}=useSocket();
   const handleViewProfile = () => {
     navigate.push(`/profile/${suggestion.id}`);
 
@@ -35,7 +37,7 @@ export default function SuggestionCard({ suggestion, onSendRequest, sending }: P
             bottom: 2, right: 2,
             width: 12, height: 12,
             borderRadius: "50%",
-            backgroundColor: suggestion.isOnline ? "#31a24c" : "#adb5bd",
+            backgroundColor: (userStatuses[suggestion.id] ?? suggestion.isOnline) ? "#31a24c" : "#adb5bd",
             border: "2px solid #fff",
           }} />
         </div>
