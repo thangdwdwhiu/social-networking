@@ -3,6 +3,7 @@
 import {toast} from "react-toastify";
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
 import { useSocket } from "@/context/SocketContext";
+import type { VideoCallback } from "@/types/socket";
 import { useAuth } from "@/context/AuthContext";
 import IncomingCallModal from "./IncomingCallModal";
 import ActiveCall from "./ActiveCall";
@@ -27,24 +28,35 @@ interface VideoCallContextType {
   switchCamera: () => void;
 }
 
+// TURN dự phòng miễn phí (Open Relay). Chỉ dùng khi chưa cấu hình NEXT_PUBLIC_TURN_URL.
+// Khi có TURN riêng (coturn/VPS) thì biến môi trường sẽ ghi đè.
+const FALLBACK_TURN: RTCIceServer = {
+  urls: [
+    "turn:openrelay.metered.ca:80",
+    "turn:openrelay.metered.ca:443",
+    "turn:openrelay.metered.ca:443?transport=tcp",
+  ],
+  username: "openrelayproject",
+  credential: "openrelayproject",
+};
+
 function getIceServers(): RTCConfiguration {
   const servers: RTCIceServer[] = [
-    { urls: "stun:stun.l.google.com:19302" },
-    { urls: "stun:stun1.l.google.com:19302" },
-    { urls: "stun:stun2.l.google.com:19302" },
-    { urls: "stun:stun3.l.google.com:19302" },
+    { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
   ];
 
-  const turnUrl = process.env.NEXT_PUBLIC_TURN_URL;
+  const turnUrl = (process.env.NEXT_PUBLIC_TURN_URL || "").trim();
   if (turnUrl) {
     servers.push({
-      urls: turnUrl,
+      urls: turnUrl.split(",").map((url) => url.trim()).filter(Boolean),
       username: process.env.NEXT_PUBLIC_TURN_USERNAME || undefined,
       credential: process.env.NEXT_PUBLIC_TURN_CREDENTIAL || undefined,
     });
+  } else {
+    servers.push(FALLBACK_TURN);
   }
 
-  return { iceServers: servers };
+  return { iceServers: servers, iceCandidatePoolSize: 2 };
 }
 
 const VideoCallContext = createContext<VideoCallContextType>({
@@ -250,11 +262,17 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
 
     pc.onicecandidate = (e) => {
       if (e.candidate) {
+        console.debug(`[call] ICE ${e.candidate.type || "?"} ${e.candidate.protocol || ""} ${e.candidate.address || ""}`);
         emitEvent("video:ice", {
           targetId: userId,
           content: JSON.stringify(e.candidate),
         } as any);
       }
+    };
+
+    pc.onicecandidateerror = (event) => {
+      const iceError = event as RTCPeerConnectionIceErrorEvent;
+      console.warn("[call] ICE candidate error", iceError.errorCode, iceError.errorText, iceError.url);
     };
 
     pc.ontrack = (e) => {
@@ -445,10 +463,16 @@ export default function VideoCallProvider({ children }: { children: React.ReactN
     }
   }, [callState, emitEvent, cleanupMedia, clearIceTimeout, flushQueuedCandidates]);
 
+  const videoHandlerRef = useRef(handleVideoMessage);
+  videoHandlerRef.current = handleVideoMessage;
+
   useEffect(() => {
-    onVideoMessage(handleVideoMessage);
+    // Dùng ref để không phải đăng ký lại listener mỗi khi callState đổi
+    // (tránh khoảng trống làm rơi gói tin signaling answer/ICE).
+    const handler: VideoCallback = (data) => videoHandlerRef.current(data);
+    onVideoMessage(handler);
     return () => removeVideoListener();
-  }, [onVideoMessage, removeVideoListener, handleVideoMessage]);
+  }, [onVideoMessage, removeVideoListener]);
 
   useEffect(() => {
     if (!currentUser) {

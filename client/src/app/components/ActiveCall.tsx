@@ -14,56 +14,90 @@ export default function ActiveCall() {
   const localVideoRef = React.useRef<HTMLVideoElement>(null);
   const remoteVideoRef = React.useRef<HTMLVideoElement>(null);
 
-  const safelyPlayVideo = React.useCallback((el: HTMLVideoElement) => {
-    const promise = el.play();
-    if (promise) {
-      promise.catch(() => {
-        const onInteraction = () => {
-          el.play().catch(() => {});
-          document.removeEventListener("click", onInteraction);
-          document.removeEventListener("touchstart", onInteraction);
-        };
-        document.addEventListener("click", onInteraction, { once: true });
-        document.addEventListener("touchstart", onInteraction, { once: true });
-      });
+  const [needsTap, setNeedsTap] = React.useState(false);
+  const [hasRemoteVideo, setHasRemoteVideo] = React.useState(false);
+  const [waitingLong, setWaitingLong] = React.useState(false);
+
+  const tryPlay = React.useCallback(async (el: HTMLVideoElement | null) => {
+    if (!el) return;
+    try {
+      await el.play();
+      setNeedsTap(false);
+    } catch {
+      // Trình duyệt chặn tự động phát: hiện nút để người dùng bấm.
+      setNeedsTap(true);
     }
   }, []);
 
   const setLocalVideo = React.useCallback((el: HTMLVideoElement | null) => {
-    if (el) {
-      (localVideoRef as React.MutableRefObject<HTMLVideoElement | null>).current = el;
-      if (localStream) {
-        el.srcObject = localStream;
-        el.muted = true;
-        safelyPlayVideo(el);
-      }
+    if (!el) return;
+    localVideoRef.current = el;
+    if (localStream) {
+      el.srcObject = localStream;
+      el.muted = true;
+      tryPlay(el);
     }
-  }, [localStream, safelyPlayVideo]);
+  }, [localStream, tryPlay]);
 
   const setRemoteVideo = React.useCallback((el: HTMLVideoElement | null) => {
-    if (el) {
-      (remoteVideoRef as React.MutableRefObject<HTMLVideoElement | null>).current = el;
-      if (remoteStream) {
-        el.srcObject = remoteStream;
-        safelyPlayVideo(el);
-      }
+    if (!el) return;
+    remoteVideoRef.current = el;
+    if (remoteStream && el.srcObject !== remoteStream) {
+      el.srcObject = remoteStream;
+      tryPlay(el);
     }
-  }, [remoteStream, safelyPlayVideo]);
+  }, [remoteStream, tryPlay]);
 
   React.useEffect(() => {
     if (localVideoRef.current && localStream) {
       localVideoRef.current.srcObject = localStream;
       localVideoRef.current.muted = true;
-      safelyPlayVideo(localVideoRef.current);
+      tryPlay(localVideoRef.current);
     }
-  }, [localStream, safelyPlayVideo]);
+  }, [localStream, tryPlay]);
 
   React.useEffect(() => {
-    if (remoteVideoRef.current && remoteStream) {
-      remoteVideoRef.current.srcObject = remoteStream;
-      safelyPlayVideo(remoteVideoRef.current);
+    const el = remoteVideoRef.current;
+    if (!el || !remoteStream) {
+      setHasRemoteVideo(false);
+      return;
     }
-  }, [remoteStream, safelyPlayVideo]);
+
+    if (el.srcObject !== remoteStream) el.srcObject = remoteStream;
+
+    const track = remoteStream.getVideoTracks()[0];
+    const update = () => {
+      setHasRemoteVideo(!!track && track.readyState === "live" && !track.muted);
+    };
+
+    update();
+    if (track) {
+      track.addEventListener("unmute", update);
+      track.addEventListener("mute", update);
+      track.addEventListener("ended", update);
+    }
+
+    el.onloadedmetadata = () => { tryPlay(el); };
+    tryPlay(el);
+
+    return () => {
+      if (track) {
+        track.removeEventListener("unmute", update);
+        track.removeEventListener("mute", update);
+        track.removeEventListener("ended", update);
+      }
+      el.onloadedmetadata = null;
+    };
+  }, [remoteStream, tryPlay]);
+
+  React.useEffect(() => {
+    if (callState !== "connected" || hasRemoteVideo) {
+      setWaitingLong(false);
+      return;
+    }
+    const timer = setTimeout(() => setWaitingLong(true), 8000);
+    return () => clearTimeout(timer);
+  }, [callState, hasRemoteVideo]);
 
   if (callState === "idle" || callState === "ringing") return null;
 
@@ -125,7 +159,7 @@ export default function ActiveCall() {
       )}
 
       {callState === "connected" && (
-        <div style={{ flex: 1, position: "relative", minHeight: 0, overflow: "hidden" }}>
+        <div style={{ flex: 1, position: "relative", minHeight: 0, overflow: "hidden", background: "#000" }}>
           <video
             ref={setRemoteVideo}
             autoPlay
@@ -137,6 +171,48 @@ export default function ActiveCall() {
               background: "#000",
             }}
           />
+
+          {!hasRemoteVideo && (
+            <div
+              style={{
+                position: "absolute",
+                inset: 0,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 12,
+                color: "#fff",
+                textAlign: "center",
+                padding: 24,
+              }}
+            >
+              <div className="spinner-border text-light" style={{ width: 42, height: 42 }} role="status" />
+              <div>Đang chờ hình ảnh từ {remoteName || "đối phương"}...</div>
+              {waitingLong && (
+                <div style={{ fontSize: 13, opacity: 0.75, maxWidth: 320 }}>
+                  Đã kết nối nhưng chưa nhận được hình. Mạng hiện tại có thể đang chặn kết nối trực tiếp, hãy thử lại bằng Wi-Fi hoặc 4G khác.
+                </div>
+              )}
+            </div>
+          )}
+
+          {needsTap && (
+            <button
+              className="btn btn-light"
+              style={{
+                position: "absolute",
+                left: "50%",
+                top: "50%",
+                transform: "translate(-50%, -50%)",
+                zIndex: 5,
+              }}
+              onClick={() => tryPlay(remoteVideoRef.current)}
+            >
+              <i className="bi bi-play-fill me-1"></i>Nhấn để xem hình
+            </button>
+          )}
+
           <video
             ref={setLocalVideo}
             autoPlay

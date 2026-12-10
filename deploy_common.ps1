@@ -351,12 +351,38 @@ function Build-Frontend {
         $Config["TURN_CREDENTIAL"]
     ) -join "|")
 
-    if (-not $Force -and (Test-Path -LiteralPath $buildId) -and (Test-Path -LiteralPath $marker)) {
+    $needsBuild = $Force -or (-not (Test-Path -LiteralPath $buildId)) -or (-not (Test-Path -LiteralPath $marker))
+
+    if (-not $needsBuild) {
         $old = (Get-Content -LiteralPath $marker -Raw).Trim()
-        if ($old -eq $signature) {
-            Write-Ok "Frontend da build san, bo qua."
-            return
+        if ($old -ne $signature) { $needsBuild = $true }
+    }
+
+    if (-not $needsBuild) {
+        # Build lai khi ma nguoi hoac cau hinh frontend moi hon ban build cu
+        $buildTime = (Get-Item -LiteralPath $buildId).LastWriteTime
+        $watched = @(
+            (Join-Path $ClientDir "src"),
+            (Join-Path $ClientDir "public"),
+            (Join-Path $ClientDir "package.json"),
+            (Join-Path $ClientDir "next.config.ts"),
+            (Join-Path $ClientDir "tsconfig.json")
+        )
+        foreach ($path in $watched) {
+            if (-not (Test-Path -LiteralPath $path)) { continue }
+            $item = Get-Item -LiteralPath $path
+            if ($item.PSIsContainer) {
+                $newer = Get-ChildItem -LiteralPath $path -Recurse -File -ErrorAction SilentlyContinue |
+                    Where-Object { $_.LastWriteTime -gt $buildTime } | Select-Object -First 1
+                if ($newer) { $needsBuild = $true; break }
+            }
+            elseif ($item.LastWriteTime -gt $buildTime) { $needsBuild = $true; break }
         }
+    }
+
+    if (-not $needsBuild) {
+        Write-Ok "Frontend da build san, bo qua."
+        return
     }
 
     $envFile = Join-Path $ClientDir ".env.production.local"
