@@ -446,10 +446,25 @@ function Read-State {
     try { return (Get-Content -LiteralPath $StatePath -Raw | ConvertFrom-Json) } catch { return $null }
 }
 
+function Stop-ProcessTree {
+    param([int]$ProcessId)
+
+    if (-not (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue)) { return $true }
+
+    taskkill /PID $ProcessId /T /F 2>&1 | Out-Null
+
+    for ($i = 0; $i -lt 15; $i++) {
+        if (-not (Get-Process -Id $ProcessId -ErrorAction SilentlyContinue)) { return $true }
+        Start-Sleep -Milliseconds 200
+    }
+    return $false
+}
+
 function Stop-Deployment {
     param([switch]$Quiet)
 
     $stopped = New-Object System.Collections.Generic.List[string]
+    $failed = New-Object System.Collections.Generic.List[string]
     $state = Read-State
 
     if ($state -and $state.pids) {
@@ -459,10 +474,8 @@ function Stop-Deployment {
             if ($processId -le 0) { continue }
 
             if (Get-Process -Id $processId -ErrorAction SilentlyContinue) {
-                try {
-                    taskkill /PID $processId /T /F 2>$null | Out-Null
-                    $stopped.Add($entry.Name)
-                } catch { }
+                if (Stop-ProcessTree -ProcessId $processId) { $stopped.Add($entry.Name) }
+                else { $failed.Add($entry.Name) }
             }
         }
     }
@@ -471,7 +484,12 @@ function Stop-Deployment {
     Get-Process -Name "cloudflared", "caddy" -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -and $_.Path.StartsWith($DeployDir, [StringComparison]::OrdinalIgnoreCase) } |
         ForEach-Object {
-            try { Stop-Process -Id $_.Id -Force; $stopped.Add($_.ProcessName) } catch { }
+            try {
+                Stop-Process -Id $_.Id -Force -ErrorAction Stop
+                $stopped.Add($_.ProcessName)
+            } catch {
+                $failed.Add($_.ProcessName)
+            }
         }
 
     $ourProcesses = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
@@ -482,10 +500,9 @@ function Stop-Deployment {
     }
 
     foreach ($process in $ourProcesses) {
-        try {
-            taskkill /PID $process.ProcessId /T /F 2>$null | Out-Null
-            $stopped.Add($process.Name)
-        } catch { }
+        if (-not (Get-Process -Id $process.ProcessId -ErrorAction SilentlyContinue)) { continue }
+        if (Stop-ProcessTree -ProcessId $process.ProcessId) { $stopped.Add($process.Name) }
+        else { $failed.Add($process.Name) }
     }
 
     Remove-Item -LiteralPath $StatePath -Force -ErrorAction SilentlyContinue
@@ -496,6 +513,11 @@ function Stop-Deployment {
             Write-Ok ("Da dung: " + ($unique -join ", "))
         } else {
             Write-Info "Khong co tien trinh nao cua du an dang chay."
+        }
+
+        if ($failed.Count -gt 0) {
+            Write-Warn "Khong tat duoc: $($failed | Select-Object -Unique) (chay quyen cao hon)."
+            Write-Warn "Chuot phai stop_deploy.bat -> Run as administrator de tat."
         }
     }
 }
@@ -511,7 +533,8 @@ function Write-Caddyfile {
     auto_https off
 }
 
-http://127.0.0.1:$ProxyPort {
+:$ProxyPort {
+    bind 127.0.0.1
     handle /api/* {
         reverse_proxy 127.0.0.1:$BackendPort
     }
@@ -523,33 +546,132 @@ http://127.0.0.1:$ProxyPort {
     }
 }
 "@
+    # Dung ":PORT" (khong kem host) de Caddy nhan moi ten mien,
+    # bat buoc khi request di qua Cloudflare Tunnel.
     Write-TextFileNoBom -Path $path -Content $content
     return $path
 }
 
 # ------------------------------------------------------------------ tunnel --
 function Wait-TunnelUrl {
-    param([int]$TimeoutSec = 150)
+    param(
+        [string]$Name = "tunnel",
+        [string]$Pattern,
+        [string]$FailPattern,
+        [int]$TimeoutSec = 90
+    )
 
     $files = @(
-        (Join-Path $LogDir "tunnel.err.log"),
-        (Join-Path $LogDir "tunnel.out.log")
+        (Join-Path $LogDir "$Name.err.log"),
+        (Join-Path $LogDir "$Name.out.log")
     )
 
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    $ticks = 0
     while ((Get-Date) -lt $deadline) {
+        $text = ""
         foreach ($file in $files) {
-            if (-not (Test-Path -LiteralPath $file)) { continue }
-            $match = Select-String -LiteralPath $file -Pattern "https://[a-z0-9-]+\.trycloudflare\.com" -AllMatches -ErrorAction SilentlyContinue |
-                Select-Object -First 1
-            if ($match) {
-                $url = ($match.Matches | Select-Object -First 1).Value
-                return $url
+            if (Test-Path -LiteralPath $file) {
+                $text += Get-Content -LiteralPath $file -Raw -ErrorAction SilentlyContinue
             }
         }
-        Start-Sleep -Milliseconds 700
+
+        if ($Pattern) {
+            $match = [regex]::Match($text, $Pattern)
+            if ($match.Success) { return $match.Value }
+        }
+
+        if ($FailPattern -and [regex]::IsMatch($text, $FailPattern)) { return $null }
+
+        $ticks++
+        if (($ticks % 5) -eq 0) { Write-Host "." -NoNewline -ForegroundColor DarkGray }
+        Start-Sleep -Milliseconds 800
     }
     return $null
+}
+
+function Start-CloudflareTunnel {
+    param([int]$ProxyPort)
+
+    $exe = Ensure-Cloudflared
+    return Start-ManagedProcess -Name "tunnel" -FilePath $exe `
+        -Arguments @("tunnel", "--url", "http://127.0.0.1:$ProxyPort", "--no-autoupdate")
+}
+
+function Wait-DnsName {
+    param([string]$HostName, [int]$TimeoutSec = 45)
+
+    $deadline = (Get-Date).AddSeconds($TimeoutSec)
+    $round = 0
+    while ((Get-Date) -lt $deadline) {
+        try {
+            $addresses = [System.Net.Dns]::GetHostAddresses($HostName)
+            if ($addresses -and $addresses.Count -gt 0) { return $true }
+        } catch { }
+
+        $round++
+        if (($round % 8) -eq 0) { & ipconfig.exe /flushdns 2>&1 | Out-Null }
+        Start-Sleep -Seconds 1
+    }
+    return $false
+}
+
+function Open-PublicTunnel {
+    param([int]$ProxyPort, [hashtable]$Config)
+
+    # 1) Named tunnel: co token + ten mien rieng thi link co dinh, khong bi gioi han
+    if ($Config["CLOUDFLARE_TUNNEL_TOKEN"]) {
+        if (-not $Config["PUBLIC_URL"]) {
+            throw "Da co CLOUDFLARE_TUNNEL_TOKEN nhung thieu PUBLIC_URL trong .env.deploy."
+        }
+
+        $exe = Ensure-Cloudflared
+        $process = Start-ManagedProcess -Name "tunnel" -FilePath $exe `
+            -Arguments @("tunnel", "--no-autoupdate", "run", "--token", $Config["CLOUDFLARE_TUNNEL_TOKEN"])
+
+        Write-Info "Kiem tra $($Config['PUBLIC_URL'])..."
+        if (-not (Wait-Http -Url $Config["PUBLIC_URL"] -Accept @(200, 307, 308) -TimeoutSec 90)) {
+            Show-LogTail -Name "tunnel" -Lines 15
+            throw "Named tunnel khong phan hoi. Kiem tra PUBLIC_URL va cau hinh trong Cloudflare."
+        }
+
+        return @{ Process = $process; Url = $Config["PUBLIC_URL"]; Provider = "Cloudflare named tunnel" }
+    }
+
+    # 2) Quick tunnel: Cloudflare hay tra 429 khi tao qua nhieu, nen thu lai nhieu lan
+    $maxAttempts = 5
+    $pattern = "https://[a-z0-9-]+\.trycloudflare\.com"
+    $failPattern = "provisioning failed|status 429|failed to request quick tunnel"
+
+    for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+        $process = Start-CloudflareTunnel -ProxyPort $ProxyPort
+
+        Write-Info "Cho Cloudflare cap ten mien (lan $attempt/$maxAttempts)"
+        Write-Host "    " -NoNewline
+
+        $url = Wait-TunnelUrl -Name "tunnel" -Pattern $pattern -FailPattern $failPattern -TimeoutSec 60
+        Write-Host ""
+
+            if ($url) {
+            Write-Info "Da co: $url"
+            Write-Info "Cho Cloudflare on dinh ket noi..."
+            Start-Sleep -Seconds 3
+            return @{ Process = $process; Url = $url; Provider = "Cloudflare quick tunnel" }
+        }
+        else {
+            Write-Warn "Cloudflare chua cap duoc ten mien (dang gioi han tam thoi)."
+        }
+
+        try { taskkill /PID $process.Id /T /F 2>&1 | Out-Null } catch { }
+
+        if ($attempt -lt $maxAttempts) {
+            Write-Info "Cho 25 giay roi thu lai..."
+            Start-Sleep -Seconds 25
+        }
+    }
+
+    Show-LogTail -Name "tunnel" -Lines 15
+    throw "Cloudflare khong cap duoc ten mien sau $maxAttempts lan thu. Doi vai phut roi chay lai."
 }
 
 # ------------------------------------------------------------------ deploy ---
@@ -604,31 +726,10 @@ function Invoke-Deployment {
     $tunnel = $null
 
     if ($Mode -eq "tunnel") {
-        $tunnelUrl = $null
-        for ($attempt = 1; $attempt -le 3; $attempt++) {
-            if ($tunnel) {
-                try { taskkill /PID $tunnel.Id /T /F 2>$null | Out-Null } catch { }
-            }
-
-            $tunnel = Start-ManagedProcess -Name "tunnel" -FilePath $cloudflared `
-                -Arguments @("tunnel", "--url", "http://127.0.0.1:$ProxyPort", "--no-autoupdate")
-
-            Write-Info "Cho Cloudflare cap ten mien tam thoi (lan $attempt/3)..."
-            $tunnelUrl = Wait-TunnelUrl -TimeoutSec 90
-
-            if ($tunnelUrl) { break }
-
-            Write-Warn "Chua lay duoc ten mien (Cloudflare co the dang gioi han tam thoi)."
-            if ($attempt -lt 3) { Start-Sleep -Seconds 20 }
-        }
-
-        if (-not $tunnelUrl) {
-            Show-LogTail -Name "tunnel" -Lines 15
-            throw "Cloudflare khong cap duoc ten mien sau 3 lan thu. Doi vai phut roi chay lai."
-        }
-
-        $publicUrl = $tunnelUrl
-        Write-Ok "Ten mien: $publicUrl"
+        $result = Open-PublicTunnel -ProxyPort $ProxyPort -Config $config
+        $tunnel = $result.Process
+        $publicUrl = $result.Url
+        Write-Ok "Ten mien ($($result.Provider)): $publicUrl"
     }
     else {
         Write-Ok "Che do local: $publicUrl"
@@ -691,7 +792,8 @@ function Invoke-Deployment {
     if ($publicReady) {
         Write-Ok "Dia chi cong khai: OK"
     } else {
-        Write-Warn "Dia chi cong khai chua phan hoi, co the Cloudflare can them vai giay."
+        Write-Warn "Dia chi cong khai chua phan hoi ngay. DNS co the can 1-2 phut de cap nhat."
+        Write-Warn "Neu trinh duyet bao loi, doi 1-2 phut roi tai lai trang."
     }
 
     $pids = @{
@@ -718,7 +820,7 @@ function Invoke-Deployment {
     if ($Mode -eq "tunnel") {
         Write-Host "   Link local    : http://127.0.0.1:$ProxyPort" -ForegroundColor DarkGray
         Write-Host ""
-        Write-Host "   Luu y: link trycloudflare.com se DOI moi lan chay lai." -ForegroundColor DarkGray
+        Write-Host "   Luu y: link cong khai se DOI moi lan chay lai (tru khi dung named tunnel)." -ForegroundColor DarkGray
         Write-Host "   Dang nhap Google can them ten mien nay vao Google Console." -ForegroundColor DarkGray
     }
     Write-Host ""
