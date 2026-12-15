@@ -475,13 +475,6 @@ export default function ChatPage() {
       className={styles.chatContainer}
       style={{ height: `calc(100dvh - ${navbarHeight}px)` }}
     >
-      {!isMobileSidebarOpen && (
-        <button className={`btn btn-primary d-md-none ${styles.mobileToggleBtn}`} onClick={() => setIsMobileSidebarOpen(true)}>
-          <i className="bi bi-chat-dots-fill me-1"></i>
-          <span>Trò chuyện</span>
-        </button>
-      )}
-
       {isMobileSidebarOpen && (
         <div className={styles.mobileOverlay} onClick={() => setIsMobileSidebarOpen(false)}></div>
       )}
