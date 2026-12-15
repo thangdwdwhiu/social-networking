@@ -235,11 +235,15 @@
   display: flex;
   align-items: flex-end;
   gap: 0.5rem;
+  width: 100%;
+  min-width: 0;
 }
 
 .inputWrapper {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 0;
   display: flex;
+  align-items: flex-end;
   background: #f0f2f5;
   border-radius: 20px;
   border: 1px solid transparent;
@@ -252,19 +256,22 @@
 }
 
 .inputField {
-  flex: 1;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
   border: none;
   background: transparent;
   resize: none;
   padding: 0.5rem 1rem;
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   line-height: 1.4;
   max-height: 120px;
-  min-height: 20px;
+  min-height: 22px;
   outline: none;
   font-family: inherit;
   overflow-y: auto;
   scrollbar-width: thin;
+  box-sizing: border-box;
 }
 
 .sendBtn {
@@ -500,11 +507,10 @@
   color: #0a58ca;
 }
 
-/* Shrunk input wrapper when image picker is shown */
+/* Input wrapper luôn giữ đủ chiều rộng kể cả khi mở bảng chọn ảnh */
 .inputWrapperShrunk {
-  flex: 0 1 120px;
-  min-width: 60px;
-  transition: flex 0.25s ease;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 /* Image preview overlay */
@@ -1262,9 +1268,18 @@
     padding: 8px;
   }
 
-  .inputWrapperShrunk {
-    flex: 1;
+  .inputGroup {
+    gap: 6px;
+  }
+
+  .inputWrapper {
     min-width: 0;
+  }
+
+  .inputField {
+    font-size: 16px;
+    padding: 0.45rem 0.75rem;
+    min-height: 36px;
   }
 
   .sendBtn,

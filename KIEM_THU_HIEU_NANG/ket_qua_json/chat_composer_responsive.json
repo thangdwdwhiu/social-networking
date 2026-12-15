@@ -1,0 +1,317 @@
+{
+  "desktop_wide": {
+    "closed": {
+      "viewport": {
+        "w": 1536,
+        "h": 800
+      },
+      "overflowX": 0,
+      "textarea": {
+        "x": 439,
+        "y": 750,
+        "width": 1084,
+        "height": 39,
+        "bottom": 789
+      },
+      "wrapper": {
+        "x": 438,
+        "y": 749,
+        "width": 1086,
+        "height": 41,
+        "bottom": 790
+      },
+      "group": {
+        "x": 392,
+        "y": 749,
+        "width": 1132,
+        "height": 41,
+        "bottom": 790
+      },
+      "inputVisible": true,
+      "pickerOpen": false
+    },
+    "openedButton": true,
+    "pickerOpen": {
+      "viewport": {
+        "w": 1536,
+        "h": 800
+      },
+      "overflowX": 0,
+      "textarea": {
+        "x": 531,
+        "y": 750,
+        "width": 992,
+        "height": 39,
+        "bottom": 789
+      },
+      "wrapper": {
+        "x": 530,
+        "y": 749,
+        "width": 994,
+        "height": 41,
+        "bottom": 790
+      },
+      "group": {
+        "x": 392,
+        "y": 749,
+        "width": 1132,
+        "height": 41,
+        "bottom": 790
+      },
+      "inputVisible": true,
+      "pickerOpen": true
+    }
+  },
+  "laptop": {
+    "closed": {
+      "viewport": {
+        "w": 1024,
+        "h": 768
+      },
+      "overflowX": 0,
+      "textarea": {
+        "x": 439,
+        "y": 718,
+        "width": 572,
+        "height": 39,
+        "bottom": 757
+      },
+      "wrapper": {
+        "x": 438,
+        "y": 717,
+        "width": 574,
+        "height": 41,
+        "bottom": 758
+      },
+      "group": {
+        "x": 392,
+        "y": 717,
+        "width": 620,
+        "height": 41,
+        "bottom": 758
+      },
+      "inputVisible": true,
+      "pickerOpen": false
+    },
+    "openedButton": true,
+    "pickerOpen": {
+      "viewport": {
+        "w": 1024,
+        "h": 768
+      },
+      "overflowX": 0,
+      "textarea": {
+        "x": 531,
+        "y": 718,
+        "width": 480,
+        "height": 39,
+        "bottom": 757
+      },
+      "wrapper": {
+        "x": 530,
+        "y": 717,
+        "width": 482,
+        "height": 41,
+        "bottom": 758
+      },
+      "group": {
+        "x": 392,
+        "y": 717,
+        "width": 620,
+        "height": 41,
+        "bottom": 758
+      },
+      "inputVisible": true,
+      "pickerOpen": true
+    }
+  },
+  "tablet": {
+    "closed": {
+      "viewport": {
+        "w": 768,
+        "h": 800
+      },
+      "overflowX": 0,
+      "textarea": {
+        "x": 51,
+        "y": 754,
+        "width": 708,
+        "height": 37,
+        "bottom": 791
+      },
+      "wrapper": {
+        "x": 50,
+        "y": 753,
+        "width": 710,
+        "height": 39,
+        "bottom": 792
+      },
+      "group": {
+        "x": 8,
+        "y": 753,
+        "width": 752,
+        "height": 39,
+        "bottom": 792
+      },
+      "inputVisible": true,
+      "pickerOpen": false
+    },
+    "openedButton": true,
+    "pickerOpen": {
+      "viewport": {
+        "w": 768,
+        "h": 800
+      },
+      "overflowX": 0,
+      "textarea": {
+        "x": 135,
+        "y": 754,
+        "width": 624,
+        "height": 37,
+        "bottom": 791
+      },
+      "wrapper": {
+        "x": 134,
+        "y": 753,
+        "width": 626,
+        "height": 39,
+        "bottom": 792
+      },
+      "group": {
+        "x": 8,
+        "y": 753,
+        "width": 752,
+        "height": 39,
+        "bottom": 792
+      },
+      "inputVisible": true,
+      "pickerOpen": true
+    }
+  },
+  "mobile": {
+    "closed": {
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "overflowX": 0,
+      "textarea": {
+        "x": 51,
+        "y": 798,
+        "width": 330,
+        "height": 37,
+        "bottom": 835
+      },
+      "wrapper": {
+        "x": 50,
+        "y": 797,
+        "width": 332,
+        "height": 39,
+        "bottom": 836
+      },
+      "group": {
+        "x": 8,
+        "y": 797,
+        "width": 374,
+        "height": 39,
+        "bottom": 836
+      },
+      "inputVisible": true,
+      "pickerOpen": false
+    },
+    "openedButton": true,
+    "pickerOpen": {
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "overflowX": 0,
+      "textarea": {
+        "x": 135,
+        "y": 798,
+        "width": 246,
+        "height": 37,
+        "bottom": 835
+      },
+      "wrapper": {
+        "x": 134,
+        "y": 797,
+        "width": 248,
+        "height": 39,
+        "bottom": 836
+      },
+      "group": {
+        "x": 8,
+        "y": 797,
+        "width": 374,
+        "height": 39,
+        "bottom": 836
+      },
+      "inputVisible": true,
+      "pickerOpen": true
+    }
+  },
+  "mobile_small": {
+    "closed": {
+      "viewport": {
+        "w": 320,
+        "h": 568
+      },
+      "overflowX": 0,
+      "textarea": {
+        "x": 51,
+        "y": 522,
+        "width": 260,
+        "height": 37,
+        "bottom": 559
+      },
+      "wrapper": {
+        "x": 50,
+        "y": 521,
+        "width": 262,
+        "height": 39,
+        "bottom": 560
+      },
+      "group": {
+        "x": 8,
+        "y": 521,
+        "width": 304,
+        "height": 39,
+        "bottom": 560
+      },
+      "inputVisible": true,
+      "pickerOpen": false
+    },
+    "openedButton": true,
+    "pickerOpen": {
+      "viewport": {
+        "w": 320,
+        "h": 568
+      },
+      "overflowX": 0,
+      "textarea": {
+        "x": 135,
+        "y": 522,
+        "width": 176,
+        "height": 37,
+        "bottom": 559
+      },
+      "wrapper": {
+        "x": 134,
+        "y": 521,
+        "width": 178,
+        "height": 39,
+        "bottom": 560
+      },
+      "group": {
+        "x": 8,
+        "y": 521,
+        "width": 304,
+        "height": 39,
+        "bottom": 560
+      },
+      "inputVisible": true,
+      "pickerOpen": true
+    }
+  }
+}

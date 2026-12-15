@@ -8,6 +8,7 @@ import { toast } from 'react-toastify';
 import getTypeInfo from '@/util/getTypeInfo';
 import getImageUrl from '@/util/getImageUrl';
 import { showBrowserNotification } from '@/util/browserNotification';
+import { playEventSound, primeAudio } from '@/util/sounds';
 import { useRouter } from 'next/navigation';
 import { CLIENT_AUTH_COOKIE, LEGACY_AUTH_COOKIE, getExpiredCookieHeader } from '@/lib/authCookies';
 
@@ -119,11 +120,6 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       try {
         const incomingData = JSON.parse(event.data) as Record<string, unknown>;
 
-        const playNotificationSound = () => {
-          const audio = new Audio('/notification.wav');
-          audio.play().catch(e => console.log("Audio play failed:", e));
-        };
-
         if (incomingData.type === 'presenceSnapshot') {
           setUserStatuses(incomingData.statuses as Record<number,boolean>); return;
         }
@@ -148,7 +144,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
           };
 
           setNotifications((prev) => [notification, ...prev]);
-          playNotificationSound();
+          playEventSound(notification.type);
 
           const t = getTypeInfo(notification.type);
           toast(
@@ -202,7 +198,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
 
           if (!window.location.pathname.includes('/chat')) {
             setUnreadChatCount(prev => prev + 1);
-            playNotificationSound();
+            playEventSound('chatMessage');
             const data = incomingData.data as GroupMessageData | undefined;
             if (data?.sender) {
               toast(
@@ -331,7 +327,9 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   useEffect(() => {
     if (!currentUser) return;
     let requested = false;
+    const unlockAudio = () => primeAudio();
     const handleClick = () => {
+      primeAudio();
       if (requested) return;
       requested = true;
       if (!('Notification' in window)) return;
@@ -341,7 +339,13 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
       document.removeEventListener('click', handleClick);
     };
     document.addEventListener('click', handleClick);
-    return () => document.removeEventListener('click', handleClick);
+    window.addEventListener('pointerdown', unlockAudio, { once: true, passive: true });
+    window.addEventListener('keydown', unlockAudio, { once: true });
+    return () => {
+      document.removeEventListener('click', handleClick);
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('keydown', unlockAudio);
+    };
   }, [currentUser]);
 
   const emitEvent = (type: string, payload: Partial<SocketEvent>) => {

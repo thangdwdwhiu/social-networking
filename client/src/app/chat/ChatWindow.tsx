@@ -360,7 +360,7 @@ export default function ChatWindow({
             <button type="button" className="btn btn-light d-block" onClick={()=>insertMention("@everyone")}>@ mọi người</button>
             {mentionChoices.map(m=><button key={m.id} type="button" className="btn btn-light d-block" onClick={()=>insertMention(`@[${m.fullName}](${m.id})`)}>{m.fullName}</button>)}
           </div>}
-          <div className={`${styles.inputWrapper} ${showImagePicker ? styles.inputWrapperShrunk : ""}`}>
+          <div className={styles.inputWrapper}>
             <textarea
               ref={inputRef}
               className={styles.inputField}
