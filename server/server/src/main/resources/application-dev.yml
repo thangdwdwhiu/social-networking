@@ -61,3 +61,5 @@ app:
     client-id: ${GOOGLE_CLIENT_ID}
     client-secret: ${GOOGLE_CLIENT_SECRET}
   client-url: ${CLIENT_URL:http://localhost:3000}
+  storage:
+    local-dir: ${APP_UPLOAD_DIR:uploads}

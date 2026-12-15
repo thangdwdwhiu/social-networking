@@ -50,6 +50,9 @@ public class FriendshipService {
     @Inject
     ObjectMapper objectMapper;
 
+    @Inject
+    PrivacyService privacyService;
+
     @Transactional
     public List<FriendRequestResponse> getPendingRequests(Long userId) {
         return friendshipRepository.findPendingRequests(userId).stream()
@@ -115,6 +118,11 @@ public class FriendshipService {
 
         User sender = userRepository.findByIdOptional(currentUserId)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_SESSION));
+
+        if (privacyService != null && !privacyService.canSendFriendRequest(currentUserId, targetUserId)) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR,
+                    "Người dùng này hiện không nhận lời mời kết bạn");
+        }
 
         friendshipRepository.findAnyBetween(currentUserId, targetUserId).ifPresent(f -> {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Yêu cầu kết bạn đã tồn tại");
@@ -203,6 +211,9 @@ public class FriendshipService {
 
         List<SuggestionResponse> result = new ArrayList<>();
         for (Long id : sorted) {
+            if (privacyService != null && privacyService.isBlockedEitherDirection(userId, id)) {
+                continue;
+            }
             User user = userRepository.findByIdOptional(id).orElse(null);
             if (user != null) {
                 result.add(SuggestionResponse.builder()

@@ -63,6 +63,9 @@ public class UserService {
     @Inject
     CloudinaryService cloudinaryService;
 
+    @Inject
+    PrivacyService privacyService;
+
     @ConfigProperty(name = "app.user.default-avatar-url", defaultValue = "https://ui-avatars.com/api/?name=User&background=e5e7eb&color=111827")
     String defaultAvatarUrl;
 
@@ -225,6 +228,12 @@ public class UserService {
                 })
                 .orElse("none");
 
+        boolean blockedByMe = privacyService != null
+                && privacyService.hasBlocked(currentUserId, targetUserId);
+        boolean hasBlockedMe = privacyService != null
+                && privacyService.hasBlocked(targetUserId, currentUserId);
+        boolean onlineVisible = privacyService == null || privacyService.isOnlineStatusVisible(targetUserId);
+
         return ProfileResponse.builder()
                 .id(user.getId())
                 .fullName(user.getFullName())
@@ -232,8 +241,12 @@ public class UserService {
                 .bio(user.getBio())
                 .createdAt(toUtcOffset(user.getCreatedAt()))
                 .friendshipStatus(friendshipStatus)
-                .isOnline(connectionRegistry.isUserOnline(targetUserId))
-                .lastSeen(user.getLastSeen() != null ? user.getLastSeen().toString() : null)
+                .isOnline(onlineVisible && !blockedByMe && !hasBlockedMe
+                        && connectionRegistry.isUserOnline(targetUserId))
+                .lastSeen(onlineVisible && !blockedByMe && !hasBlockedMe && user.getLastSeen() != null
+                        ? user.getLastSeen().toString() : null)
+                .blockedByMe(blockedByMe)
+                .hasBlockedMe(hasBlockedMe)
                 .build();
     }
 
@@ -248,6 +261,7 @@ public class UserService {
         String safeFileName = sanitizeFileName(image.fileName());
         validateImageExtension(safeFileName);
 
+        String previousAvatarUrl = user.getAvatarUrl();
         String avatarUrl = cloudinaryService.uploadImage(
                 image,
                 AVATAR_CLOUDINARY_FOLDER,
@@ -258,6 +272,16 @@ public class UserService {
         user.setAvatarUrl(avatarUrl);
         userRepository.persist(user);
 
+        if (previousAvatarUrl != null && !previousAvatarUrl.isBlank()
+                && !previousAvatarUrl.equals(avatarUrl)
+                && !previousAvatarUrl.equals(defaultAvatarUrl)) {
+            try {
+                cloudinaryService.deleteAsset(previousAvatarUrl);
+            } catch (Exception ignored) {
+                // Không chặn cập nhật avatar nếu xóa ảnh cũ thất bại.
+            }
+        }
+
         return AvatarUpdateResponse.builder()
                 .success(true)
                 .avatarUrl(avatarUrl)
@@ -267,6 +291,9 @@ public class UserService {
     @Transactional
     public NameUpdateResponse updateName(Long userId, String fullName) {
         User user = findUserOrThrow(userId);
+        if (fullName == null || fullName.isBlank()) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Họ và tên không được để trống");
+        }
         user.setFullName(fullName.trim());
         userRepository.persist(user);
 
@@ -298,6 +325,10 @@ public class UserService {
 
         if (!BCrypt.checkpw(oldPassword, user.getPasswordHash())) {
             throw new AppException(ErrorCode.OLD_PASSWORD_INCORRECT);
+        }
+
+        if (newPassword == null || newPassword.length() < 6) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, "Mật khẩu mới phải có ít nhất 6 ký tự");
         }
 
         user.setPasswordHash(hashPassword(newPassword));

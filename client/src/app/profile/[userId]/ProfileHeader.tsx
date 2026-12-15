@@ -18,6 +18,8 @@ interface ProfileHeaderProps {
   isOwnProfile?: boolean;
   onUploadAvatar?: (file: File) => Promise<boolean>;
   onSaveProfile?: (fullName: string, bio: string | null) => Promise<boolean>;
+  onToggleBlock?: () => Promise<void>;
+  blockBusy?: boolean;
 }
 
 const MAX_AVATAR_SIZE_MB = 5;
@@ -30,6 +32,8 @@ export default function ProfileHeader({
   isOwnProfile = false,
   onUploadAvatar,
   onSaveProfile,
+  onToggleBlock,
+  blockBusy = false,
 }: ProfileHeaderProps) {
   const { userStatuses } = useSocket();
   const isOnline = userStatuses[profile.id] ?? profile.isOnline ?? false;
@@ -109,6 +113,23 @@ export default function ProfileHeader({
 
   const renderFriendButton = () => {
     if (!currentUser || profile.id === currentUser.id) return null;
+
+    if (profile.blockedByMe) {
+      return (
+        <button className="btn btn-outline-danger" onClick={onToggleBlock} disabled={blockBusy}>
+          <i className="bi bi-person-check-fill me-2"></i>
+          {blockBusy ? "Đang xử lý..." : "Bỏ chặn"}
+        </button>
+      );
+    }
+    if (profile.hasBlockedMe) {
+      return (
+        <span className="text-muted small d-inline-flex align-items-center">
+          <i className="bi bi-slash-circle me-2"></i>
+          Người dùng này đã chặn bạn
+        </span>
+      );
+    }
 
     if (profile.friendshipStatus === "none") {
       return (
@@ -210,7 +231,15 @@ export default function ProfileHeader({
                 </button>
               </>
             ) : (
-              renderFriendButton()
+              <>
+                {renderFriendButton()}
+                {!profile.blockedByMe && !profile.hasBlockedMe && onToggleBlock && (
+                  <button className="btn btn-outline-secondary" onClick={onToggleBlock} disabled={blockBusy}>
+                    <i className="bi bi-ban me-2"></i>
+                    {blockBusy ? "Đang xử lý..." : "Chặn"}
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>

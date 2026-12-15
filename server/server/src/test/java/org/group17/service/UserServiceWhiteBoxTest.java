@@ -346,7 +346,7 @@ class UserServiceWhiteBoxTest {
         User target = user(1L, "Me", "m")
                 .passwordHash(BCrypt.hashpw("old1", BCrypt.gensalt())).build();
         when(userRepository.findByIdOptional(1L)).thenReturn(Optional.of(target));
-        PasswordChangeResponse response = userService.changePassword(1L, "old1", "new1");
+        PasswordChangeResponse response = userService.changePassword(1L, "old1", "new123");
         assertTrue(response.isSuccess());
         verify(userRepository).persist(target);
     }

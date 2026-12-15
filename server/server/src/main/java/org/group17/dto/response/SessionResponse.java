@@ -1,5 +1,6 @@
 package org.group17.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -16,5 +17,6 @@ public class SessionResponse {
     private String deviceInfo;
     private String ipAddress;
     private OffsetDateTime lastActiveAt;
+    @JsonProperty("isCurrentDevice")
     private boolean isCurrentDevice;
 }

@@ -97,6 +97,9 @@ public class PostService {
     @Inject
     CloudinaryService cloudinaryService;
 
+    @Inject
+    PrivacyService privacyService;
+
     @Transactional
     public Map<String, Object> getFeedPosts(int page, int size) {
         List<Post> posts = postRepository.listFeedPosts(page, size);
@@ -793,6 +796,13 @@ public class PostService {
             throw new AppException(ErrorCode.COMMENT_DELETE_FORBIDDEN);
         }
 
+        if (comment.getImageUrl() != null && !comment.getImageUrl().isBlank()) {
+            try {
+                cloudinaryService.deleteAsset(comment.getImageUrl());
+            } catch (Exception ignored) {
+                // Không chặn xóa bình luận nếu xóa ảnh thất bại.
+            }
+        }
         commentRepository.delete(comment);
 
         return ActionMessageResponse.builder()
@@ -987,6 +997,9 @@ public class PostService {
             return true;
         }
         if (viewerId == null || owner == null || owner.getId() == null) {
+            return false;
+        }
+        if (privacyService != null && privacyService.isBlockedEitherDirection(viewerId, owner.getId())) {
             return false;
         }
         if (visibility == PostVisibility.PRIVATE) {

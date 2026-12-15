@@ -21,6 +21,10 @@ node_modules/
 .env.deploy
 client/.env.production.local
 
+# Local uploaded media (when APP_UPLOAD_DIR points inside repo)
+uploads/
+server/server/uploads/
+
 # Python
 __pycache__/
 *.pyc

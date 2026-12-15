@@ -24,18 +24,28 @@ public class PostRepository implements PanacheRepository<Post> {
      * - CUSTOM: chi nhung nguoi co trong post_audiences.
      */
     private static final String VISIBLE_TO_VIEWER = """
-            (p.user.id = :viewerId
-             or p.visibility = :publicVisibility
-             or (p.visibility = :friendsVisibility and exists (
-                    select 1 from Friendship f
-                    where f.status = 'accepted'
-                      and ((f.requester.id = p.user.id and f.addressee.id = :viewerId)
-                        or (f.addressee.id = p.user.id and f.requester.id = :viewerId))
-                ))
-             or (p.visibility = :customVisibility and exists (
-                    select 1 from PostAudience pa
-                    where pa.post = p and pa.user.id = :viewerId
-                ))
+            (
+                p.user.id = :viewerId
+                or (
+                    not exists (
+                        select 1 from UserBlock ub
+                        where (ub.blocker.id = :viewerId and ub.blocked.id = p.user.id)
+                           or (ub.blocker.id = p.user.id and ub.blocked.id = :viewerId)
+                    )
+                    and (
+                        p.visibility = :publicVisibility
+                        or (p.visibility = :friendsVisibility and exists (
+                            select 1 from Friendship f
+                            where f.status = 'accepted'
+                              and ((f.requester.id = p.user.id and f.addressee.id = :viewerId)
+                                or (f.addressee.id = p.user.id and f.requester.id = :viewerId))
+                        ))
+                        or (p.visibility = :customVisibility and exists (
+                            select 1 from PostAudience pa
+                            where pa.post = p and pa.user.id = :viewerId
+                        ))
+                    )
+                )
             )
             """;
 

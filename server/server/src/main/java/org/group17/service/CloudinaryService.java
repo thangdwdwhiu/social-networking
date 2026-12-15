@@ -4,9 +4,13 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.group17.exception.AppException;
+import org.group17.dto.response.StorageSettingsResponse;
+import org.group17.entity.MediaAsset;
 import org.group17.exception.ErrorCode;
+import org.group17.repository.MediaAssetRepository;
 import org.jboss.logging.Logger;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
 
@@ -38,6 +42,15 @@ public class CloudinaryService {
     @Inject
     ObjectMapper objectMapper;
 
+    @Inject
+    LocalStorageService localStorageService;
+
+    @Inject
+    StorageSettingsService storageSettingsService;
+
+    @Inject
+    MediaAssetRepository mediaAssetRepository;
+
     @ConfigProperty(name = "cloudinary.url", defaultValue = "")
     String cloudinaryUrl;
 
@@ -47,7 +60,191 @@ public class CloudinaryService {
 
     private volatile CloudinaryConfig cachedConfig;
 
+    /**
+     * Lưu ảnh đồng thời lên server (mặc định) và Cloudinary (nếu bật).
+     * Nơi lưu chính do admin cấu hình; nếu một nơi lỗi sẽ tự chuyển sang nơi còn lại.
+     */
+    @Transactional
     public String uploadImage(FileUpload image, String folder, String publicId, String fileName) {
+        StorageSettingsResponse settings = resolveStorageSettings();
+        boolean cloudEnabled = settings.isCloudinaryEnabled();
+        boolean serverPrimary = !cloudEnabled
+                || !StorageSettingsService.PRIMARY_CLOUDINARY.equals(settings.getPrimaryStorage());
+
+        LocalStorageService.LocalStoredFile local = null;
+        String cloudUrl = null;
+        Exception localError = null;
+        Exception cloudError = null;
+
+        try {
+            local = localStorageService.storeImage(image, folder, publicId, fileName);
+        } catch (Exception exception) {
+            localError = exception;
+            LOG.warnf("Local image upload failed for %s: %s", fileName, exception.getMessage());
+        }
+
+        if (cloudEnabled) {
+            try {
+                cloudUrl = uploadImageToCloudinary(image, folder, publicId, fileName);
+            } catch (Exception exception) {
+                cloudError = exception;
+                LOG.warnf("Cloudinary image upload failed for %s: %s", fileName, exception.getMessage());
+            }
+        }
+
+        if (local == null && cloudUrl == null) {
+            LOG.error("Both local and Cloudinary image upload failed", cloudError != null ? cloudError : localError);
+            throw new AppException(ErrorCode.INTERNAL_ERROR, "Không thể lưu ảnh lên server hoặc Cloudinary");
+        }
+
+        recordMediaAsset(local, cloudUrl, "IMAGE");
+
+        if (serverPrimary) {
+            return local != null ? local.url() : cloudUrl;
+        }
+        return cloudUrl != null ? cloudUrl : local.url();
+    }
+
+    @Transactional
+    public CloudinaryVideoResult uploadVideo(FileUpload video, String folder, String publicId, String fileName) {
+        StorageSettingsResponse settings = resolveStorageSettings();
+        boolean cloudEnabled = settings.isCloudinaryEnabled();
+        boolean serverPrimary = !cloudEnabled
+                || !StorageSettingsService.PRIMARY_CLOUDINARY.equals(settings.getPrimaryStorage());
+
+        LocalStorageService.LocalStoredFile local = null;
+        CloudinaryVideoResult cloudResult = null;
+        Exception localError = null;
+        Exception cloudError = null;
+
+        try {
+            local = localStorageService.storeVideo(video, folder, publicId, fileName);
+        } catch (Exception exception) {
+            localError = exception;
+            LOG.warnf("Local video upload failed for %s: %s", fileName, exception.getMessage());
+        }
+
+        if (cloudEnabled) {
+            try {
+                cloudResult = uploadVideoToCloudinary(video, folder, publicId, fileName);
+            } catch (Exception exception) {
+                cloudError = exception;
+                LOG.warnf("Cloudinary video upload failed for %s: %s", fileName, exception.getMessage());
+            }
+        }
+
+        if (local == null && cloudResult == null) {
+            LOG.error("Both local and Cloudinary video upload failed", cloudError != null ? cloudError : localError);
+            throw new AppException(ErrorCode.INTERNAL_ERROR, "Không thể lưu video lên server hoặc Cloudinary");
+        }
+
+        recordMediaAsset(local, cloudResult == null ? null : cloudResult.url(), "VIDEO");
+
+        if (serverPrimary && local != null) {
+            String thumbnail = cloudResult != null ? cloudResult.thumbnailUrl() : null;
+            double duration = cloudResult != null ? cloudResult.duration() : 0;
+            return new CloudinaryVideoResult(local.url(), thumbnail, duration);
+        }
+        if (cloudResult != null) {
+            return cloudResult;
+        }
+        return new CloudinaryVideoResult(local.url(), null, 0);
+    }
+
+    /**
+     * Xóa media trên tất cả các nơi đã lưu (server + Cloudinary) để tránh file mồ côi.
+     */
+    @Transactional
+    public void deleteAsset(String url) {
+        if (url == null || url.isBlank()) return;
+
+        MediaAsset asset = null;
+        if (mediaAssetRepository != null) {
+            try {
+                asset = mediaAssetRepository.findByAnyUrl(url).orElse(null);
+            } catch (Exception exception) {
+                LOG.warnf("Could not look up media asset %s: %s", url, exception.getMessage());
+            }
+        }
+
+        if (asset != null) {
+            try {
+                if (asset.getLocalPath() != null && !asset.getLocalPath().isBlank()) {
+                    localStorageService.deleteByPath(asset.getLocalPath());
+                } else if (asset.getLocalUrl() != null) {
+                    localStorageService.deleteByUrl(asset.getLocalUrl());
+                }
+            } catch (Exception exception) {
+                LOG.warnf("Local media delete error for %s: %s", url, exception.getMessage());
+            }
+            if (asset.getCloudinaryUrl() != null && !asset.getCloudinaryUrl().isBlank()) {
+                try {
+                    deleteAssetFromCloudinary(asset.getCloudinaryUrl());
+                } catch (Exception exception) {
+                    LOG.warnf("Cloudinary media delete error for %s: %s", asset.getCloudinaryUrl(), exception.getMessage());
+                }
+            }
+            if (mediaAssetRepository != null) {
+                try {
+                    mediaAssetRepository.delete(asset);
+                } catch (Exception exception) {
+                    LOG.warnf("Could not delete media asset row for %s: %s", url, exception.getMessage());
+                }
+            }
+            return;
+        }
+
+        if (url.startsWith(LocalStorageService.URL_PREFIX)) {
+            try {
+                localStorageService.deleteByUrl(url);
+            } catch (Exception exception) {
+                LOG.warnf("Local media delete error for %s: %s", url, exception.getMessage());
+            }
+            return;
+        }
+
+        try {
+            deleteAssetFromCloudinary(url);
+        } catch (Exception exception) {
+            LOG.warnf("Cloudinary media delete error for %s: %s", url, exception.getMessage());
+        }
+    }
+
+    private StorageSettingsResponse resolveStorageSettings() {
+        if (storageSettingsService == null) {
+            return StorageSettingsResponse.builder()
+                    .primaryStorage(StorageSettingsService.PRIMARY_SERVER)
+                    .cloudinaryEnabled(true)
+                    .build();
+        }
+        try {
+            StorageSettingsResponse settings = storageSettingsService.getSettings();
+            if (settings != null) return settings;
+        } catch (Exception exception) {
+            LOG.warnf("Could not read storage settings, using SERVER default: %s", exception.getMessage());
+        }
+        return StorageSettingsResponse.builder()
+                .primaryStorage(StorageSettingsService.PRIMARY_SERVER)
+                .cloudinaryEnabled(true)
+                .build();
+    }
+
+    private void recordMediaAsset(LocalStorageService.LocalStoredFile local, String cloudinaryUrl, String assetType) {
+        if (mediaAssetRepository == null) return;
+        if (local == null && (cloudinaryUrl == null || cloudinaryUrl.isBlank())) return;
+        try {
+            mediaAssetRepository.persist(MediaAsset.builder()
+                    .localPath(local != null ? local.localPath() : null)
+                    .localUrl(local != null ? local.url() : null)
+                    .cloudinaryUrl(cloudinaryUrl)
+                    .assetType(assetType)
+                    .build());
+        } catch (Exception exception) {
+            LOG.warnf("Could not record media asset metadata: %s", exception.getMessage());
+        }
+    }
+
+    String uploadImageToCloudinary(FileUpload image, String folder, String publicId, String fileName) {
         CloudinaryConfig config = getConfig();
 
         Map<String, String> signedParams = new TreeMap<>();
@@ -235,7 +432,7 @@ public class CloudinaryService {
         return isBlank(value) ? null : value;
     }
 
-    public CloudinaryVideoResult uploadVideo(FileUpload video, String folder, String publicId, String fileName) {
+    CloudinaryVideoResult uploadVideoToCloudinary(FileUpload video, String folder, String publicId, String fileName) {
         CloudinaryConfig config = getConfig();
 
         Map<String, String> signedParams = new TreeMap<>();
@@ -301,7 +498,7 @@ public class CloudinaryService {
         }
     }
 
-    public void deleteAsset(String url) {
+    void deleteAssetFromCloudinary(String url) {
         if (url == null || url.isBlank()) return;
 
         CloudinaryConfig config = getConfig();
@@ -393,3 +590,4 @@ public class CloudinaryService {
     public record CloudinaryVideoResult(String url, String thumbnailUrl, double duration) {
     }
 }
+

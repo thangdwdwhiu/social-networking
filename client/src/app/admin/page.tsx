@@ -92,7 +92,12 @@ type GroupsResponse = {
   totalPages: number;
 };
 
-type AdminTab = "overview" | "users" | "posts" | "groups";
+type StorageSettings = {
+  primaryStorage: "SERVER" | "CLOUDINARY";
+  cloudinaryEnabled: boolean;
+};
+
+type AdminTab = "overview" | "users" | "posts" | "groups" | "storage";
 
 const PAGE_SIZE = 10;
 
@@ -230,6 +235,10 @@ export default function AdminPage() {
   const [groupsData, setGroupsData] = useState<GroupsResponse | null>(null);
   const [groupsLoading, setGroupsLoading] = useState(false);
 
+  const [storageData, setStorageData] = useState<StorageSettings | null>(null);
+  const [storageLoading, setStorageLoading] = useState(false);
+  const [storageSaving, setStorageSaving] = useState(false);
+
   const handleLoadError = useCallback((err: unknown) => {
     const message = getErrorMessage(err, "Không thể tải dữ liệu quản trị");
     if (isForbiddenError(message)) {
@@ -304,6 +313,20 @@ export default function AdminPage() {
     }
   }, [handleLoadError, groupPage, groupQuery]);
 
+  const loadStorage = useCallback(async () => {
+    setStorageLoading(true);
+    try {
+      const data = await api<StorageSettings>("/admin/storage-settings");
+      setStorageData(data);
+      setAccessDenied(false);
+      setError("");
+    } catch (err) {
+      handleLoadError(err);
+    } finally {
+      setStorageLoading(false);
+    }
+  }, [handleLoadError]);
+
   useEffect(() => {
     void loadOverview();
   }, [loadOverview]);
@@ -314,16 +337,34 @@ export default function AdminPage() {
       if (activeTab === "users") void loadUsers();
       else if (activeTab === "posts") void loadPosts();
       else if (activeTab === "groups") void loadGroups();
+      else if (activeTab === "storage") void loadStorage();
     }, 220);
     return () => clearTimeout(timer);
-  }, [activeTab, accessDenied, loadUsers, loadPosts, loadGroups]);
+  }, [activeTab, accessDenied, loadUsers, loadPosts, loadGroups, loadStorage]);
 
   const handleRefresh = async () => {
     await loadOverview();
     if (activeTab === "users") await loadUsers();
     else if (activeTab === "posts") await loadPosts();
     else if (activeTab === "groups") await loadGroups();
+    else if (activeTab === "storage") await loadStorage();
     toast.success("Đã làm mới dữ liệu");
+  };
+
+  const handleSaveStorage = async (next: StorageSettings) => {
+    setStorageSaving(true);
+    try {
+      const saved = await api<StorageSettings>("/admin/storage-settings", {
+        method: "PATCH",
+        body: JSON.stringify(next),
+      });
+      setStorageData(saved);
+      toast.success("Đã lưu cấu hình lưu trữ");
+    } catch (err) {
+      toast.error(getErrorMessage(err, "Không thể lưu cấu hình lưu trữ"));
+    } finally {
+      setStorageSaving(false);
+    }
   };
 
   const handleRoleChange = async (user: UserRow, role: string) => {
@@ -400,6 +441,7 @@ export default function AdminPage() {
     { key: "users", label: "Người dùng", icon: "bi-people-fill", count: overview?.users },
     { key: "posts", label: "Bài viết", icon: "bi-file-post-fill", count: overview?.posts },
     { key: "groups", label: "Nhóm chat", icon: "bi-chat-square-text-fill", count: overview?.groups },
+    { key: "storage", label: "Lưu trữ", icon: "bi-hdd-network-fill" },
   ];
 
   return (
@@ -971,6 +1013,103 @@ export default function AdminPage() {
               onChange={setGroupPage}
               loading={groupsLoading}
             />
+          </div>
+        )}
+
+        {activeTab === "storage" && (
+          <div className={styles.panel}>
+            <div className={styles.panelHeader}>
+              <h2 className={styles.panelTitle}>
+                <i className="bi bi-hdd-network-fill text-primary"></i>
+                Cấu hình lưu trữ ảnh & video
+              </h2>
+              <span className={styles.totalBadge}>Dành cho quản trị viên</span>
+            </div>
+            <div className={styles.panelBody}>
+              {storageLoading && !storageData ? (
+                <div className={styles.loadingBox}>
+                  <div className="spinner-border text-primary" role="status" />
+                </div>
+              ) : storageData ? (
+                <div className={styles.storageConfig}>
+                  <div className={styles.storageBlock}>
+                    <div className={styles.storageLabel}>Nơi lưu chính</div>
+                    <p className={styles.storageHint}>
+                      URL trả về cho bài viết, ảnh đại diện và tin nhắn sẽ lấy từ nơi lưu chính.
+                      Khi Cloudinary được bật, hệ thống luôn lưu đồng thời cả server và Cloudinary;
+                      nếu một nơi lỗi sẽ tự động dùng bản lưu ở nơi còn lại.
+                    </p>
+                    <div className={styles.storageOptions}>
+                      <label className={`${styles.storageOption} ${storageData.primaryStorage === "SERVER" ? styles.storageOptionActive : ""}`}>
+                        <input
+                          type="radio"
+                          name="primaryStorage"
+                          checked={storageData.primaryStorage === "SERVER"}
+                          onChange={() => setStorageData({ ...storageData, primaryStorage: "SERVER" })}
+                        />
+                        <span>
+                          <span className={styles.storageOptionTitle}>Server (ổ đĩa máy chủ)</span>
+                          <span className={styles.storageOptionDesc}>Mặc định, nhanh, không phụ thuộc mạng ngoài. File lưu tại thư mục uploads trên ổ D:.</span>
+                        </span>
+                      </label>
+                      <label className={`${styles.storageOption} ${storageData.primaryStorage === "CLOUDINARY" ? styles.storageOptionActive : ""}`}>
+                        <input
+                          type="radio"
+                          name="primaryStorage"
+                          checked={storageData.primaryStorage === "CLOUDINARY"}
+                          onChange={() => setStorageData({ ...storageData, primaryStorage: "CLOUDINARY", cloudinaryEnabled: true })}
+                        />
+                        <span>
+                          <span className={styles.storageOptionTitle}>Cloudinary (CDN đám mây)</span>
+                          <span className={styles.storageOptionDesc}>Dùng CDN và tự tạo thumbnail video; vẫn lưu bản sao trên server.</span>
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <label className={styles.storageToggleRow}>
+                    <span>
+                      <span className={styles.storageOptionTitle}>Lưu đồng thời lên Cloudinary</span>
+                      <span className={styles.storageOptionDesc}>
+                        Tắt để chỉ lưu trên server. Không thể chọn Cloudinary làm nơi lưu chính khi đã tắt mục này.
+                      </span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={storageData.cloudinaryEnabled}
+                      onChange={(event) => {
+                        const enabled = event.target.checked;
+                        setStorageData({
+                          ...storageData,
+                          cloudinaryEnabled: enabled,
+                          primaryStorage: enabled ? storageData.primaryStorage : "SERVER",
+                        });
+                      }}
+                    />
+                  </label>
+
+                  <div className={styles.storageNote}>
+                    <i className="bi bi-info-circle me-1"></i>
+                    Ảnh/video cũ đang dùng URL Cloudinary vẫn hoạt động bình thường. Khi xóa bài viết hoặc đổi ảnh đại diện,
+                    hệ thống xóa cả bản trên server lẫn Cloudinary.
+                  </div>
+
+                  <div className={styles.storageActions}>
+                    <button
+                      type="button"
+                      className={styles.primaryBtn}
+                      onClick={() => void handleSaveStorage(storageData)}
+                      disabled={storageSaving}
+                    >
+                      <i className="bi bi-check2-circle me-1"></i>
+                      {storageSaving ? "Đang lưu..." : "Lưu cấu hình"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className={styles.emptyBox}>Không tải được cấu hình lưu trữ.</div>
+              )}
+            </div>
           </div>
         )}
       </div>

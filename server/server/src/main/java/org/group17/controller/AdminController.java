@@ -5,6 +5,8 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
+import org.group17.dto.request.UpdateStorageSettingsRequest;
+import org.group17.dto.response.StorageSettingsResponse;
 import org.group17.entity.*;
 import org.group17.security.*;
 import org.group17.service.*;
@@ -32,6 +34,12 @@ public class AdminController {
 
     @Inject
     ConnectionRegistry connectionRegistry;
+
+    @Inject
+    StorageSettingsService storageSettingsService;
+
+    @Inject
+    CloudinaryService cloudinaryService;
 
     public record UserRow(
             Long id,
@@ -222,6 +230,22 @@ public class AdminController {
         return result;
     }
 
+    @GET
+    @Path("/storage-settings")
+    @Transactional
+    public StorageSettingsResponse getStorageSettings() {
+        admin.requireAdmin(currentUser.getUserId());
+        return storageSettingsService.getSettings();
+    }
+
+    @PATCH
+    @Path("/storage-settings")
+    @Transactional
+    public StorageSettingsResponse updateStorageSettings(UpdateStorageSettingsRequest request) {
+        admin.requireAdmin(currentUser.getUserId());
+        return storageSettingsService.updateSettings(request);
+    }
+
     @DELETE
     @Path("/groups/{id}")
     @Transactional
@@ -229,6 +253,20 @@ public class AdminController {
         admin.requireAdmin(currentUser.getUserId());
         ChatGroup group = ChatGroup.findById(id);
         if (group == null) throw new NotFoundException();
+        List<String> assetUrls = new ArrayList<>();
+        for (Message message : Message.<Message>list("group.id", id)) {
+            if (message.getImageUrl() != null && !message.getImageUrl().isBlank()) {
+                assetUrls.add(message.getImageUrl());
+            }
+        }
+        ChatGroupTheme theme = ChatGroupTheme.find("group.id", id).firstResult();
+        if (theme != null && "IMAGE".equals(theme.getType())
+                && theme.getValue() != null && !theme.getValue().isBlank()) {
+            assetUrls.add(theme.getValue());
+        }
+        for (String assetUrl : assetUrls) {
+            cloudinaryService.deleteAsset(assetUrl);
+        }
         Message.delete("group.id", id);
         GroupMember.delete("group.id", id);
         ChatGroupTheme.delete("group.id", id);

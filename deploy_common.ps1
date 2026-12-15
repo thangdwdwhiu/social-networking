@@ -86,12 +86,13 @@ function Get-DeployConfig {
         DB_URL = "jdbc:postgresql://localhost:5432/social_network?TimeZone=UTC"
         DB_USER = "postgres"
         DB_PASS = "07122005"
+        APP_UPLOAD_DIR = "D:/SOCIAL_NETWORK_DATA/uploads"
     }
 
     # Mac dinh lay tu cau hinh san co cua du an (server/.env, client/.env)
     $serverEnv = Read-DotEnv (Join-Path $ServerDir ".env")
     foreach ($key in @("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "CLOUDINARY_URL",
-                       "MAIL_USERNAME", "MAIL_PASSWORD", "APP_ADMIN_EMAILS")) {
+                       "MAIL_USERNAME", "MAIL_PASSWORD", "APP_ADMIN_EMAILS", "APP_UPLOAD_DIR")) {
         if ($serverEnv.ContainsKey($key) -and $serverEnv[$key]) { $config[$key] = $serverEnv[$key] }
     }
 
@@ -550,8 +551,14 @@ function Stop-Deployment {
 
 # ------------------------------------------------------------------- caddy ---
 function Write-Caddyfile {
-    param([int]$ProxyPort, [int]$BackendPort, [int]$FrontendPort)
+    param(
+        [int]$ProxyPort,
+        [int]$BackendPort,
+        [int]$FrontendPort,
+        [string]$UploadDir = "D:/SOCIAL_NETWORK_DATA/uploads"
+    )
 
+    $uploadRoot = ($UploadDir -replace '\\', '/').TrimEnd('/')
     $path = Join-Path $DeployDir "Caddyfile"
     $content = @"
 {
@@ -561,6 +568,12 @@ function Write-Caddyfile {
 
 :$ProxyPort {
     bind 127.0.0.1
+    handle_path /uploads/* {
+        root * "$uploadRoot"
+        file_server
+        header Cache-Control "public, max-age=31536000, immutable"
+        header X-Content-Type-Options "nosniff"
+    }
     handle /api/* {
         reverse_proxy 127.0.0.1:$BackendPort
     }
@@ -740,7 +753,7 @@ function Invoke-Deployment {
     Build-Frontend -Config $config -Force:$Rebuild
 
     Write-Step "Buoc 5/7: Khoi dong reverse proxy va tunnel"
-    $caddyfile = Write-Caddyfile -ProxyPort $ProxyPort -BackendPort $BackendPort -FrontendPort $FrontendPort
+    $caddyfile = Write-Caddyfile -ProxyPort $ProxyPort -BackendPort $BackendPort -FrontendPort $FrontendPort -UploadDir $config["APP_UPLOAD_DIR"]
     $proxy = Start-ManagedProcess -Name "proxy" -FilePath $caddy `
         -Arguments @("run", "--config", "`"$caddyfile`"", "--adapter", "caddyfile")
 
@@ -774,7 +787,8 @@ function Invoke-Deployment {
     $env:APP_COOKIE_SECURE = $(if ($Mode -eq "tunnel") { "true" } else { "false" })
 
     foreach ($key in @("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "MAIL_USERNAME",
-                       "MAIL_PASSWORD", "CLOUDINARY_URL", "APP_ADMIN_EMAILS", "DEFAULT_AVATAR_URL")) {
+                       "MAIL_PASSWORD", "CLOUDINARY_URL", "APP_ADMIN_EMAILS", "DEFAULT_AVATAR_URL",
+                       "APP_UPLOAD_DIR")) {
         if ($config[$key]) { Set-Item -Path "env:$key" -Value $config[$key] }
     }
 

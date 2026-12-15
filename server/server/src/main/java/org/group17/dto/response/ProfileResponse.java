@@ -21,5 +21,7 @@ public class ProfileResponse {
     private String friendshipStatus;
     private Boolean isOnline;
     private String lastSeen;
+    private Boolean blockedByMe;
+    private Boolean hasBlockedMe;
 
 }

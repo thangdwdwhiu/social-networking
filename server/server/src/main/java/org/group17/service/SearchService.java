@@ -21,10 +21,15 @@ public class SearchService {
     @Inject
     PostService postService;
 
+    @Inject
+    org.group17.repository.UserBlockRepository userBlockRepository;
+
     public List<SearchUserResponse> searchUsers(Long currentUserId, String keyword) {
         if (keyword == null || keyword.isBlank()) return List.of();
         return userRepository.searchByFullName(keyword.trim()).stream()
                 .filter(u -> !u.getId().equals(currentUserId))
+                .filter(u -> userBlockRepository == null
+                        || !userBlockRepository.existsEitherDirection(currentUserId, u.getId()))
                 .map(u -> SearchUserResponse.builder()
                         .id(u.getId())
                         .fullName(u.getFullName())

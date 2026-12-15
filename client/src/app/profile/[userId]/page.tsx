@@ -27,6 +27,8 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
   const [posts, setPosts] = useState<PostResponse[]>([]);
   const [friends, setFriends] = useState<FriendUser[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [blockBusy, setBlockBusy] = useState(false);
   const { currentUser, setCurrentUser } = useAuth();
 
   useEffect(() => {
@@ -57,7 +59,30 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
     if (userId) {
       fetchProfileData();
     }
-  }, [userId]);
+  }, [userId, refreshKey]);
+
+  const handleToggleBlock = async () => {
+    if (!profile) return;
+    const blocking = !profile.blockedByMe;
+    if (blocking && !window.confirm(`Chặn ${profile.fullName}? Người này sẽ không thể nhắn tin, kết bạn hoặc xem bài viết của bạn.`)) {
+      return;
+    }
+    setBlockBusy(true);
+    try {
+      if (blocking) {
+        await userService.blockUser(profile.id);
+        toast.success(`Đã chặn ${profile.fullName}`);
+      } else {
+        await userService.unblockUser(profile.id);
+        toast.success(`Đã bỏ chặn ${profile.fullName}`);
+      }
+      setRefreshKey((prev) => prev + 1);
+    } catch (error) {
+      toast.error(getErrorMessage(error, blocking ? "Không thể chặn người dùng" : "Không thể bỏ chặn"));
+    } finally {
+      setBlockBusy(false);
+    }
+  };
 
   const handlePostDeleted = (postId: number) => {
     setPosts((prev) => prev.filter((post) => post.id !== postId));
@@ -189,6 +214,8 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
         isOwnProfile={Boolean(currentUser && currentUser.id === profile.id)}
         onUploadAvatar={handleUploadAvatar}
         onSaveProfile={handleSaveProfile}
+        onToggleBlock={handleToggleBlock}
+        blockBusy={blockBusy}
       />
 
       <div className="row">

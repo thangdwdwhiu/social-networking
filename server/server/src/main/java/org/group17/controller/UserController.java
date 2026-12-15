@@ -20,6 +20,7 @@ import org.group17.dto.request.CreateUserRequest;
 import org.group17.dto.request.LoginUserRequest;
 import org.group17.dto.request.UpdateBioRequest;
 import org.group17.dto.request.UpdateNameRequest;
+import org.group17.dto.request.UpdatePrivacyRequest;
 import org.group17.dto.response.AuthResponse;
 import org.group17.dto.response.AvatarUpdateResponse;
 import org.group17.dto.response.BioUpdateResponse;
@@ -33,6 +34,7 @@ import org.group17.security.Authenticated;
 import org.group17.security.CurrentUser;
 import org.group17.service.FriendshipService;
 import org.group17.service.PostService;
+import org.group17.service.PrivacyService;
 import org.group17.service.UserService;
 import org.jboss.resteasy.reactive.RestForm;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
@@ -58,6 +60,9 @@ public class UserController {
 
     @Inject
     FriendshipService friendshipService;
+
+    @Inject
+    PrivacyService privacyService;
 
     @ConfigProperty(name = "app.cookie.secure", defaultValue = "false")
     boolean cookieSecure;
@@ -172,6 +177,20 @@ public class UserController {
                 request.getNewPassword()
         );
         return Response.ok(response).build();
+    }
+
+    @GET
+    @Path("/me/privacy")
+    @Authenticated
+    public Response getPrivacySettings() {
+        return Response.ok(privacyService.getSettings(currentUser.getUserId())).build();
+    }
+
+    @PUT
+    @Path("/me/privacy")
+    @Authenticated
+    public Response updatePrivacySettings(UpdatePrivacyRequest request) {
+        return Response.ok(privacyService.updateSettings(currentUser.getUserId(), request)).build();
     }
 
     private NewCookie buildAuthCookie(String token) {

@@ -64,6 +64,9 @@ public class ChatGroupService {
     @Inject
     ObjectMapper objectMapper;
 
+    @Inject
+    PrivacyService privacyService;
+
     @Transactional
     public List<ChatGroupResponse> getChatGroups(Long userId) {
         List<GroupMember> memberships = groupMemberRepository.findByUserId(userId);
@@ -235,6 +238,10 @@ public class ChatGroupService {
         }
         if (userId.equals(otherId)) {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Cannot create private chat with yourself");
+        }
+        if (privacyService != null && !privacyService.canMessage(userId, otherId)) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR,
+                    "Người dùng này hiện không thể nhận tin nhắn từ bạn");
         }
 
         Long existingId = groupMemberRepository.findExistingPrivateChatId(userId, otherId).orElse(null);
@@ -424,6 +431,17 @@ public class ChatGroupService {
         ChatGroup group = ChatGroup.findById(groupId);
         if (group == null) {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Group not found");
+        }
+        if (Boolean.TRUE.equals(group.getIsPrivate()) && privacyService != null) {
+            Long otherUserId = group.getMembers() == null ? null : group.getMembers().stream()
+                    .filter(m -> m.getUser() != null && !userId.equals(m.getUser().getId()))
+                    .map(m -> m.getUser().getId())
+                    .findFirst()
+                    .orElse(null);
+            if (otherUserId != null && !privacyService.canMessage(userId, otherUserId)) {
+                throw new AppException(ErrorCode.VALIDATION_ERROR,
+                        "Người dùng này hiện không thể nhận tin nhắn từ bạn");
+            }
         }
 
         User sender = userRepository.findByIdOptional(userId)
