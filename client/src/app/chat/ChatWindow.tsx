@@ -10,6 +10,8 @@ import { useRouter } from "next/navigation";
 import { useSocket } from "@/context/SocketContext";
 import { getStatusText } from "@/util/formatLastSeen";
 import { useVideoCall } from "@/app/components/VideoCallProvider";
+import { toast } from "react-toastify";
+import userService from "@/services/user.service";
 
 interface ChatWindowProps {
   activeGroup: ChatGroup;
@@ -67,6 +69,76 @@ export default function ChatWindow({
   const [showImagePicker, setShowImagePicker] = useState(false);
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [blockedByMe, setBlockedByMe] = useState(false);
+  const [hasBlockedMe, setHasBlockedMe] = useState(false);
+  const [blockBusy, setBlockBusy] = useState(false);
+  const [chatMenuOpen, setChatMenuOpen] = useState(false);
+  const chatMenuRef = useRef<HTMLDivElement>(null);
+
+  const isChatBlocked = Boolean(otherUserId) && (blockedByMe || hasBlockedMe);
+
+  useEffect(() => {
+    let active = true;
+    setChatMenuOpen(false);
+    setBlockedByMe(false);
+    setHasBlockedMe(false);
+    if (!otherUserId || !activeGroup.isPrivate) return;
+    userService.getUserProfile(otherUserId)
+      .then((profile) => {
+        if (!active) return;
+        setBlockedByMe(Boolean(profile.blockedByMe));
+        setHasBlockedMe(Boolean(profile.hasBlockedMe));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [otherUserId, activeGroup.isPrivate]);
+
+  useEffect(() => {
+    if (!chatMenuOpen) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (chatMenuRef.current && !chatMenuRef.current.contains(event.target as Node)) {
+        setChatMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setChatMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [chatMenuOpen]);
+
+  const handleToggleBlock = async () => {
+    if (!otherUserId) return;
+    setChatMenuOpen(false);
+    if (!blockedByMe) {
+      if (!window.confirm(`Chặn ${activeGroup.name}? Người này sẽ không thể nhắn tin, kết bạn hoặc xem bài viết của bạn.`)) {
+        return;
+      }
+    }
+    setBlockBusy(true);
+    try {
+      if (blockedByMe) {
+        await userService.unblockUser(otherUserId);
+        setBlockedByMe(false);
+        setHasBlockedMe(false);
+        toast.success(`Đã bỏ chặn ${activeGroup.name}`);
+      } else {
+        await userService.blockUser(otherUserId);
+        setBlockedByMe(true);
+        toast.success(`Đã chặn ${activeGroup.name}`);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Không thể thực hiện thao tác chặn");
+    } finally {
+      setBlockBusy(false);
+    }
+  };
 
   const renderAvatar = (url: string | null, name: string) => {
     return url ? getImageUrl(url) : `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random`;
@@ -161,6 +233,10 @@ export default function ChatWindow({
 
   const handleSendText = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isChatBlocked) {
+      toast.error(blockedByMe ? "Bạn đã chặn người dùng này. Hãy bỏ chặn để nhắn tin." : "Người dùng này đã chặn bạn.");
+      return;
+    }
     if (!messageText.trim()) return;
     const text = messageText;
     setMessageText("");
@@ -243,12 +319,72 @@ export default function ChatWindow({
             style={{ width: 38, height: 38, minWidth: 38, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
             onClick={() => startCall(otherUserId, activeGroup.name, activeGroup.avatarUrl || "")}
             title="Gọi video"
-            disabled={callState !== "idle"}
+            disabled={callState !== "idle" || isChatBlocked}
           >
             <i className="bi bi-camera-video fs-6"></i>
           </button>
         )}
+        {activeGroup.isPrivate && otherUserId && (
+          <div className={styles.chatHeaderMenuWrap} ref={chatMenuRef}>
+            <button
+              type="button"
+              className={`btn btn-light rounded-circle ms-1 ${styles.chatHeaderMenuBtn}`}
+              onClick={() => setChatMenuOpen((open) => !open)}
+              aria-label="Tùy chọn khác"
+              aria-haspopup="menu"
+              aria-expanded={chatMenuOpen}
+              title="Tùy chọn khác"
+            >
+              <i className="bi bi-three-dots"></i>
+            </button>
+            {chatMenuOpen && (
+              <div className={styles.chatHeaderMenu} role="menu">
+                <button
+                  type="button"
+                  className={`${styles.chatHeaderMenuItem} ${blockedByMe ? "" : styles.chatHeaderMenuItemDanger}`}
+                  role="menuitem"
+                  onClick={() => void handleToggleBlock()}
+                  disabled={blockBusy}
+                >
+                  <i className={`bi ${blockedByMe ? "bi-person-check" : "bi-slash-circle"}`}></i>
+                  {blockBusy ? "Đang xử lý..." : blockedByMe ? "Bỏ chặn" : "Chặn người dùng"}
+                </button>
+                <button
+                  type="button"
+                  className={styles.chatHeaderMenuItem}
+                  role="menuitem"
+                  onClick={() => {
+                    setChatMenuOpen(false);
+                    toast.info("Tính năng báo cáo sẽ được cập nhật sau.");
+                  }}
+                >
+                  <i className="bi bi-flag"></i>
+                  Báo cáo
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
+
+      {isChatBlocked && (
+        <div className={styles.chatBlockedBanner} role="status">
+          <i className="bi bi-slash-circle me-2"></i>
+          <span>
+            {blockedByMe ? "Bạn đã chặn người dùng này." : "Người dùng này đã chặn bạn."}
+          </span>
+          {blockedByMe && (
+            <button
+              type="button"
+              className={styles.chatBlockedBannerBtn}
+              onClick={() => void handleToggleBlock()}
+              disabled={blockBusy}
+            >
+              {blockBusy ? "Đang xử lý..." : "Bỏ chặn"}
+            </button>
+          )}
+        </div>
+      )}
 
       <div
         className={`${styles.messagesArea}${themeValue?.type === "IMAGE" ? ` ${styles.imageTheme}` : ""}`}
@@ -364,15 +500,16 @@ export default function ChatWindow({
             <textarea
               ref={inputRef}
               className={styles.inputField}
-              placeholder="Nhập tin nhắn..."
+              placeholder={isChatBlocked ? "Không thể gửi tin nhắn" : "Nhập tin nhắn..."}
               value={messageText}
               onChange={(e) => setMessageText(e.target.value)}
               onKeyDown={handleKeyDown}
               onFocus={handleInputFocus}
               rows={1}
+              disabled={isChatBlocked}
             />
           </div>
-          {messageText.trim() && (
+          {messageText.trim() && !isChatBlocked && (
             <button type="submit" className={`btn btn-primary ${styles.sendBtn}`}>
               <i className="bi bi-send"></i>
             </button>

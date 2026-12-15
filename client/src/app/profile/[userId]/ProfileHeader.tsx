@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import styles from "./profile.module.css";
 import getImageUrl from "@/util/getImageUrl";
 import { toast } from "react-toastify";
@@ -46,7 +46,31 @@ export default function ProfileHeader({
   const [editBio, setEditBio] = useState(profile.bio || "");
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [menuOpen]);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [profile.id]);
 
   const avatarSrc = profile.avatarUrl
     ? getImageUrl(profile.avatarUrl)
@@ -64,6 +88,21 @@ export default function ProfileHeader({
       params.set("greet", "1");
     }
     router.push(`/chat?${params.toString()}`);
+  };
+
+  const handleReport = () => {
+    setMenuOpen(false);
+    toast.info("Tính năng báo cáo sẽ được cập nhật sau.");
+  };
+
+  const handleCopyLinkFromMenu = () => {
+    setMenuOpen(false);
+    handleCopyLink();
+  };
+
+  const handleBlockFromMenu = () => {
+    setMenuOpen(false);
+    onToggleBlock?.();
   };
 
   const openEditModal = () => {
@@ -135,7 +174,7 @@ export default function ProfileHeader({
       return (
         <>
           <button className="btn btn-primary" onClick={onFriendAction}>
-            <i className="bi bi-person-plus-fill me-2"></i> Thêm bạn bè
+            <i className="bi bi-person-plus-fill me-2"></i> Kết bạn
           </button>
           <button className="btn btn-outline-primary" onClick={handleMessage}>
             <i className="bi bi-chat-dots me-2"></i> Nhắn tin
@@ -159,9 +198,6 @@ export default function ProfileHeader({
           <button className="btn btn-success" onClick={onAcceptRequest}>
             <i className="bi bi-person-check-fill me-2"></i> Chấp nhận
           </button>
-          <button className="btn btn-outline-danger" onClick={onFriendAction}>
-            <i className="bi bi-person-x-fill me-2"></i> Từ chối
-          </button>
           <button className="btn btn-outline-primary" onClick={handleMessage}>
             <i className="bi bi-chat-dots me-2"></i> Nhắn tin
           </button>
@@ -180,6 +216,70 @@ export default function ProfileHeader({
       );
     }
     return null;
+  };
+
+  const renderMoreMenu = () => {
+    if (!currentUser) return null;
+    const isBlockedByMe = Boolean(profile.blockedByMe);
+    const hasBlockedMe = Boolean(profile.hasBlockedMe);
+    return (
+      <div className={styles.moreMenuWrap} ref={menuRef}>
+        <button
+          type="button"
+          className={`btn btn-outline-secondary ${styles.moreMenuButton}`}
+          onClick={() => setMenuOpen((open) => !open)}
+          aria-label="Tùy chọn khác"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          title="Tùy chọn khác"
+        >
+          <i className="bi bi-three-dots"></i>
+        </button>
+        {menuOpen && (
+          <div className={styles.moreMenu} role="menu">
+            <button type="button" className={styles.moreMenuItem} role="menuitem" onClick={handleCopyLinkFromMenu}>
+              <i className="bi bi-link-45deg"></i>
+              Sao chép liên kết
+            </button>
+            {!isOwnProfile && profile.friendshipStatus === "received" && !isBlockedByMe && !hasBlockedMe && (
+              <button
+                type="button"
+                className={styles.moreMenuItem}
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onFriendAction();
+                }}
+              >
+                <i className="bi bi-person-x"></i>
+                Từ chối lời mời
+              </button>
+            )}
+            {!isOwnProfile && !hasBlockedMe && !isBlockedByMe && onToggleBlock && (
+              <button
+                type="button"
+                className={`${styles.moreMenuItem} ${styles.moreMenuDanger}`}
+                role="menuitem"
+                onClick={handleBlockFromMenu}
+                disabled={blockBusy}
+              >
+                <i className="bi bi-ban"></i>
+                {blockBusy ? "Đang xử lý..." : "Chặn người dùng"}
+              </button>
+            )}
+            {!isOwnProfile && (
+              <>
+                <div className={styles.moreMenuDivider} />
+                <button type="button" className={styles.moreMenuItem} role="menuitem" onClick={handleReport}>
+                  <i className="bi bi-flag"></i>
+                  Báo cáo
+                </button>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+    );
   };
 
   return (
@@ -218,9 +318,6 @@ export default function ProfileHeader({
           {profile.bio ? <p className={styles.bio}>{profile.bio}</p> : <small className="text-muted">Chưa có tiểu sử</small>}
 
           <div className={styles.actionButtons}>
-            <button className="btn btn-outline-secondary" onClick={handleCopyLink}>
-              <i className="bi bi-link-45deg me-2"></i> Sao chép liên kết
-            </button>
             {isOwnProfile ? (
               <>
                 <button className="btn btn-outline-primary" onClick={() => setShowAvatarModal(true)}>
@@ -229,16 +326,12 @@ export default function ProfileHeader({
                 <button className="btn btn-primary" onClick={openEditModal}>
                   <i className="bi bi-pencil-square me-2"></i> Chỉnh sửa thông tin
                 </button>
+                {renderMoreMenu()}
               </>
             ) : (
               <>
                 {renderFriendButton()}
-                {!profile.blockedByMe && !profile.hasBlockedMe && onToggleBlock && (
-                  <button className="btn btn-outline-secondary" onClick={onToggleBlock} disabled={blockBusy}>
-                    <i className="bi bi-ban me-2"></i>
-                    {blockBusy ? "Đang xử lý..." : "Chặn"}
-                  </button>
-                )}
+                {renderMoreMenu()}
               </>
             )}
           </div>

@@ -11,6 +11,7 @@ import { FriendItem } from "@/services/friendships.service";
 import getImageUrl from "@/util/getImageUrl";
 import { useRouter } from "next/navigation";
 import { useVideoCall } from "@/app/components/VideoCallProvider";
+import userService from "@/services/user.service";
 
 interface GroupInfoPopupProps {
   group: ChatGroup;
@@ -55,6 +56,8 @@ export default function GroupInfoPopup({
   const [isSavingName, setIsSavingName] = useState(false);
   const [showThemePicker, setShowThemePicker] = useState(false);
   const [settingTheme, setSettingTheme] = useState(false);
+  const [blockedByMe, setBlockedByMe] = useState(false);
+  const [blockBusy, setBlockBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const {currentUser}=useAuth();
@@ -70,6 +73,43 @@ export default function GroupInfoPopup({
       onFetchFriends();
     }
   }, [addingMember, friends.length, onFetchFriends]);
+
+  useEffect(() => {
+    let active = true;
+    setBlockedByMe(false);
+    if (!group.isPrivate || !group.otherUserId) return;
+    userService.getUserProfile(group.otherUserId)
+      .then(profile => {
+        if (active) setBlockedByMe(Boolean(profile.blockedByMe));
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [group.id, group.isPrivate, group.otherUserId]);
+
+  const handleToggleBlock = async () => {
+    if (!group.isPrivate || !group.otherUserId) return;
+    if (!blockedByMe && !window.confirm(`Chặn ${group.name}? Người này sẽ không thể nhắn tin, kết bạn hoặc xem bài viết của bạn.`)) {
+      return;
+    }
+    setBlockBusy(true);
+    try {
+      if (blockedByMe) {
+        await userService.unblockUser(group.otherUserId);
+        setBlockedByMe(false);
+        toast.success(`Đã bỏ chặn ${group.name}`);
+      } else {
+        await userService.blockUser(group.otherUserId);
+        setBlockedByMe(true);
+        toast.success(`Đã chặn ${group.name}`);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Không thể thực hiện thao tác chặn");
+    } finally {
+      setBlockBusy(false);
+    }
+  };
 
   const filtered = members.filter(m =>
     m.fullName.toLowerCase().includes(searchText.toLowerCase())
@@ -407,9 +447,19 @@ export default function GroupInfoPopup({
                 <button
                   className="btn btn-outline-primary w-100"
                   onClick={() => startCall(group.otherUserId!, group.name, group.avatarUrl || "")}
-                  disabled={callState !== "idle"}
+                  disabled={callState !== "idle" || blockedByMe}
                 >
                   <i className="bi bi-camera-video me-1"></i>Gọi video
+                </button>
+              )}
+              {group.isPrivate && group.otherUserId && (
+                <button
+                  className={`btn w-100 ${blockedByMe ? "btn-outline-secondary" : "btn-outline-danger"}`}
+                  onClick={() => void handleToggleBlock()}
+                  disabled={blockBusy}
+                >
+                  <i className={`bi ${blockedByMe ? "bi-person-check" : "bi-slash-circle"} me-1`}></i>
+                  {blockBusy ? "Đang xử lý..." : blockedByMe ? "Bỏ chặn" : "Chặn người dùng"}
                 </button>
               )}
               <button

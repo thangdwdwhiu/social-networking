@@ -1302,3 +1302,124 @@
 .renameGroupInput {
   min-width: 0;
 }
+
+/* 1-1 chat header menu + blocked banner */
+.chatHeaderMenuWrap {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.chatHeaderMenuBtn {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.chatHeaderMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 190px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+  padding: 6px 0;
+  z-index: 60;
+}
+
+.chatHeaderMenuItem {
+  width: 100%;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: #1f2937;
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.chatHeaderMenuItem i {
+  width: 16px;
+  text-align: center;
+  font-size: 0.95rem;
+  color: #475569;
+}
+
+.chatHeaderMenuItem:hover:not(:disabled) {
+  background: #f1f5f9;
+}
+
+.chatHeaderMenuItem:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.chatHeaderMenuItemDanger {
+  color: #dc2626;
+}
+
+.chatHeaderMenuItemDanger i {
+  color: #dc2626;
+}
+
+.chatBlockedBanner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  background: #fff7ed;
+  border-bottom: 1px solid #fed7aa;
+  color: #9a3412;
+  font-size: 0.84rem;
+  flex-shrink: 0;
+}
+
+.chatBlockedBanner span {
+  flex: 1;
+  min-width: 0;
+}
+
+.chatBlockedBannerBtn {
+  border: 1px solid #fb923c;
+  background: #ffffff;
+  color: #c2410c;
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.chatBlockedBannerBtn:hover:not(:disabled) {
+  background: #ffedd5;
+}
+
+.chatBlockedBannerBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@media (max-width: 767px) {
+  .chatHeaderMenuBtn {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+  }
+
+  .chatBlockedBanner {
+    padding: 7px 10px;
+    font-size: 0.8rem;
+  }
+}

@@ -154,7 +154,7 @@
 /* Redesigned profile header + modals */
 .profileHeader {
   padding: 0;
-  overflow: hidden;
+  overflow: visible;
   border-radius: 1rem;
 }
 
@@ -162,6 +162,7 @@
   height: 140px;
   background: linear-gradient(120deg, #0d6efd 0%, #4f8dfd 50%, #7db4ff 100%);
   position: relative;
+  border-radius: 1rem 1rem 0 0;
 }
 
 .profileCover::after {
@@ -266,6 +267,114 @@
 
 .actionButtons {
   margin-top: 1rem;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.moreMenuWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.moreMenuButton {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.moreMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 210px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+  padding: 6px 0;
+  z-index: 60;
+  text-align: left;
+}
+
+.moreMenuItem {
+  width: 100%;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: #1f2937;
+  cursor: pointer;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.moreMenuItem i {
+  width: 16px;
+  text-align: center;
+  font-size: 0.95rem;
+  color: #475569;
+}
+
+.moreMenuItem:hover:not(:disabled) {
+  background: #f1f5f9;
+}
+
+.moreMenuItem:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.moreMenuDanger {
+  color: #dc2626;
+}
+
+.moreMenuDanger i {
+  color: #dc2626;
+}
+
+.moreMenuDivider {
+  height: 1px;
+  background: #e2e8f0;
+  margin: 5px 0;
+}
+
+@media (max-width: 480px) {
+  .actionButtons {
+    gap: 0.45rem;
+  }
+
+  .actionButtons :global(.btn) {
+    padding: 0.45rem 0.65rem;
+    font-size: 0.84rem;
+  }
+
+  .actionButtons .moreMenuButton {
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    padding: 0;
+  }
+
+  .actionButtons :global(.btn) i {
+    margin-right: 0.35rem !important;
+  }
+
+  .actionButtons .moreMenuButton i {
+    margin-right: 0 !important;
+  }
 }
 
 /* Avatar lightbox */
