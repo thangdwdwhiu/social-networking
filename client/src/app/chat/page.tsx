@@ -43,6 +43,27 @@ export default function ChatPage() {
   const sendingRef = useRef(false);
   const [greeting, setGreeting] = useState("");
   const [themeMap, setThemeMap] = useState<Record<number, ChatThemeResponse>>({});
+  const [navbarHeight, setNavbarHeight] = useState(70);
+
+  // Giữ khung chat vừa đúng phần còn lại của màn hình (kể cả khi navbar xuống dòng
+  // hoặc bàn phím ảo làm giảm chiều cao viewport trên mobile).
+  useEffect(() => {
+    const updateNavbarHeight = () => {
+      const nav = document.querySelector("nav");
+      if (!nav) return;
+      const height = Math.round(nav.getBoundingClientRect().height);
+      if (height > 0) setNavbarHeight(height);
+    };
+    updateNavbarHeight();
+    const nav = document.querySelector("nav");
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateNavbarHeight) : null;
+    if (observer && nav) observer.observe(nav);
+    window.addEventListener("resize", updateNavbarHeight);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", updateNavbarHeight);
+    };
+  }, []);
 
   // === INIT: reset chat count on mount ===
   useEffect(() => {
@@ -450,7 +471,10 @@ export default function ChatPage() {
   };
 
   return (
-    <div className={styles.chatContainer}>
+    <div
+      className={styles.chatContainer}
+      style={{ height: `calc(100dvh - ${navbarHeight}px)` }}
+    >
       {!isMobileSidebarOpen && (
         <button className={`btn btn-primary d-md-none ${styles.mobileToggleBtn}`} onClick={() => setIsMobileSidebarOpen(true)}>
           <i className="bi bi-chat-dots-fill me-1"></i>

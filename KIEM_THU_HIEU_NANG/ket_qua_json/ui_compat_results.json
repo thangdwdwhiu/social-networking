@@ -1,0 +1,407 @@
+{
+  "timestamp": "2026-12-15T16:26:17.826Z",
+  "baseUrl": "http://127.0.0.1:8088",
+  "environment": {
+    "os": "Windows (local)",
+    "chrome": "Google Chrome 158.0.8127.108",
+    "edge": "Microsoft Edge 159.0.4402.55",
+    "firefox": "Không có trên máy kiểm thử",
+    "safariIos": "Không có trên máy Windows"
+  },
+  "UI_01": {
+    "browser": "Google Chrome 158.0.8127.108",
+    "environment": "Desktop 1366x768, Windows",
+    "loginForm": {
+      "email": {
+        "x": 491,
+        "y": 298.1875,
+        "width": 384,
+        "height": 50,
+        "visible": true
+      },
+      "password": {
+        "x": 491,
+        "y": 404.1875,
+        "width": 384,
+        "height": 50,
+        "visible": true
+      },
+      "submit": true,
+      "overflow": {
+        "scrollWidth": 1366,
+        "bodyScrollWidth": 1366,
+        "innerWidth": 1366,
+        "innerHeight": 768,
+        "overflowPx": 0
+      }
+    },
+    "loginOk": true,
+    "home": {
+      "posts": 10,
+      "navVisible": true,
+      "logo": true,
+      "overflow": {
+        "scrollWidth": 1351,
+        "bodyScrollWidth": 1351,
+        "innerWidth": 1366,
+        "innerHeight": 768,
+        "overflowPx": -15
+      },
+      "pathname": "/"
+    },
+    "menuClicked": true,
+    "settingsMenuVisible": true,
+    "wsConnections": 2,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "screenshot": [
+      "UI-01_chrome_1366x768_login.png",
+      "UI-01_chrome_1366x768_home.png"
+    ]
+  },
+  "UI_02": {
+    "browser": "Edg/159.0.4402.55",
+    "environment": "Desktop 1920x1080, Windows",
+    "openedComposer": true,
+    "filesSet": true,
+    "previewCount": 2,
+    "postAppeared": true,
+    "cardMetrics": {
+      "images": 1,
+      "videos": 1,
+      "videoControls": true,
+      "hasReactionButton": true
+    },
+    "openedImage": true,
+    "imageModalOpen": true,
+    "videoOk": true,
+    "reactionBefore": {
+      "text": "Thích",
+      "pressed": "false"
+    },
+    "reactionAfter": {
+      "text": "Đã thích",
+      "pressed": "true",
+      "bg": "rgba(0, 0, 0, 0)",
+      "styleAttr": "color: rgb(24, 119, 242); background-color: rgb(231, 241, 255); font-weight: 700;"
+    },
+    "commentFilled": true,
+    "commentAppeared": true,
+    "overflow": {
+      "scrollWidth": 1905,
+      "bodyScrollWidth": 1905,
+      "innerWidth": 1920,
+      "innerHeight": 1080,
+      "overflowPx": -15
+    },
+    "wsConnections": 3,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "screenshot": [
+      "UI-02_edge_1920x1080_post.png"
+    ]
+  },
+  "UI_03": {
+    "browser": "Firefox desktop: KHÔNG kiểm thử trực tiếp (chưa cài Firefox trên máy Windows)",
+    "firefoxAvailable": false,
+    "fallbackChromiumEdge": {
+      "note": "Kiểm tra tương đương trên Microsoft Edge 159 (Chromium) cùng luồng đăng nhập/chat/WebSocket/thông báo",
+      "notificationsOk": true,
+      "notificationsInfo": {
+        "pathname": "/notifications",
+        "snippet": "Thiếu kinh phí\n\nTHÔNG BÁO: \n\nTất cả thông báo\n0 chưa đọc\nĐánh dấu tất cả đã đọc\nXóa tất cả\nBạn chưa có thông báo mới"
+      },
+      "chatOk": true,
+      "wsConnections": 3
+    }
+  },
+  "UI_04": {
+    "browser": "Google Chrome 158.0.8127.108",
+    "environment": "Mobile Chrome 390x844, DPR 2, touch",
+    "homeMetrics": {
+      "scrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "overflowPx": 0
+    },
+    "menuBtnVisible": true,
+    "drawerOpen": {
+      "hasDrawer": true,
+      "left": 0,
+      "width": 320,
+      "visibleText": true
+    },
+    "chatItemClicked": true,
+    "chatTextarea": true,
+    "chatMetrics": {
+      "found": true,
+      "rect": {
+        "top": 797,
+        "bottom": 835,
+        "width": 328
+      },
+      "overflow": {
+        "scrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "overflowPx": 0
+      }
+    },
+    "keyboardSim": {
+      "innerHeight": 500,
+      "textareaVisible": true,
+      "rect": {
+        "top": 453,
+        "bottom": 491
+      },
+      "sendVisible": true,
+      "overflow": {
+        "scrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "innerWidth": 390,
+        "innerHeight": 500,
+        "overflowPx": 0
+      }
+    },
+    "sent": true,
+    "messageAppeared": true,
+    "wsConnections": 2,
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "screenshot": [
+      "UI-04_chrome_mobile_390x844_home.png",
+      "UI-04_chrome_mobile_390x844_menu.png",
+      "UI-04_chrome_mobile_390x844_chat_keyboard_sim.png",
+      "UI-04_chrome_mobile_390x844_chat.png"
+    ]
+  },
+  "UI_05": {
+    "browser": "Google Chrome 158.0.8127.108 (mobile emulation, fake camera/mic)",
+    "environment": "Tương đương thiết bị di động 390x844 (Safari iOS không có trên Windows)",
+    "realSafariIosTested": false,
+    "loggedIn": true,
+    "fileInputFound": true,
+    "filePreview": 1,
+    "cameraMic": {
+      "videoTracks": 1,
+      "audioTracks": 1,
+      "videoState": "live",
+      "audioState": "live"
+    },
+    "overflow": {
+      "scrollWidth": 390,
+      "bodyScrollWidth": 390,
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "overflowPx": 0
+    },
+    "note": "Safari iOS thật chưa kiểm thử được trên Windows; đã kiểm thử tương đương bằng Chromium mobile emulation + fake media device.",
+    "screenshot": [
+      "UI-05_equivalent_mobile_390x844.png"
+    ]
+  },
+  "UI_06": {
+    "browser": "Google Chrome 158.0.8127.108",
+    "environment": "Mobile 390×844 (dọc) và 844×390 (ngang), DPR 2",
+    "orientations": {
+      "portrait": {
+        "label": "Dọc 390×844",
+        "pages": [
+          {
+            "route": "/",
+            "label": "Trang chủ",
+            "scrollWidth": 390,
+            "bodyScrollWidth": 390,
+            "innerWidth": 390,
+            "innerHeight": 844,
+            "overflowPx": 0,
+            "bodyLength": 878,
+            "clickableCount": 33
+          },
+          {
+            "route": "/friendships",
+            "label": "Bạn bè",
+            "scrollWidth": 390,
+            "bodyScrollWidth": 390,
+            "innerWidth": 390,
+            "innerHeight": 844,
+            "overflowPx": 0,
+            "bodyLength": 62,
+            "clickableCount": 14
+          },
+          {
+            "route": "/notifications",
+            "label": "Thông báo",
+            "scrollWidth": 390,
+            "bodyScrollWidth": 390,
+            "innerWidth": 390,
+            "innerHeight": 844,
+            "overflowPx": 0,
+            "bodyLength": 116,
+            "clickableCount": 13
+          },
+          {
+            "route": "/chat?group=16",
+            "label": "Trò chuyện",
+            "scrollWidth": 390,
+            "bodyScrollWidth": 390,
+            "innerWidth": 390,
+            "innerHeight": 844,
+            "overflowPx": 0,
+            "bodyLength": 279,
+            "clickableCount": 18
+          },
+          {
+            "route": "/profile/35",
+            "label": "Trang cá nhân",
+            "scrollWidth": 390,
+            "bodyScrollWidth": 390,
+            "innerWidth": 390,
+            "innerHeight": 844,
+            "overflowPx": 0,
+            "bodyLength": 321,
+            "clickableCount": 19
+          },
+          {
+            "route": "/settings",
+            "label": "Cài đặt",
+            "scrollWidth": 390,
+            "bodyScrollWidth": 390,
+            "innerWidth": 390,
+            "innerHeight": 844,
+            "overflowPx": 0,
+            "bodyLength": 205,
+            "clickableCount": 22
+          },
+          {
+            "route": "/search?q=test",
+            "label": "Tìm kiếm",
+            "scrollWidth": 390,
+            "bodyScrollWidth": 390,
+            "innerWidth": 390,
+            "innerHeight": 844,
+            "overflowPx": 0,
+            "bodyLength": 79,
+            "clickableCount": 19
+          }
+        ]
+      },
+      "landscape": {
+        "label": "Ngang 844×390",
+        "pages": [
+          {
+            "route": "/",
+            "label": "Trang chủ",
+            "scrollWidth": 844,
+            "bodyScrollWidth": 844,
+            "innerWidth": 844,
+            "innerHeight": 390,
+            "overflowPx": 0,
+            "bodyLength": 878,
+            "clickableCount": 33
+          },
+          {
+            "route": "/friendships",
+            "label": "Bạn bè",
+            "scrollWidth": 844,
+            "bodyScrollWidth": 844,
+            "innerWidth": 844,
+            "innerHeight": 390,
+            "overflowPx": 0,
+            "bodyLength": 62,
+            "clickableCount": 14
+          },
+          {
+            "route": "/notifications",
+            "label": "Thông báo",
+            "scrollWidth": 844,
+            "bodyScrollWidth": 844,
+            "innerWidth": 844,
+            "innerHeight": 390,
+            "overflowPx": 0,
+            "bodyLength": 116,
+            "clickableCount": 13
+          },
+          {
+            "route": "/chat?group=16",
+            "label": "Trò chuyện",
+            "scrollWidth": 844,
+            "bodyScrollWidth": 844,
+            "innerWidth": 844,
+            "innerHeight": 390,
+            "overflowPx": 0,
+            "bodyLength": 279,
+            "clickableCount": 16
+          },
+          {
+            "route": "/profile/35",
+            "label": "Trang cá nhân",
+            "scrollWidth": 844,
+            "bodyScrollWidth": 844,
+            "innerWidth": 844,
+            "innerHeight": 390,
+            "overflowPx": 0,
+            "bodyLength": 320,
+            "clickableCount": 19
+          },
+          {
+            "route": "/settings",
+            "label": "Cài đặt",
+            "scrollWidth": 844,
+            "bodyScrollWidth": 844,
+            "innerWidth": 844,
+            "innerHeight": 390,
+            "overflowPx": 0,
+            "bodyLength": 205,
+            "clickableCount": 22
+          },
+          {
+            "route": "/search?q=test",
+            "label": "Tìm kiếm",
+            "scrollWidth": 844,
+            "bodyScrollWidth": 844,
+            "innerWidth": 844,
+            "innerHeight": 390,
+            "overflowPx": 0,
+            "bodyLength": 79,
+            "clickableCount": 19
+          }
+        ]
+      }
+    },
+    "rotateSameSession": {
+      "portraitBefore": {
+        "scrollWidth": 390,
+        "bodyScrollWidth": 390,
+        "innerWidth": 390,
+        "innerHeight": 844,
+        "overflowPx": 0
+      },
+      "landscapeAfter": {
+        "scrollWidth": 844,
+        "bodyScrollWidth": 844,
+        "innerWidth": 844,
+        "innerHeight": 390,
+        "overflowPx": 0
+      }
+    },
+    "allNoOverflow": true,
+    "screenshot": [
+      "UI-06_mobile_portrait_390x844.png",
+      "UI-06_mobile_landscape_844x390.png"
+    ]
+  },
+  "setup": {
+    "userId": 35,
+    "groupId": 16,
+    "otherId": 1,
+    "otherName": "An Nguyen"
+  }
+}

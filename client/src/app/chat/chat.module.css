@@ -953,6 +953,7 @@
 
 .chatMain {
   min-width: 0;
+  min-height: 0;
 }
 
 .chatHeader {
@@ -1022,6 +1023,7 @@
   padding: 20px 22px;
   background: #f6f8fc;
   gap: 12px;
+  min-height: 0;
 }
 
 .messageWrapper {
