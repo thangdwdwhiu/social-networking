@@ -27,6 +27,7 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
   const [posts, setPosts] = useState<PostResponse[]>([]);
   const [friends, setFriends] = useState<FriendUser[]>([]);
   const [loading, setLoading] = useState(true);
+  const [profileUnavailable, setProfileUnavailable] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [blockBusy, setBlockBusy] = useState(false);
   const { currentUser, setCurrentUser } = useAuth();
@@ -40,6 +41,7 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
   useEffect(() => {
     const fetchProfileData = async () => {
       setLoading(true);
+      setProfileUnavailable(false);
       try {
         const [profileData, postsData, friendsData] = await Promise.all([
           userService.getUserProfile(userId),
@@ -50,7 +52,15 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
         setPosts(postsData);
         setFriends(friendsData || []);
       } catch (error) {
-        toast.error(getErrorMessage(error, "Lỗi khi tải thông tin người dùng"));
+        const message = getErrorMessage(error, "");
+        if (message.includes("Trang cá nhân không có sẵn") || message.includes("không có sẵn")) {
+          setProfileUnavailable(true);
+          setProfile(null);
+          setPosts([]);
+          setFriends([]);
+        } else {
+          toast.error(message || "Lỗi khi tải thông tin người dùng");
+        }
       } finally {
         setLoading(false);
       }
@@ -186,6 +196,25 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
       <div className="text-center py-5">
         <div className="spinner-border text-primary" role="status">
           <span className="visually-hidden">Đang tải...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (profileUnavailable) {
+    return (
+      <div className={styles.profileContainer}>
+        <div className={styles.emptyState}>
+          <i className="bi bi-person-x"></i>
+          <h4>Trang cá nhân không có sẵn</h4>
+          <p>
+            Trang cá nhân này hiện không thể xem. Nếu bạn đã chặn người này, hãy gỡ chặn trong
+            Cài đặt → Quyền riêng tư để xem lại.
+          </p>
+          <a href="/settings" className="btn btn-outline-primary mt-2">
+            <i className="bi bi-shield-lock me-2"></i>
+            Mở cài đặt quyền riêng tư
+          </a>
         </div>
       </div>
     );

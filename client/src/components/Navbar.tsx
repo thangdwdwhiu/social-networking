@@ -17,6 +17,7 @@ type NavbarUser = {
   id?: string | number;
   avatarUrl?: string;
   fullName?: string;
+  role?: "USER" | "ADMIN";
 };
 
 const getServerUserSnapshot = () => null;
@@ -244,7 +245,12 @@ export default function Navbar() {
                     <div className={styles.settingName}>{user?.fullName}</div>
                   </div>
 
-                  <Link className={styles.settingItem} href="/admin" onClick={() => setShowSetting(false)}>Quản trị hệ thống</Link>
+                  {user?.role === "ADMIN" && (
+                    <Link className={styles.settingItem} href="/admin" onClick={() => setShowSetting(false)}>
+                      <i className="bi bi-shield-lock"></i>
+                      Quản trị hệ thống
+                    </Link>
+                  )}
                   <Link className={styles.settingItem} href="/settings" onClick={() => setShowSetting(false)}>
                     <i className="bi bi-gear"></i>
                     Cài đặt tài khoản
@@ -359,12 +365,14 @@ export default function Navbar() {
             </span>
           </Link>
 
-          <Link className={styles.mobileLink} href="/admin" onClick={closeMobileMenu}>
-            <span>
-              <i className="bi bi-shield-lock"></i>
-              Quản trị hệ thống
-            </span>
-          </Link>
+          {user?.role === "ADMIN" && (
+            <Link className={styles.mobileLink} href="/admin" onClick={closeMobileMenu}>
+              <span>
+                <i className="bi bi-shield-lock"></i>
+                Quản trị hệ thống
+              </span>
+            </Link>
+          )}
         </div>
 
         <hr className="my-2" />

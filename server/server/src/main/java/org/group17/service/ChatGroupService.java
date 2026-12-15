@@ -239,6 +239,9 @@ public class ChatGroupService {
         if (userId.equals(otherId)) {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Cannot create private chat with yourself");
         }
+        if (privacyService != null && privacyService.isBlockedEitherDirection(userId, otherId)) {
+            throw new AppException(ErrorCode.VALIDATION_ERROR, PrivacyService.BLOCKED_CONTACT_MESSAGE);
+        }
         if (privacyService != null && !privacyService.canMessage(userId, otherId)) {
             throw new AppException(ErrorCode.VALIDATION_ERROR,
                     "Người dùng này hiện không thể nhận tin nhắn từ bạn");
@@ -438,6 +441,9 @@ public class ChatGroupService {
                     .map(m -> m.getUser().getId())
                     .findFirst()
                     .orElse(null);
+            if (otherUserId != null && privacyService.isBlockedEitherDirection(userId, otherUserId)) {
+                throw new AppException(ErrorCode.VALIDATION_ERROR, PrivacyService.BLOCKED_CONTACT_MESSAGE);
+            }
             if (otherUserId != null && !privacyService.canMessage(userId, otherUserId)) {
                 throw new AppException(ErrorCode.VALIDATION_ERROR,
                         "Người dùng này hiện không thể nhận tin nhắn từ bạn");

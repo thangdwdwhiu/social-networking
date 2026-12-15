@@ -170,15 +170,23 @@ export default function ProfileHeader({
       );
     }
 
+    const canSendFriendRequest = profile.canSendFriendRequest !== false;
+    const canMessage = profile.canMessage !== false;
+
     if (profile.friendshipStatus === "none") {
+      if (!canSendFriendRequest && !canMessage) return null;
       return (
         <>
-          <button className="btn btn-primary" onClick={onFriendAction}>
-            <i className="bi bi-person-plus-fill me-2"></i> Kết bạn
-          </button>
-          <button className="btn btn-outline-primary" onClick={handleMessage}>
-            <i className="bi bi-chat-dots me-2"></i> Nhắn tin
-          </button>
+          {canSendFriendRequest && (
+            <button className="btn btn-primary" onClick={onFriendAction}>
+              <i className="bi bi-person-plus-fill me-2"></i> Kết bạn
+            </button>
+          )}
+          {canMessage && (
+            <button className="btn btn-outline-primary" onClick={handleMessage}>
+              <i className="bi bi-chat-dots me-2"></i> Nhắn tin
+            </button>
+          )}
         </>
       );
     } else if (profile.friendshipStatus === "pending") {
@@ -187,9 +195,11 @@ export default function ProfileHeader({
           <button className="btn btn-secondary" onClick={onFriendAction}>
             <i className="bi bi-person-dash-fill me-2"></i> Hủy yêu cầu
           </button>
-          <button className="btn btn-outline-primary" onClick={handleMessage}>
-            <i className="bi bi-chat-dots me-2"></i> Nhắn tin
-          </button>
+          {canMessage && (
+            <button className="btn btn-outline-primary" onClick={handleMessage}>
+              <i className="bi bi-chat-dots me-2"></i> Nhắn tin
+            </button>
+          )}
         </>
       );
     } else if (profile.friendshipStatus === "received") {
@@ -198,9 +208,11 @@ export default function ProfileHeader({
           <button className="btn btn-success" onClick={onAcceptRequest}>
             <i className="bi bi-person-check-fill me-2"></i> Chấp nhận
           </button>
-          <button className="btn btn-outline-primary" onClick={handleMessage}>
-            <i className="bi bi-chat-dots me-2"></i> Nhắn tin
-          </button>
+          {canMessage && (
+            <button className="btn btn-outline-primary" onClick={handleMessage}>
+              <i className="bi bi-chat-dots me-2"></i> Nhắn tin
+            </button>
+          )}
         </>
       );
     } else if (profile.friendshipStatus === "accepted" || profile.friendshipStatus === "friends") {
@@ -209,9 +221,11 @@ export default function ProfileHeader({
           <button className="btn btn-outline-danger" onClick={onFriendAction}>
             <i className="bi bi-person-x-fill me-2"></i> Hủy kết bạn
           </button>
-          <button className="btn btn-primary" onClick={handleMessage}>
-            <i className="bi bi-chat-dots me-2"></i> Nhắn tin
-          </button>
+          {canMessage && (
+            <button className="btn btn-primary" onClick={handleMessage}>
+              <i className="bi bi-chat-dots me-2"></i> Nhắn tin
+            </button>
+          )}
         </>
       );
     }

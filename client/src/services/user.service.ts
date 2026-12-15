@@ -13,6 +13,8 @@ export interface UserProfileResponse {
   lastSeen?: string;
   blockedByMe?: boolean;
   hasBlockedMe?: boolean;
+  canSendFriendRequest?: boolean;
+  canMessage?: boolean;
 }
 
 export type MessagePrivacy = "EVERYONE" | "FRIENDS" | "NOBODY";

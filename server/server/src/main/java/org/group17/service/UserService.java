@@ -232,7 +232,14 @@ public class UserService {
                 && privacyService.hasBlocked(currentUserId, targetUserId);
         boolean hasBlockedMe = privacyService != null
                 && privacyService.hasBlocked(targetUserId, currentUserId);
+        if (blockedByMe || hasBlockedMe) {
+            throw new AppException(ErrorCode.PROFILE_UNAVAILABLE);
+        }
         boolean onlineVisible = privacyService == null || privacyService.isOnlineStatusVisible(targetUserId);
+        boolean canSendFriendRequest = privacyService == null
+                || privacyService.canSendFriendRequest(currentUserId, targetUserId);
+        boolean canMessage = privacyService == null
+                || privacyService.canMessage(currentUserId, targetUserId);
 
         return ProfileResponse.builder()
                 .id(user.getId())
@@ -247,6 +254,8 @@ public class UserService {
                         ? user.getLastSeen().toString() : null)
                 .blockedByMe(blockedByMe)
                 .hasBlockedMe(hasBlockedMe)
+                .canSendFriendRequest(canSendFriendRequest)
+                .canMessage(canMessage)
                 .build();
     }
 

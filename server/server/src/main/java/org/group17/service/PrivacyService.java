@@ -32,6 +32,7 @@ public class PrivacyService {
     public static final String FRIENDS = "FRIENDS";
     public static final String FRIENDS_OF_FRIENDS = "FRIENDS_OF_FRIENDS";
     public static final String NOBODY = "NOBODY";
+    public static final String BLOCKED_CONTACT_MESSAGE = "Thuê bao quý khách vừa gọi, người dùng hiện tại không liên lạc được";
 
     private static final Set<String> MESSAGE_PRIVACY_VALUES = Set.of(EVERYONE, FRIENDS, NOBODY);
     private static final Set<String> FRIEND_REQUEST_PRIVACY_VALUES = Set.of(EVERYONE, FRIENDS_OF_FRIENDS, NOBODY);

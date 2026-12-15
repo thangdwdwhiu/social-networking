@@ -13,6 +13,8 @@ import { useVideoCall } from "@/app/components/VideoCallProvider";
 import { toast } from "react-toastify";
 import userService from "@/services/user.service";
 
+const BLOCKED_CONTACT_MESSAGE = "Thuê bao quý khách vừa gọi, người dùng hiện tại không liên lạc được";
+
 interface ChatWindowProps {
   activeGroup: ChatGroup;
   messages: ChatMessage[];
@@ -72,6 +74,7 @@ export default function ChatWindow({
   const [blockedByMe, setBlockedByMe] = useState(false);
   const [hasBlockedMe, setHasBlockedMe] = useState(false);
   const [blockBusy, setBlockBusy] = useState(false);
+  const [blockNotice, setBlockNotice] = useState("");
   const [chatMenuOpen, setChatMenuOpen] = useState(false);
   const chatMenuRef = useRef<HTMLDivElement>(null);
 
@@ -82,6 +85,7 @@ export default function ChatWindow({
     setChatMenuOpen(false);
     setBlockedByMe(false);
     setHasBlockedMe(false);
+    setBlockNotice("");
     if (!otherUserId || !activeGroup.isPrivate) return;
     userService.getUserProfile(otherUserId)
       .then((profile) => {
@@ -93,7 +97,7 @@ export default function ChatWindow({
     return () => {
       active = false;
     };
-  }, [otherUserId, activeGroup.isPrivate]);
+  }, [otherUserId, activeGroup.isPrivate, activeGroup.id]);
 
   useEffect(() => {
     if (!chatMenuOpen) return;
@@ -127,6 +131,7 @@ export default function ChatWindow({
         await userService.unblockUser(otherUserId);
         setBlockedByMe(false);
         setHasBlockedMe(false);
+        setBlockNotice("");
         toast.success(`Đã bỏ chặn ${activeGroup.name}`);
       } else {
         await userService.blockUser(otherUserId);
@@ -209,11 +214,21 @@ export default function ChatWindow({
 
   const handleSendImage = async () => {
     if (!selectedImageFile) return;
+    if (isChatBlocked) {
+      setBlockNotice(BLOCKED_CONTACT_MESSAGE);
+      toast.error(BLOCKED_CONTACT_MESSAGE);
+      return;
+    }
     cleanPreview();
     try {
       await onSendMessage(null, selectedImageFile);
-    } catch {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message) {
+        setBlockNotice(message);
+      } else if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
     } finally {
       setSelectedImageFile(null);
     }
@@ -234,16 +249,22 @@ export default function ChatWindow({
   const handleSendText = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isChatBlocked) {
-      toast.error(blockedByMe ? "Bạn đã chặn người dùng này. Hãy bỏ chặn để nhắn tin." : "Người dùng này đã chặn bạn.");
+      setBlockNotice(BLOCKED_CONTACT_MESSAGE);
+      toast.error(BLOCKED_CONTACT_MESSAGE);
       return;
     }
     if (!messageText.trim()) return;
     const text = messageText;
     setMessageText("");
+    setBlockNotice("");
     try {
       await onSendMessage(text);
-    } catch {
+    } catch (error) {
       setMessageText(text);
+      const message = error instanceof Error ? error.message : "";
+      if (message) {
+        setBlockNotice(message);
+      }
     }
   };
 
@@ -367,12 +388,10 @@ export default function ChatWindow({
         )}
       </div>
 
-      {isChatBlocked && (
-        <div className={styles.chatBlockedBanner} role="status">
-          <i className="bi bi-slash-circle me-2"></i>
-          <span>
-            {blockedByMe ? "Bạn đã chặn người dùng này." : "Người dùng này đã chặn bạn."}
-          </span>
+      {blockNotice && (
+        <div className={styles.chatBlockedBanner} role="alert">
+          <i className="bi bi-telephone-x me-2"></i>
+          <span>{blockNotice}</span>
           {blockedByMe && (
             <button
               type="button"
@@ -500,16 +519,15 @@ export default function ChatWindow({
             <textarea
               ref={inputRef}
               className={styles.inputField}
-              placeholder={isChatBlocked ? "Không thể gửi tin nhắn" : "Nhập tin nhắn..."}
+              placeholder="Nhập tin nhắn..."
               value={messageText}
               onChange={(e) => setMessageText(e.target.value)}
               onKeyDown={handleKeyDown}
               onFocus={handleInputFocus}
               rows={1}
-              disabled={isChatBlocked}
             />
           </div>
-          {messageText.trim() && !isChatBlocked && (
+          {messageText.trim() && (
             <button type="submit" className={`btn btn-primary ${styles.sendBtn}`}>
               <i className="bi bi-send"></i>
             </button>

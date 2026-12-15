@@ -25,6 +25,7 @@ public enum ErrorCode {
     GOOGLE_ACCOUNT_ONLY(Response.Status.BAD_REQUEST, "GOOGLE_ACCOUNT_ONLY", "Tài khoản này chỉ có thể đăng nhập bằng Google"),
     RESET_TOKEN_INVALID(Response.Status.BAD_REQUEST, "RESET_TOKEN_INVALID", "Link đặt lại mật khẩu không hợp lệ hoặc đã hết hạn"),
     EMAIL_NOT_FOUND(Response.Status.NOT_FOUND, "EMAIL_NOT_FOUND", "Email không tồn tại trong hệ thống"),
+    PROFILE_UNAVAILABLE(Response.Status.NOT_FOUND, "PROFILE_UNAVAILABLE", "Trang cá nhân không có sẵn"),
     EMAIL_IS_GOOGLE_ACCOUNT(Response.Status.BAD_REQUEST, "EMAIL_IS_GOOGLE_ACCOUNT", "Tài khoản này được đăng nhập bằng Google, không thể đặt lại mật khẩu");
 
     private final Response.Status status;

@@ -23,5 +23,7 @@ public class ProfileResponse {
     private String lastSeen;
     private Boolean blockedByMe;
     private Boolean hasBlockedMe;
+    private Boolean canSendFriendRequest;
+    private Boolean canMessage;
 
 }

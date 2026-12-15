@@ -315,8 +315,11 @@ export default function ChatPage() {
       const realMsg = await chatService.sendMessage(activeGroup.id, text, imageFile);
       dataSync.replaceTempMessage(activeGroup.id, tempId, realMsg);
       dataSync.updateGroupLatestMessage(activeGroup.id, realMsg);
-    } catch {
+    } catch (error) {
       dataSync.removeMessage(activeGroup.id, tempId);
+      const message = error instanceof Error ? error.message : "Không thể gửi tin nhắn";
+      toast.error(message);
+      throw error;
     } finally {
       sendingRef.current = false;
     }

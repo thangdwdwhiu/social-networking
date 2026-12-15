@@ -85,6 +85,9 @@ public class UserController {
     @Path("/{userId}/friends")
     @Authenticated
     public Response getUserFriends(@PathParam("userId") Long userId) {
+        if (privacyService.isBlockedEitherDirection(currentUser.getUserId(), userId)) {
+            throw new org.group17.exception.AppException(org.group17.exception.ErrorCode.PROFILE_UNAVAILABLE);
+        }
         List<UserFriendResponse> friends = friendshipService.getUserFriends(userId);
         return Response.ok(friends).build();
     }
