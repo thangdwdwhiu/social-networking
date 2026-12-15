@@ -34,7 +34,7 @@ public class SearchController {
     @Path("/posts")
     @Authenticated
     public Response searchPosts(@QueryParam("q") String q) {
-        return Response.ok(searchService.searchPosts(q)).build();
+        return Response.ok(searchService.searchPosts(q, currentUser.getUserId())).build();
     }
 
 }

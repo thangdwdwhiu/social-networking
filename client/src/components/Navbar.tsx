@@ -358,6 +358,13 @@ export default function Navbar() {
               Cài đặt
             </span>
           </Link>
+
+          <Link className={styles.mobileLink} href="/admin" onClick={closeMobileMenu}>
+            <span>
+              <i className="bi bi-shield-lock"></i>
+              Quản trị hệ thống
+            </span>
+          </Link>
         </div>
 
         <hr className="my-2" />

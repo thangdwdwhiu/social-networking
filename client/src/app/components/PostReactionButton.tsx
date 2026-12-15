@@ -33,6 +33,20 @@ export default function PostReactionButton({
   const focusOptions = useRef(false);
   const pickerId = useId();
   const current = POST_REACTIONS[reaction ?? "LIKE"];
+  const isActive = reaction !== null;
+  const triggerClassName = [
+    styles.trigger,
+    isActive ? styles.triggerActive : "",
+    className,
+  ].filter(Boolean).join(" ");
+  const triggerStyle: CSSProperties = isActive
+    ? {
+        ...style,
+        color: current.color,
+        backgroundColor: current.bg,
+        fontWeight: 700,
+      }
+    : (style ?? {});
 
   useEffect(() => () => window.clearTimeout(holdTimer.current), []);
 
@@ -105,13 +119,18 @@ export default function PostReactionButton({
       <button
         ref={trigger}
         type="button"
-        className={[styles.trigger, className].filter(Boolean).join(" ")}
-        style={style}
+        className={triggerClassName}
+        style={triggerStyle}
         disabled={disabled}
-        title="Nhấn giữ để chọn cảm xúc"
+        title={isActive
+          ? `Bạn đã bày tỏ cảm xúc: ${current.label}. Nhấn để bỏ hoặc nhấn giữ để đổi cảm xúc`
+          : "Nhấn để thích, nhấn giữ để chọn cảm xúc khác"}
+        aria-pressed={isActive}
         aria-expanded={open}
         aria-controls={open ? pickerId : undefined}
-        aria-label={current.label + ". Nhấn giữ hoặc bấm phím mũi tên để chọn cảm xúc"}
+        aria-label={isActive
+          ? `Đã bày tỏ cảm xúc ${current.label}`
+          : "Thích. Nhấn giữ hoặc bấm phím mũi tên để chọn cảm xúc"}
         onPointerDown={startHold}
         onPointerMove={trackPointer}
         onPointerUp={endHold}
@@ -136,8 +155,16 @@ export default function PostReactionButton({
           else onChange(reaction ? null : "LIKE");
         }}
       >
-        <span className="me-2" aria-hidden="true">{current.emoji}</span>
-        {count !== undefined && count + " "}{current.label}
+        {isActive && reaction !== "LIKE" ? (
+          <span className="me-2" aria-hidden="true">{current.emoji}</span>
+        ) : (
+          <i
+            className={`bi ${isActive ? "bi-hand-thumbs-up-fill" : "bi-hand-thumbs-up"} me-2`}
+            aria-hidden="true"
+          ></i>
+        )}
+        {count !== undefined && count + " "}
+        {isActive ? current.activeLabel : "Thích"}
       </button>
       {open && (
         <div id={pickerId} className={styles.picker} role="group" aria-label="Chọn cảm xúc">

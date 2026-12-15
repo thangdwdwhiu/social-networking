@@ -64,4 +64,11 @@ public class NotificationController {
         return Response.ok(Map.of("success", true, "updated", count)).build();
     }
 
+    @DELETE
+    @Authenticated
+    public Response deleteAllNotifications() {
+        int deleted = notificationService.deleteAll(currentUser.getUserId());
+        return Response.ok(Map.of("success", true, "deleted", deleted)).build();
+    }
+
 }

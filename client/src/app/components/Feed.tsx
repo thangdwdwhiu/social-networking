@@ -109,9 +109,9 @@ export default function Feed() {
     setPosts((prev) => prev.filter((post) => post.id !== postId));
   };
 
-  const handlePostUpdated = (postId: number, content: string) => {
+  const handlePostUpdated = (updatedPost: PostResponse) => {
     setPosts((prev) =>
-      prev.map((post) => (post.id === postId ? { ...post, content } : post))
+      prev.map((post) => (post.id === updatedPost.id ? { ...post, ...updatedPost } : post))
     );
   };
 

@@ -35,6 +35,14 @@ public class Post extends PanacheEntityBase {
     @Column(name = "video_duration")
     private Double videoDuration;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    @Builder.Default
+    private PostVisibility visibility = PostVisibility.PUBLIC;
+
+    @Column(columnDefinition = "TEXT")
+    private String hashtags;
+
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
@@ -48,4 +56,13 @@ public class Post extends PanacheEntityBase {
     @OneToMany(mappedBy = "post", cascade = CascadeType.ALL, orphanRemoval = true)
     @JsonIgnore
     private List<Like> likes;
+
+    @OneToMany(mappedBy = "post", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("position ASC, id ASC")
+    @JsonIgnore
+    private List<PostMedia> media;
+
+    @OneToMany(mappedBy = "post", cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonIgnore
+    private List<PostAudience> audiences;
 }

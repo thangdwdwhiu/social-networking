@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSocket } from "@/context/SocketContext";
 import notificationService from "@/services/notification.service";
 import styles from "./notifications.module.css";
 import getImageUrl from "@/util/getImageUrl";
 import { formatDateToVietnam } from "@/util/formatDate";
-import {Notification}  from "@/types/socket"
+import { Notification } from "@/types/socket";
 import getTypeInfo from "@/util/getTypeInfo";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 
 function getNotifPath(type: string, targetId: number): string {
   switch (type) {
@@ -26,21 +27,19 @@ function getNotifPath(type: string, targetId: number): string {
 }
 
 export default function NotificationsPage() {
-  const { notifications, unreadNotifCount, setNotifications, hasMoreNotifs, loadMoreNotifs, notifLoadingMore } = useSocket();
+  const {
+    notifications,
+    unreadNotifCount,
+    setNotifications,
+    hasMoreNotifs,
+    loadMoreNotifs,
+    notifLoadingMore,
+    resetNotifCount,
+  } = useSocket();
   const navigate = useRouter();
   const sentinelRef = useRef<HTMLDivElement | null>(null);
-
-  const markAsViewed = async () => {
-    try {
-      await notificationService.markAllAsRead();
-    } catch (error) {
-      console.error("Error marking notifications as read:", error);
-    }
-  };
-
-  useEffect(() => {
-    markAsViewed();
-  }, []);
+  const [isMarkingAll, setIsMarkingAll] = useState(false);
+  const [isDeletingAll, setIsDeletingAll] = useState(false);
 
   useEffect(() => {
     if (!hasMoreNotifs) return;
@@ -58,40 +57,64 @@ export default function NotificationsPage() {
     return () => observer.disconnect();
   }, [hasMoreNotifs, loadMoreNotifs]);
 
-  const handleMarkAsRead = async (notifId: number, isRead: boolean, e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (isRead) return;
+  const markNotificationRead = async (notif: Notification) => {
+    if (notif.isRead) return;
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === notif.id ? { ...n, isRead: true } : n))
+    );
     try {
-      await notificationService.markAsRead(notifId);
-setNotifications((prev) =>
-  prev.map((n: Notification) => {
-    if (n.id === notifId) {
-      return {
-        ...n,
-        isRead: true,
-      };
-    }
-
-    return n;
-  })
-);
+      await notificationService.markAsRead(notif.id);
     } catch (error) {
       console.error("Error marking notification as read:", error);
     }
+  };
+
+  const handleMarkAsRead = async (notif: Notification, e: React.MouseEvent) => {
+    e.stopPropagation();
+    await markNotificationRead(notif);
   };
 
   const handleDelete = async (notifId: number, e: React.MouseEvent) => {
     e.stopPropagation();
     try {
       await notificationService.deleteNotification(notifId);
-        setNotifications(pre => pre.filter((n: Notification) => n.id != notifId));
+      setNotifications((pre) => pre.filter((n) => n.id !== notifId));
     } catch (error) {
       console.error("Error deleting notification:", error);
     }
   };
 
   const handleNotifClick = (notif: Notification) => {
+    void markNotificationRead(notif);
     navigate.push(getNotifPath(notif.type, notif.targetId));
+  };
+
+  const handleMarkAllAsRead = async () => {
+    if (unreadNotifCount === 0 || isMarkingAll) return;
+    setIsMarkingAll(true);
+    try {
+      await resetNotifCount();
+      toast.success("Đã đánh dấu tất cả thông báo là đã đọc");
+    } catch (error) {
+      toast.error("Không thể đánh dấu tất cả thông báo");
+    } finally {
+      setIsMarkingAll(false);
+    }
+  };
+
+  const handleDeleteAll = async () => {
+    if (notifications.length === 0 || isDeletingAll) return;
+    if (!window.confirm("Bạn có chắc muốn xóa tất cả thông báo không?")) return;
+    setIsDeletingAll(true);
+    try {
+      await notificationService.deleteAllNotifications();
+      setNotifications([]);
+      toast.success("Đã xóa tất cả thông báo");
+    } catch (error) {
+      toast.error("Không thể xóa tất cả thông báo");
+    } finally {
+      setIsDeletingAll(false);
+    }
   };
 
   return (
@@ -101,13 +124,30 @@ setNotifications((prev) =>
           <div className="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
             <div>
               <p className="text-uppercase text-white opacity-75 mb-1">Thông báo: <i className="bi bi-bell"></i></p>
-
-
+              <h4 className={`${styles.title} mb-0`}>Tất cả thông báo</h4>
             </div>
-            <div>
+            <div className="d-flex flex-wrap gap-2 align-items-center justify-content-md-end">
               <span className="badge rounded-pill bg-light text-dark py-2 px-3 fs-6">
                 {unreadNotifCount} chưa đọc
               </span>
+              <button
+                type="button"
+                className="btn btn-sm btn-light"
+                onClick={() => void handleMarkAllAsRead()}
+                disabled={unreadNotifCount === 0 || isMarkingAll}
+              >
+                <i className="bi bi-check2-all me-1"></i>
+                {isMarkingAll ? "Đang xử lý..." : "Đánh dấu tất cả đã đọc"}
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-light"
+                onClick={() => void handleDeleteAll()}
+                disabled={notifications.length === 0 || isDeletingAll}
+              >
+                <i className="bi bi-trash me-1"></i>
+                {isDeletingAll ? "Đang xóa..." : "Xóa tất cả"}
+              </button>
             </div>
           </div>
         </div>
@@ -117,7 +157,6 @@ setNotifications((prev) =>
             <div className="card-body text-center py-5">
               <i className="bi bi-bell-slash fs-1 text-secondary mb-3"></i>
               <h4 className="mb-2">Bạn chưa có thông báo mới</h4>
-
             </div>
           </div>
         ) : (
@@ -169,7 +208,7 @@ setNotifications((prev) =>
                           )}
                           <div className="ms-auto d-flex gap-2">
                             <button
-                              onClick={(e) => handleMarkAsRead(notif.id, notif.isRead, e)}
+                              onClick={(e) => void handleMarkAsRead(notif, e)}
                               className="btn btn-sm btn-outline-primary"
                               disabled={notif.isRead}
                               title="Đánh dấu đã đọc"
@@ -177,7 +216,7 @@ setNotifications((prev) =>
                               <i className="bi bi-check2"></i>
                             </button>
                             <button
-                              onClick={(e) => handleDelete(notif.id, e)}
+                              onClick={(e) => void handleDelete(notif.id, e)}
                               className="btn btn-sm btn-outline-danger"
                               title="Xóa"
                             >

@@ -17,10 +17,14 @@ import org.group17.dto.request.CreateCommentRequest;
 import org.group17.dto.request.CreatePostRequest;
 import org.group17.dto.request.UpdatePostRequest;
 import org.group17.dto.response.FeedPostResponse;
+import org.group17.exception.AppException;
+import org.group17.exception.ErrorCode;
 import org.group17.security.Authenticated;
 import org.group17.security.CurrentUser;
 import org.group17.service.PostService;
+import org.jboss.resteasy.reactive.multipart.FileUpload;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Path("/api/v1/posts")
@@ -42,30 +46,60 @@ public class PostController {
             @jakarta.ws.rs.QueryParam("size") @jakarta.ws.rs.DefaultValue("10") int size
     ) {
         if ("trending".equalsIgnoreCase(sort)) {
-            return Response.ok(postService.getTrendingPosts()).build();
+            return Response.ok(postService.getTrendingPosts(currentUser.getUserId())).build();
         }
-        return Response.ok(postService.getFeedPosts(page, size)).build();
+        return Response.ok(postService.getFeedPosts(currentUser.getUserId(), page, size)).build();
     }
 
     @GET
     @Path("/{postId}")
     @Authenticated
     public Response getPostById(@PathParam("postId") Long postId) {
-        return Response.ok(postService.getPostById(postId)).build();
+        return Response.ok(postService.getPostById(postId, currentUser.getUserId())).build();
     }
 
     @POST
     @Authenticated
     @Consumes(MediaType.MULTIPART_FORM_DATA)
     public Response createPost(@Valid @BeanParam CreatePostRequest request) {
+        List<FileUpload> media = new ArrayList<>();
+        if (request.getMedia() != null) {
+            media.addAll(request.getMedia());
+        }
+        if (request.getImage() != null) {
+            media.add(request.getImage());
+        }
+        if (request.getVideo() != null) {
+            media.add(request.getVideo());
+        }
+
         FeedPostResponse post = postService.createPost(
                 currentUser.getUserId(),
                 request.getContent(),
-                request.getImage(),
-                request.getVideo()
+                media,
+                request.getVisibility(),
+                parseAudienceIds(request.getAudienceIds()),
+                request.getHashtags()
         );
 
         return Response.ok(post).build();
+    }
+
+    private List<Long> parseAudienceIds(String rawAudienceIds) {
+        if (rawAudienceIds == null || rawAudienceIds.isBlank()) {
+            return List.of();
+        }
+        List<Long> result = new ArrayList<>();
+        for (String part : rawAudienceIds.split(",")) {
+            String value = part.trim();
+            if (value.isEmpty()) continue;
+            try {
+                result.add(Long.parseLong(value));
+            } catch (NumberFormatException exception) {
+                throw new AppException(ErrorCode.VALIDATION_ERROR, "Danh sách người xem không hợp lệ");
+            }
+        }
+        return result;
     }
 
     @PATCH
@@ -76,6 +110,37 @@ public class PostController {
             @Valid UpdatePostRequest request
     ) {
         return Response.ok(postService.updatePostContent(postId, currentUser.getUserId(), request.getContent())).build();
+    }
+
+    @PATCH
+    @Path("/{postId}")
+    @Authenticated
+    @Consumes(MediaType.MULTIPART_FORM_DATA)
+    public Response updatePostFull(
+            @PathParam("postId") Long postId,
+            @org.jboss.resteasy.reactive.RestForm("content") String content,
+            @org.jboss.resteasy.reactive.RestForm("media") List<FileUpload> media,
+            @org.jboss.resteasy.reactive.RestForm("visibility") String visibility,
+            @org.jboss.resteasy.reactive.RestForm("audienceIds") String audienceIds,
+            @org.jboss.resteasy.reactive.RestForm("hashtags") String hashtags,
+            @org.jboss.resteasy.reactive.RestForm("keptMediaIds") String keptMediaIds,
+            @org.jboss.resteasy.reactive.RestForm("mediaUpdated") String mediaUpdated
+    ) {
+        String effectiveKeptMediaIds = keptMediaIds;
+        if ("true".equalsIgnoreCase(mediaUpdated) && effectiveKeptMediaIds == null) {
+            effectiveKeptMediaIds = "";
+        }
+        FeedPostResponse updated = postService.updatePost(
+                postId,
+                currentUser.getUserId(),
+                content,
+                media == null ? List.of() : media,
+                visibility,
+                parseAudienceIds(audienceIds),
+                hashtags,
+                effectiveKeptMediaIds
+        );
+        return Response.ok(updated).build();
     }
 
     @DELETE

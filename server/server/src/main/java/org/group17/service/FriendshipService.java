@@ -64,14 +64,23 @@ public class FriendshipService {
     @Transactional
     public List<FriendResponse> getFriends(Long userId) {
         return friendshipRepository.findAcceptedFriends(userId).stream()
+                .sorted((a, b) -> friendshipTime(b).compareTo(friendshipTime(a)))
                 .map(f -> {
                     User friend = f.getRequester().getId().equals(userId) ? f.getAddressee() : f.getRequester();
+                    var time = f.getAcceptedAt() != null ? f.getAcceptedAt() : f.getCreatedAt();
                     return FriendResponse.builder()
                             .friendId(friend.getId())
                             .user(mapToAuthor(friend))
+                            .acceptedAt(time != null ? time.atOffset(ZoneOffset.UTC) : null)
                             .build();
                 })
                 .toList();
+    }
+
+    private java.time.LocalDateTime friendshipTime(Friendship friendship) {
+        if (friendship.getAcceptedAt() != null) return friendship.getAcceptedAt();
+        if (friendship.getCreatedAt() != null) return friendship.getCreatedAt();
+        return java.time.LocalDateTime.MIN;
     }
 
     @Transactional
@@ -87,7 +96,9 @@ public class FriendshipService {
                             .fullName(friend.getFullName())
                             .avatarUrl(friend.getAvatarUrl())
                             .bio(friend.getBio())
-                            .friendSince(f.getCreatedAt() != null ? f.getCreatedAt().atOffset(ZoneOffset.UTC) : null)
+                            .friendSince((f.getAcceptedAt() != null ? f.getAcceptedAt() : f.getCreatedAt()) != null
+                                    ? (f.getAcceptedAt() != null ? f.getAcceptedAt() : f.getCreatedAt()).atOffset(ZoneOffset.UTC)
+                                    : null)
                             .build();
                 })
                 .toList();
@@ -116,8 +127,9 @@ public class FriendshipService {
                 .build();
         friendshipRepository.persist(friendship);
 
-        notificationService.createNotification("friendRequest", target, sender, sender.getId());
-        broadcast(targetUserId, "friendRequest", null, sender, sender.getId());
+        var notification = notificationService.createNotification("friendRequest", target, sender, sender.getId());
+        broadcast(targetUserId, "friendRequest", null, sender, sender.getId(),
+                notification != null ? notification.getId() : null);
 
         return Map.of("success", true, "status", "pending");
     }
@@ -132,12 +144,14 @@ public class FriendshipService {
         }
 
         friendship.setStatus("accepted");
+        friendship.setAcceptedAt(java.time.LocalDateTime.now(ZoneOffset.UTC));
 
         User currentUser = userRepository.findByIdOptional(currentUserId)
                 .orElseThrow(() -> new AppException(ErrorCode.INVALID_SESSION));
 
-        notificationService.createNotification("friendAccepted", friendship.getRequester(), currentUser, currentUserId);
-        broadcast(requesterId, "friendAccepted", null, currentUser, currentUserId);
+        var notification = notificationService.createNotification("friendAccepted", friendship.getRequester(), currentUser, currentUserId);
+        broadcast(requesterId, "friendAccepted", null, currentUser, currentUserId,
+                notification != null ? notification.getId() : null);
 
         return Map.of("success", true, "status", "accepted");
     }
@@ -203,10 +217,10 @@ public class FriendshipService {
         return result;
     }
 
-    private void broadcast(Long userId, String type, String content, User actor, Long targetId) {
+    private void broadcast(Long userId, String type, String content, User actor, Long targetId, Long notificationId) {
         try {
             NotificationResponse event = NotificationResponse.builder()
-                    .id(null)
+                    .id(notificationId)
                     .type(type)
                     .targetId(targetId)
                     .isRead(false)

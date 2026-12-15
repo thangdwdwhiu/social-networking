@@ -8,6 +8,7 @@ import { PostResponse, User, FriendUser } from "@/types/database";
 import PostItem from "@/app/components/PostItem";
 import { toast } from "react-toastify";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/context/AuthContext";
 
 // Import các component con vừa tạo
 import ProfileHeader from "./ProfileHeader";
@@ -26,16 +27,13 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
   const [posts, setPosts] = useState<PostResponse[]>([]);
   const [friends, setFriends] = useState<FriendUser[]>([]);
   const [loading, setLoading] = useState(true);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const { currentUser, setCurrentUser } = useAuth();
 
   useEffect(() => {
-    const userJson = localStorage.getItem("user");
-    if (userJson) {
-      setCurrentUser(JSON.parse(userJson));
-    } else {
+    if (!currentUser) {
       navigate.push("/auth");
     }
-  }, [navigate]);
+  }, [currentUser, navigate]);
 
   useEffect(() => {
     const fetchProfileData = async () => {
@@ -65,9 +63,9 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
     setPosts((prev) => prev.filter((post) => post.id !== postId));
   };
 
-  const handlePostUpdated = (postId: number, content: string) => {
+  const handlePostUpdated = (updatedPost: PostResponse) => {
     setPosts((prev) =>
-      prev.map((post) => (post.id === postId ? { ...post, content } : post))
+      prev.map((post) => (post.id === updatedPost.id ? { ...post, ...updatedPost } : post))
     );
   };
 
@@ -108,6 +106,56 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
     }
   };
 
+  const persistCurrentUser = (updated: User) => {
+    setCurrentUser(updated);
+    localStorage.setItem("user", JSON.stringify(updated));
+    window.dispatchEvent(new StorageEvent("storage", {
+      key: "user",
+      newValue: JSON.stringify(updated),
+    }));
+  };
+
+  const handleUploadAvatar = async (file: File): Promise<boolean> => {
+    if (!profile) return false;
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+      const res = await userService.updateAvatar(formData);
+      if (!res.success) return false;
+      setProfile(prev => prev ? { ...prev, avatarUrl: res.avatarUrl } : prev);
+      if (currentUser) {
+        persistCurrentUser({ ...currentUser, avatarUrl: res.avatarUrl });
+      }
+      toast.success("Cập nhật ảnh đại diện thành công!");
+      return true;
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Lỗi cập nhật ảnh đại diện"));
+      return false;
+    }
+  };
+
+  const handleSaveProfile = async (fullName: string, bio: string | null): Promise<boolean> => {
+    if (!profile) return false;
+    try {
+      const nameRes = await userService.updateName(fullName);
+      const bioRes = await userService.updateBio(bio);
+      if (!nameRes.success || !bioRes.success) return false;
+      setProfile(prev => prev ? { ...prev, fullName: nameRes.fullName, bio: bioRes.bio } : prev);
+      if (currentUser) {
+        persistCurrentUser({
+          ...currentUser,
+          fullName: nameRes.fullName,
+          bio: bioRes.bio,
+        });
+      }
+      toast.success("Cập nhật thông tin thành công!");
+      return true;
+    } catch (error) {
+      toast.error(getErrorMessage(error, "Lỗi cập nhật thông tin"));
+      return false;
+    }
+  };
+
   if (loading) {
     return (
       <div className="text-center py-5">
@@ -133,11 +181,14 @@ export default function ProfilePage({ params }: { params: Promise<{ userId: stri
   return (
     <div className={styles.profileContainer}>
       {/* 1. Profile Header Component */}
-      <ProfileHeader 
-        profile={profile} 
-        currentUser={currentUser} 
+      <ProfileHeader
+        profile={profile}
+        currentUser={currentUser}
         onFriendAction={handleFriendAction}
         onAcceptRequest={handleAcceptRequest}
+        isOwnProfile={Boolean(currentUser && currentUser.id === profile.id)}
+        onUploadAvatar={handleUploadAvatar}
+        onSaveProfile={handleSaveProfile}
       />
 
       <div className="row">

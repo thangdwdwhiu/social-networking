@@ -36,7 +36,7 @@ public class PostLikeController {
             @QueryParam("page") @DefaultValue("1") int page,
             @QueryParam("size") @DefaultValue("20") int size
     ) {
-        return Response.ok(postService.getPostLikers(postId, page, size)).build();
+        return Response.ok(postService.getPostLikers(postId, currentUser.getUserId(), page, size)).build();
     }
 
     @POST

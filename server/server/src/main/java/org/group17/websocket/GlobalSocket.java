@@ -330,10 +330,10 @@ public class GlobalSocket {
         User receiver = User.findById(receiverId);
         if (receiver == null) return;
 
-        notificationService.createNotification("friend_request", receiver, sender, sender.getId());
+        var notification = notificationService.createNotification("friend_request", receiver, sender, sender.getId());
 
         NotificationResponse outgoing = NotificationResponse.builder()
-                .id(null)
+                .id(notification != null ? notification.getId() : null)
                 .type("friendRequest")
                 .targetId(sender.getId())
                 .isRead(false)
@@ -364,27 +364,25 @@ public class GlobalSocket {
         for (Long friendId : friendIds) {
             User friend = User.findById(friendId);
             if (friend != null) {
-                notificationService.createNotification("new_post", friend, sender, incomingEvent.getTargetId());
+                var notification = notificationService.createNotification("new_post", friend, sender, incomingEvent.getTargetId());
+                NotificationResponse outgoing = NotificationResponse.builder()
+                        .id(notification != null ? notification.getId() : null)
+                        .type("newPost")
+                        .targetId(incomingEvent.getTargetId())
+                        .isRead(false)
+                        .createdAt(OffsetDateTime.now())
+                        .actor(FeedAuthorResponse.builder()
+                                .id(sender.getId())
+                                .fullName(sender.getFullName())
+                                .avatarUrl(sender.getAvatarUrl())
+                                .isOnline(connectionRegistry.isUserOnline(sender.getId()))
+                                .build())
+                        .content(null)
+                        .build();
+                String jsonNotif = objectMapper.writeValueAsString(outgoing);
+                broadcastToUsers(List.of(friendId), jsonNotif);
             }
         }
-
-        NotificationResponse outgoing = NotificationResponse.builder()
-                .id(null)
-                .type("newPost")
-                .targetId(incomingEvent.getTargetId())
-                .isRead(false)
-                .createdAt(OffsetDateTime.now())
-                .actor(FeedAuthorResponse.builder()
-                        .id(sender.getId())
-                        .fullName(sender.getFullName())
-                        .avatarUrl(sender.getAvatarUrl())
-                        .isOnline(connectionRegistry.isUserOnline(sender.getId()))
-                        .build())
-                .content(null)
-                .build();
-
-        String jsonNotif = objectMapper.writeValueAsString(outgoing);
-        broadcastToUsers(friendIds, jsonNotif);
     }
 
     private void handleVideoCallEnded(SocketEvent event, User sender) throws Exception {

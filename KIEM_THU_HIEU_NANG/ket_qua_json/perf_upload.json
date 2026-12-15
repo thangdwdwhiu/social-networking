@@ -1,0 +1,263 @@
+{
+  "timestamp": "2026-12-15T15:59:11.512Z",
+  "items": [
+    {
+      "name": "image_small.png",
+      "kind": "IMAGE",
+      "bytes": 261433,
+      "sizeKB": 255.3,
+      "sizeMB": 0.25,
+      "runs": [
+        {
+          "bytes": 261433,
+          "ok": true,
+          "status": 200,
+          "uploadMs": 3493.6343,
+          "msPerMB": 14012.542715559246,
+          "throughputKBs": 73.07738650908597,
+          "deleteStatus": 200,
+          "error": null
+        },
+        {
+          "bytes": 261433,
+          "ok": true,
+          "status": 200,
+          "uploadMs": 2930.0919999999996,
+          "msPerMB": 11752.243018257066,
+          "throughputKBs": 87.13230303434159,
+          "deleteStatus": 200,
+          "error": null
+        },
+        {
+          "bytes": 261433,
+          "ok": true,
+          "status": 200,
+          "uploadMs": 799.3163999999997,
+          "msPerMB": 3205.9609668496314,
+          "throughputKBs": 319.4050116605891,
+          "deleteStatus": 200,
+          "error": null
+        }
+      ],
+      "uploadLatencyMs": {
+        "count": 3,
+        "min": 799.3,
+        "median": 2930.1,
+        "p95": 3493.6,
+        "max": 3493.6,
+        "avg": 2407.7
+      },
+      "errors": 0
+    },
+    {
+      "name": "image_medium.png",
+      "kind": "IMAGE",
+      "bytes": 1199566,
+      "sizeKB": 1171.5,
+      "sizeMB": 1.14,
+      "runs": [
+        {
+          "bytes": 1199566,
+          "ok": true,
+          "status": 200,
+          "uploadMs": 1968.3011000000006,
+          "msPerMB": 1720.5500107819,
+          "throughputKBs": 595.1585211607104,
+          "deleteStatus": 200,
+          "error": null
+        },
+        {
+          "bytes": 1199566,
+          "ok": true,
+          "status": 200,
+          "uploadMs": 2053.1390999999985,
+          "msPerMB": 1794.7094073369856,
+          "throughputKBs": 570.5659065549922,
+          "deleteStatus": 200,
+          "error": null
+        },
+        {
+          "bytes": 1199566,
+          "ok": true,
+          "status": 200,
+          "uploadMs": 1502.5441999999985,
+          "msPerMB": 1313.4181754561218,
+          "throughputKBs": 779.6450659321711,
+          "deleteStatus": 200,
+          "error": null
+        }
+      ],
+      "uploadLatencyMs": {
+        "count": 3,
+        "min": 1502.5,
+        "median": 1968.3,
+        "p95": 2053.1,
+        "max": 2053.1,
+        "avg": 1841.3
+      },
+      "errors": 0
+    },
+    {
+      "name": "image_large.png",
+      "kind": "IMAGE",
+      "bytes": 4204528,
+      "sizeKB": 4106,
+      "sizeMB": 4.01,
+      "runs": [
+        {
+          "bytes": 4204528,
+          "ok": true,
+          "status": 200,
+          "uploadMs": 2037.0563000000002,
+          "msPerMB": 508.0257158065781,
+          "throughputKBs": 2015.64599613668,
+          "deleteStatus": 200,
+          "error": null
+        },
+        {
+          "bytes": 4204528,
+          "ok": true,
+          "status": 200,
+          "uploadMs": 2181.9092999999993,
+          "msPerMB": 544.1509073448433,
+          "throughputKBs": 1881.8309152447362,
+          "deleteStatus": 200,
+          "error": null
+        },
+        {
+          "bytes": 4204528,
+          "ok": true,
+          "status": 200,
+          "uploadMs": 2129.742299999998,
+          "msPerMB": 531.1408705007549,
+          "throughputKBs": 1927.925446660849,
+          "deleteStatus": 200,
+          "error": null
+        }
+      ],
+      "uploadLatencyMs": {
+        "count": 3,
+        "min": 2037.1,
+        "median": 2129.7,
+        "p95": 2181.9,
+        "max": 2181.9,
+        "avg": 2116.2
+      },
+      "errors": 0
+    },
+    {
+      "name": "video_small.webm",
+      "kind": "VIDEO",
+      "bytes": 94180,
+      "sizeKB": 92,
+      "sizeMB": 0.09,
+      "runs": [
+        {
+          "bytes": 94180,
+          "ok": true,
+          "status": 200,
+          "uploadMs": 997.1665999999968,
+          "msPerMB": 11102.197544718589,
+          "throughputKBs": 92.23399204305508,
+          "deleteStatus": 200,
+          "error": null
+        },
+        {
+          "bytes": 94180,
+          "ok": true,
+          "status": 200,
+          "uploadMs": 1042.5764000000017,
+          "msPerMB": 11607.778628226819,
+          "throughputKBs": 88.21670646870565,
+          "deleteStatus": 200,
+          "error": null
+        }
+      ],
+      "uploadLatencyMs": {
+        "count": 2,
+        "min": 997.2,
+        "median": 997.2,
+        "p95": 1042.6,
+        "max": 1042.6,
+        "avg": 1019.9
+      },
+      "errors": 0
+    },
+    {
+      "name": "video_medium.webm",
+      "kind": "VIDEO",
+      "bytes": 307114,
+      "sizeKB": 299.9,
+      "sizeMB": 0.29,
+      "runs": [
+        {
+          "bytes": 307114,
+          "ok": true,
+          "status": 200,
+          "uploadMs": 1390.9051,
+          "msPerMB": 4748.952200608243,
+          "throughputKBs": 215.62651227966597,
+          "deleteStatus": 200,
+          "error": null
+        },
+        {
+          "bytes": 307114,
+          "ok": true,
+          "status": 200,
+          "uploadMs": 1341.5007000000005,
+          "msPerMB": 4580.271293406359,
+          "throughputKBs": 223.56754314403256,
+          "deleteStatus": 200,
+          "error": null
+        }
+      ],
+      "uploadLatencyMs": {
+        "count": 2,
+        "min": 1341.5,
+        "median": 1341.5,
+        "p95": 1390.9,
+        "max": 1390.9,
+        "avg": 1366.2
+      },
+      "errors": 0
+    },
+    {
+      "name": "video_large.webm",
+      "kind": "VIDEO",
+      "bytes": 474541,
+      "sizeKB": 463.4,
+      "sizeMB": 0.45,
+      "runs": [
+        {
+          "bytes": 474541,
+          "ok": true,
+          "status": 200,
+          "uploadMs": 1510.1633000000002,
+          "msPerMB": 3336.952955510272,
+          "throughputKBs": 306.86677746207977,
+          "deleteStatus": 200,
+          "error": null
+        },
+        {
+          "bytes": 474541,
+          "ok": true,
+          "status": 200,
+          "uploadMs": 2515.343399999998,
+          "msPerMB": 5558.062888134846,
+          "throughputKBs": 184.2368502497513,
+          "deleteStatus": 200,
+          "error": null
+        }
+      ],
+      "uploadLatencyMs": {
+        "count": 2,
+        "min": 1510.2,
+        "median": 1510.2,
+        "p95": 2515.3,
+        "max": 2515.3,
+        "avg": 2012.8
+      },
+      "errors": 0
+    }
+  ]
+}

@@ -32,6 +32,17 @@ export interface FriendUser {
   friendSince: string;
 }
 export type PostReaction = "LIKE" | "LOVE" | "HAHA" | "WOW" | "SAD" | "ANGRY";
+export type PostVisibility = "PUBLIC" | "FRIENDS" | "PRIVATE" | "CUSTOM";
+export type PostMediaType = "IMAGE" | "VIDEO";
+
+export interface PostMedia {
+  id?: number | null;
+  type: PostMediaType;
+  url: string;
+  thumbnailUrl?: string | null;
+  duration?: number | null;
+  position?: number | null;
+}
 
 export interface Like {
   id: number;
@@ -49,6 +60,10 @@ export interface PostResponse {
   videoUrl: string | null;
   videoThumbnail: string | null;
   videoDuration: number | null;
+  visibility?: PostVisibility;
+  media?: PostMedia[];
+  hashtags?: string[];
+  audienceUserIds?: number[];
   createdAt: string;
   author: {
     id: number;

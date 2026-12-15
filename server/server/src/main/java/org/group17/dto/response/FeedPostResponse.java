@@ -2,6 +2,7 @@ package org.group17.dto.response;
 
 import lombok.Builder;
 import lombok.Getter;
+import org.group17.entity.PostVisibility;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -21,6 +22,14 @@ public class FeedPostResponse {
     private String videoThumbnail;
 
     private Double videoDuration;
+
+    private PostVisibility visibility;
+
+    private List<PostMediaResponse> media;
+
+    private List<String> hashtags;
+
+    private List<Long> audienceUserIds;
 
     private OffsetDateTime createdAt;
 

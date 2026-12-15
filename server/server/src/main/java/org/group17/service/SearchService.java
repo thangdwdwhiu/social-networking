@@ -36,7 +36,12 @@ public class SearchService {
 
     public List<FeedPostResponse> searchPosts(String keyword) {
         if (keyword == null || keyword.isBlank()) return List.of();
-        return postService.searchPosts(keyword.trim());
+        return postService.searchPosts(keyword.trim(), null);
+    }
+
+    public List<FeedPostResponse> searchPosts(String keyword, Long viewerId) {
+        if (keyword == null || keyword.isBlank()) return List.of();
+        return postService.searchPosts(keyword.trim(), viewerId);
     }
 
     private String determineFriendshipStatus(Long currentUserId, Long otherUserId) {

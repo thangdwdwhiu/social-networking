@@ -1,6 +1,5 @@
 package org.group17.dto.request;
 
-import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -8,6 +7,9 @@ import lombok.Setter;
 @Setter
 public class UpdatePostRequest {
 
-    @NotBlank(message = "Post content is required")
+    /**
+     * Co the de trong neu bai viet da co anh/video; viec kiem tra nguoi dung
+     * nam trong PostService (bai chi co text thi van bat buoc noi dung).
+     */
     private String content;
 }

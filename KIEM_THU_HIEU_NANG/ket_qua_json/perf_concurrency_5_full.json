@@ -1,0 +1,84 @@
+﻿{
+    "resource":  {
+                     "ramBeforeMB":  302.7,
+                     "ramAfterMB":  311.4,
+                     "level":  5,
+                     "backendPid":  13584,
+                     "cpuTimeDeltaSec":  2.453,
+                     "avgCpuPctOneCore":  574.6
+                 },
+    "test":  {
+                 "timestamp":  "2026-12-15T16:01:08.976Z",
+                 "concurrentSessions":  5,
+                 "rounds":  3,
+                 "requestsPerSessionPerRound":  5,
+                 "totalRequests":  75,
+                 "elapsedMs":  426.9,
+                 "errorCount":  0,
+                 "errorRatePct":  0,
+                 "latencyMs":  {
+                                   "count":  75,
+                                   "min":  9.6,
+                                   "median":  23.6,
+                                   "p95":  49.2,
+                                   "max":  71.8,
+                                   "avg":  26.7
+                               },
+                 "byEndpoint":  {
+                                    "GET feed":  {
+                                                     "count":  15,
+                                                     "min":  22.9,
+                                                     "median":  28,
+                                                     "p95":  37.6,
+                                                     "max":  37.6,
+                                                     "avg":  28.7
+                                                 },
+                                    "GET search users":  {
+                                                             "count":  15,
+                                                             "min":  9.6,
+                                                             "median":  15.1,
+                                                             "p95":  23.7,
+                                                             "max":  23.7,
+                                                             "avg":  15.1
+                                                         },
+                                    "GET search posts":  {
+                                                             "count":  15,
+                                                             "min":  14.1,
+                                                             "median":  17.9,
+                                                             "p95":  31.7,
+                                                             "max":  31.7,
+                                                             "avg":  19.5
+                                                         },
+                                    "GET chat groups":  {
+                                                            "count":  15,
+                                                            "min":  13.1,
+                                                            "median":  32.5,
+                                                            "p95":  49.2,
+                                                            "max":  49.2,
+                                                            "avg":  33.1
+                                                        },
+                                    "POST chat message":  {
+                                                              "count":  15,
+                                                              "min":  15.8,
+                                                              "median":  40,
+                                                              "p95":  71.8,
+                                                              "max":  71.8,
+                                                              "avg":  37.3
+                                                          }
+                                },
+                 "wsRequested":  5,
+                 "wsConnected":  5,
+                 "wsConnectMs":  {
+                                     "count":  5,
+                                     "min":  11.4,
+                                     "median":  18,
+                                     "p95":  21.1,
+                                     "max":  21.1,
+                                     "avg":  17.7
+                                 },
+                 "wsMessagesReceived":  80,
+                 "statusCounts":  {
+                                      "200":  75
+                                  }
+             }
+}

@@ -73,7 +73,7 @@ public class UserController {
     @Path("/{userId}/posts")
     @Authenticated
     public Response getUserPosts(@PathParam("userId") Long userId) {
-        return Response.ok(postService.getUserPosts(userId)).build();
+        return Response.ok(postService.getUserPosts(userId, currentUser.getUserId())).build();
     }
 
     @GET

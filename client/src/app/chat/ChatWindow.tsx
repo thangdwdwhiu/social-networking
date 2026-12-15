@@ -196,7 +196,7 @@ export default function ChatWindow({
       )}
 
       <div className={styles.chatHeader}>
-        <button className={`btn btn-light me-2 d-md-none`} onClick={onOpenMobileSidebar}>
+        <button className={`btn btn-light me-2 d-md-none ${styles.mobileBackBtn}`} onClick={onOpenMobileSidebar} aria-label="Mở danh sách trò chuyện">
           <i className="bi bi-list fs-4"></i>
         </button>
         <div className={styles.avatar} style={{ width: "40px", height: "40px", position: "relative", flexShrink: 0 }}>
@@ -217,15 +217,25 @@ export default function ChatWindow({
         <div className={styles.chatHeaderInfo} style={{ cursor: "pointer", minWidth: 0 }} onClick={onShowGroupInfo}>
           <div className={styles.chatTitleRow}>
             <h5 className={`mb-0 fw-bold ${styles.chatTitle}`}>{activeGroup.name}</h5>
-            {otherUserId && (
-              <span className={`ms-1 d-none d-md-inline ${styles.statusText}`} style={{ fontSize: "0.75rem", color: isOnline ? "#31a24c" : "#888", flexShrink: 0 }}>
-                ● {getStatusText(isOnline, activeGroup.lastSeen)}
+            {activeGroup.isPrivate && otherUserId && (
+              <span className={`${styles.relationBadge} ${isFriend ? styles.relationFriend : styles.relationStranger}`}>
+                <i className={`bi ${isFriend ? "bi-people-fill" : "bi-person-plus"}`}></i>
+                {isFriend ? "Bạn bè" : "Người lạ"}
               </span>
             )}
-            <small className="text-muted d-none d-sm-inline">
-              {activeGroup.isPrivate ? (isFriend ? "(bạn bè)" : "(người lạ)") : "(nhóm)"}
-            </small>
+            {!activeGroup.isPrivate && (
+              <span className={`${styles.relationBadge} ${styles.relationGroup}`}>
+                <i className="bi bi-people"></i>
+                Nhóm
+              </span>
+            )}
           </div>
+          {otherUserId && (
+            <div className={styles.chatStatusLine}>
+              <span className={`${styles.statusDot} ${isOnline ? styles.statusOnline : ""}`}></span>
+              {getStatusText(isOnline, activeGroup.lastSeen)}
+            </div>
+          )}
         </div>
         {activeGroup.isPrivate && otherUserId && (
           <button

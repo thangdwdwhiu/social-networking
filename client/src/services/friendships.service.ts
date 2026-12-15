@@ -9,6 +9,7 @@ export interface RequestItem {
 export interface FriendItem {
   friendId: number;
   user: { id: number; fullName: string; avatarUrl?: string; isOnline?: boolean; lastSeen?: string };
+  acceptedAt?: string | null;
 }
 
 export interface SuggestionItem {

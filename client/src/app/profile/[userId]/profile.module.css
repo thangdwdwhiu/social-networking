@@ -150,3 +150,275 @@
   width: 100%;
   margin-top: 1rem;
 }
+
+/* Redesigned profile header + modals */
+.profileHeader {
+  padding: 0;
+  overflow: hidden;
+  border-radius: 1rem;
+}
+
+.profileCover {
+  height: 140px;
+  background: linear-gradient(120deg, #0d6efd 0%, #4f8dfd 50%, #7db4ff 100%);
+  position: relative;
+}
+
+.profileCover::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 20% 20%, rgba(255,255,255,0.25), transparent 45%);
+}
+
+.profileHeaderBody {
+  padding: 0 2rem 2rem;
+  text-align: center;
+  position: relative;
+}
+
+.avatarWrapper {
+  margin-top: -75px;
+  margin-bottom: 1rem;
+  position: relative;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.avatarClickable {
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  border-radius: 50%;
+}
+
+.avatarClickable .avatar {
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.avatarClickable:hover .avatar {
+  transform: scale(1.03);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+}
+
+.onlineDot {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #adb5bd;
+  border: 3px solid #fff;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.3);
+}
+
+.onlineDot.online {
+  background: #31a24c;
+}
+
+.avatarEditHint {
+  position: absolute;
+  right: 4px;
+  bottom: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.8);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  border: 2px solid #fff;
+  pointer-events: none;
+}
+
+.ownBadge {
+  display: inline-block;
+  margin-left: 10px;
+  vertical-align: middle;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #0d6efd;
+  background: #e7f0ff;
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+
+.inlineStatusDot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #adb5bd;
+  margin-right: 5px;
+}
+
+.inlineStatusDot.online {
+  background: #31a24c;
+}
+
+.bio {
+  white-space: pre-wrap;
+}
+
+.actionButtons {
+  margin-top: 1rem;
+}
+
+/* Avatar lightbox */
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  background: rgba(15, 23, 42, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  backdrop-filter: blur(2px);
+}
+
+.avatarLightbox {
+  position: relative;
+  background: #111827;
+  border-radius: 16px;
+  padding: 16px;
+  max-width: min(560px, 94vw);
+  width: 100%;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+}
+
+.lightboxClose {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lightboxClose:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.lightboxImage {
+  width: 100%;
+  max-height: 68vh;
+  object-fit: contain;
+  border-radius: 12px;
+  display: block;
+  background: #0b1220;
+}
+
+.lightboxFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  color: #fff;
+}
+
+.lightboxName {
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.lightboxActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* Edit profile modal */
+.editModal {
+  width: 100%;
+  max-width: 460px;
+  max-height: calc(100dvh - 32px);
+  background: #fff;
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.3);
+}
+
+.editModalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid #eef1f5;
+}
+
+.editModalBody {
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.editAvatarPreview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.editAvatarPreview img {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #e6ebf2;
+}
+
+.editModalFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid #eef1f5;
+}
+
+@media (max-width: 576px) {
+  .profileHeaderBody {
+    padding: 0 1rem 1.5rem;
+  }
+
+  .profileCover {
+    height: 110px;
+  }
+
+  .avatar {
+    width: 120px;
+    height: 120px;
+  }
+
+  .avatarWrapper {
+    margin-top: -60px;
+  }
+
+  .fullName {
+    font-size: 1.5rem;
+  }
+
+  .ownBadge {
+    display: block;
+    width: fit-content;
+    margin: 6px auto 0;
+  }
+
+  .friendGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

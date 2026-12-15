@@ -5,6 +5,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.OffsetDateTime;
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -13,5 +15,6 @@ public class FriendResponse {
 
     private Long friendId;
     private FeedAuthorResponse user;
+    private OffsetDateTime acceptedAt;
 
 }

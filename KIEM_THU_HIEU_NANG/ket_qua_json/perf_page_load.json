@@ -1,0 +1,159 @@
+{
+  "timestamp": "2026-12-15T16:00:00.284Z",
+  "targetUrl": "http://127.0.0.1:8088/",
+  "browser": "Microsoft Edge headless (CDP)",
+  "profiles": {
+    "desktop": {
+      "label": "Desktop - Wi-Fi/LAN, không giới hạn băng thông",
+      "viewport": "1366x900",
+      "deviceScaleFactor": 1,
+      "network": "No throttling",
+      "runs": [
+        {
+          "loadMs": 2155.9,
+          "domContentLoadedMs": 172,
+          "ttfbMs": 85.3,
+          "fcpMs": 252,
+          "lcpMs": 1608,
+          "transferSize": 4040,
+          "resourceCount": 59,
+          "apiRequestCount": 5,
+          "pathname": "/",
+          "title": "social networking"
+        },
+        {
+          "loadMs": 1573.4,
+          "domContentLoadedMs": 120.6,
+          "ttfbMs": 14.1,
+          "fcpMs": 132,
+          "lcpMs": 1140,
+          "transferSize": 4040,
+          "resourceCount": 58,
+          "apiRequestCount": 5,
+          "pathname": "/",
+          "title": "social networking"
+        },
+        {
+          "loadMs": 1392.8,
+          "domContentLoadedMs": 90.9,
+          "ttfbMs": 21.5,
+          "fcpMs": 124,
+          "lcpMs": 1020,
+          "transferSize": 4040,
+          "resourceCount": 58,
+          "apiRequestCount": 5,
+          "pathname": "/",
+          "title": "social networking"
+        }
+      ],
+      "loadMs": {
+        "count": 3,
+        "min": 1392.8,
+        "median": 1573.4,
+        "p95": 2155.9,
+        "max": 2155.9,
+        "avg": 1707.4
+      },
+      "lcpMs": {
+        "count": 3,
+        "min": 1020,
+        "median": 1140,
+        "p95": 1608,
+        "max": 1608,
+        "avg": 1256
+      },
+      "fcpMs": {
+        "count": 3,
+        "min": 124,
+        "median": 132,
+        "p95": 252,
+        "max": 252,
+        "avg": 169.3
+      },
+      "ttfbMs": {
+        "count": 3,
+        "min": 14.1,
+        "median": 21.5,
+        "p95": 85.3,
+        "max": 85.3,
+        "avg": 40.3
+      }
+    },
+    "mobile": {
+      "label": "Mobile - Slow 4G (70ms RTT, 4Mbps down / 3Mbps up)",
+      "viewport": "390x844",
+      "deviceScaleFactor": 2,
+      "network": "Slow 4G: 70ms RTT, 4Mbps down, 3Mbps up",
+      "runs": [
+        {
+          "loadMs": 4953.5,
+          "domContentLoadedMs": 535,
+          "ttfbMs": 113.8,
+          "fcpMs": 600,
+          "lcpMs": 3868,
+          "transferSize": 4040,
+          "resourceCount": 71,
+          "apiRequestCount": 5,
+          "pathname": "/",
+          "title": "social networking"
+        },
+        {
+          "loadMs": 4923.4,
+          "domContentLoadedMs": 513,
+          "ttfbMs": 75.7,
+          "fcpMs": 604,
+          "lcpMs": 3072,
+          "transferSize": 4040,
+          "resourceCount": 70,
+          "apiRequestCount": 5,
+          "pathname": "/",
+          "title": "social networking"
+        },
+        {
+          "loadMs": 5175.3,
+          "domContentLoadedMs": 521.5,
+          "ttfbMs": 78.6,
+          "fcpMs": 620,
+          "lcpMs": 2904,
+          "transferSize": 4040,
+          "resourceCount": 70,
+          "apiRequestCount": 5,
+          "pathname": "/",
+          "title": "social networking"
+        }
+      ],
+      "loadMs": {
+        "count": 3,
+        "min": 4923.4,
+        "median": 4953.5,
+        "p95": 5175.3,
+        "max": 5175.3,
+        "avg": 5017.4
+      },
+      "lcpMs": {
+        "count": 3,
+        "min": 2904,
+        "median": 3072,
+        "p95": 3868,
+        "max": 3868,
+        "avg": 3281.3
+      },
+      "fcpMs": {
+        "count": 3,
+        "min": 600,
+        "median": 604,
+        "p95": 620,
+        "max": 620,
+        "avg": 608
+      },
+      "ttfbMs": {
+        "count": 3,
+        "min": 75.7,
+        "median": 78.6,
+        "p95": 113.8,
+        "max": 113.8,
+        "avg": 89.4
+      }
+    }
+  }
+}

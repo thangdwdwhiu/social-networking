@@ -21,7 +21,7 @@ function getSearchParams() {
 }
 
 export default function ChatPage() {
-  const { resetChatCount, chatRefreshTrigger, themeChangedTrigger } = useSocket();
+  const { resetChatCount, chatRefreshTrigger, themeChangedTrigger, notifications } = useSocket();
   const { currentUser } = useAuth();
   const [chatGroups, setChatGroups] = useState<ChatGroup[]>([]);
   const [activeGroup, setActiveGroup] = useState<ChatGroup | null>(null);
@@ -91,10 +91,44 @@ export default function ChatPage() {
     }
   }, []);
 
+  const fetchFriendsList = useCallback(async () => {
+    try {
+      const friendsList = await friendshipsService.getFriends();
+      setFriends(friendsList || []);
+    } catch {
+      toast.error("Lỗi lấy danh sách bạn bè");
+    }
+  }, []);
+
   useEffect(() => {
     fetchGroups();
     fetchFriendsList();
-  }, [fetchGroups]);
+  }, [fetchGroups, fetchFriendsList]);
+
+  // Mobile: mo danh sach tro chuyen mac dinh khi chua chon hoi thoai.
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 768 && !activeGroup) {
+      setIsMobileSidebarOpen(true);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Khi vua ket ban / chap nhan loi moi, cap nhat danh sach ban be ngay lap tuc.
+  const latestNotification = notifications[0];
+  useEffect(() => {
+    const type = latestNotification?.type;
+    if (type === "friendAccepted" || type === "friendRequest") {
+      void fetchFriendsList();
+    }
+  }, [latestNotification?.id, latestNotification?.type, fetchFriendsList]);
+
+  useEffect(() => {
+    const handleFocus = () => {
+      void fetchFriendsList();
+    };
+    window.addEventListener("focus", handleFocus);
+    return () => window.removeEventListener("focus", handleFocus);
+  }, [fetchFriendsList]);
 
   // === LOAD MESSAGES (paginated) ===
 
@@ -233,15 +267,6 @@ export default function ChatPage() {
       })
       .catch(err => toast.error(err.message || "Lỗi tạo đoạn chat"));
   }, [currentUser, loadingGroups]);
-
-  const fetchFriendsList = async () => {
-    try {
-      const friendsList = await friendshipsService.getFriends();
-      setFriends(friendsList);
-    } catch {
-      toast.error("Lỗi lấy danh sách bạn bè");
-    }
-  };
 
   // === SEND MESSAGE (optimistic via DataSync) ===
 
@@ -428,7 +453,8 @@ export default function ChatPage() {
     <div className={styles.chatContainer}>
       {!isMobileSidebarOpen && (
         <button className={`btn btn-primary d-md-none ${styles.mobileToggleBtn}`} onClick={() => setIsMobileSidebarOpen(true)}>
-          <i className="bi bi-chevron-right"></i>
+          <i className="bi bi-chat-dots-fill me-1"></i>
+          <span>Trò chuyện</span>
         </button>
       )}
 
@@ -448,6 +474,7 @@ export default function ChatPage() {
         onFetchFriends={fetchFriendsList}
         onDeleteGroup={handleDeleteGroup}
         onShowGroupInfo={handleShowGroupInfo}
+        onCloseMobile={() => setIsMobileSidebarOpen(false)}
       />
 
       {activeGroup ? (
@@ -463,18 +490,20 @@ export default function ChatPage() {
           onLoadMoreMessages={handleLoadMoreMessages}
           onShowGroupInfo={() => handleShowGroupInfo(activeGroup)}
           scrollContainerRef={scrollContainerRef}
-          friends={friends.map(f => ({ id: f.user.id }))}
+          friends={friends.map(f => ({ id: f.friendId }))}
           greeting={greeting}
           onClearGreeting={clearGreeting}
           themeValue={activeGroup ? themeMap[activeGroup.id] : undefined}
         />
       ) : (
         <div className={styles.emptyState}>
-          <button className={`btn btn-primary rounded-circle mb-3 d-md-none shadow`} style={{ width: '60px', height: '60px' }} onClick={() => setIsMobileSidebarOpen(true)}>
-            <i className="bi bi-chat-left-text fs-4"></i>
-          </button>
-          <i className="bi bi-chat-dots fs-1 mb-3 text-primary d-none d-md-block"></i>
+          <i className="bi bi-chat-dots fs-1 mb-3 text-primary"></i>
           <h4>Chọn một đoạn chat để bắt đầu trò chuyện</h4>
+          <p className="text-muted small mb-3">Hoặc chọn một người bạn ở danh sách để nhắn tin</p>
+          <button className="btn btn-primary d-md-none" onClick={() => setIsMobileSidebarOpen(true)}>
+            <i className="bi bi-chat-dots me-1"></i>
+            Mở danh sách trò chuyện
+          </button>
         </div>
       )}
       {showGroupInfo && (

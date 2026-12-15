@@ -71,6 +71,11 @@ public class NotificationService {
         );
     }
 
+    @Transactional
+    public int deleteAll(Long userId) {
+        return (int) notificationRepository.delete("receiver.id = ?1", userId);
+    }
+
     private NotificationResponse toResponse(Notification notification) {
         return NotificationResponse.builder()
                 .id(notification.getId())

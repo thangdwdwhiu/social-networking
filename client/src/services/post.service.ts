@@ -119,6 +119,14 @@ class PostService {
     });
   }
 
+  async updatePost(postId: number, formData: FormData): Promise<PostResponse> {
+    return api<PostResponse>(`/posts/${postId}`, {
+      method: "PATCH",
+      credentials: "include",
+      body: formData,
+    });
+  }
+
   async deletePost(postId: number): Promise<DeleteResponse> {
     return api<DeleteResponse>(`/posts/${postId}`, {
       method: "DELETE",

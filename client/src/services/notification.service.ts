@@ -34,6 +34,13 @@ class NotificationService {
       credentials: "include",
     });
   }
+
+  async deleteAllNotifications() {
+    return api<{ success: boolean; deleted: number }>("/notifications", {
+      method: "DELETE",
+      credentials: "include",
+    });
+  }
 }
 
 export default new NotificationService();
