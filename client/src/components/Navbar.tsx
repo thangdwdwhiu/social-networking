@@ -156,7 +156,7 @@ export default function Navbar() {
 
           <Link className={styles.brand} href="/">
             <i className="bi bi-globe-asia-australia"></i>
-            <span>Thiếu kinh phí</span>
+            <span>everlink</span>
           </Link>
         </div>
 

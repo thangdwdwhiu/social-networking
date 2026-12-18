@@ -316,7 +316,7 @@ export const SocketProvider = ({ children }: { children: React.ReactNode }) => {
   const totalUnread = unreadNotifCount + unreadChatCount;
 
   useEffect(() => {
-    const baseTitle = 'Social Network';
+    const baseTitle = 'everlink';
     if (totalUnread > 0) {
       document.title = `(${totalUnread}) ${baseTitle}`;
     } else {

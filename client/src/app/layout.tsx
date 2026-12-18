@@ -26,8 +26,8 @@ const geistMono = Geist_Mono({
 
 
 export const metadata: Metadata = {
-  title: "social networking",
-  description: "ứng dụng xã hội mini",
+  title: "everlink",
+  description: "everlink - ứng dụng mạng xã hội",
   icons: {
     icon: "/logo.png",
   },

@@ -326,7 +326,7 @@ function Build-Backend {
     Write-Info "Build backend (Quarkus). Lan dau co the mat vai phut..."
     Push-Location -LiteralPath $ServerDir
     try {
-        & (Join-Path $ServerDir "mvnw.cmd") -B -DskipTests package
+        & (Join-Path $ServerDir "mvnw.cmd") -B -DskipTests package | ForEach-Object { Write-Host $_ }
         if ($LASTEXITCODE -ne 0) { throw "Build backend that bai (exit code $LASTEXITCODE)." }
     } finally {
         Pop-Location

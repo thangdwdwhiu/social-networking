@@ -52,7 +52,7 @@ public class EmailService {
     }
 
     public void sendPasswordResetEmail(String to, String resetLink) {
-        String subject = "\u0110\u1EB7t l\u1EA1i m\u1EADt kh\u1EA9u - Social Network";
+        String subject = "\u0110\u1EB7t l\u1EA1i m\u1EADt kh\u1EA9u - everlink";
         String text = "Vui l\u00F2ng nh\u1EA5n v\u00E0o link sau \u0111\u1EC3 \u0111\u1EB7t l\u1EA1i m\u1EADt kh\u1EA9u: " + resetLink;
         String html = """
             <!DOCTYPE html>
@@ -65,7 +65,7 @@ public class EmailService {
                             <table width="480" cellpadding="0" cellspacing="0" style="background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.08)">
                                 <tr>
                                     <td style="background:#0288d1;padding:24px;text-align:center">
-                                        <h1 style="color:#fff;margin:0;font-size:20px">Social Network</h1>
+                                        <h1 style="color:#fff;margin:0;font-size:20px">everlink</h1>
                                     </td>
                                 </tr>
                                 <tr>
@@ -85,7 +85,7 @@ public class EmailService {
                                 </tr>
                                 <tr>
                                     <td style="background:#fafafa;padding:16px 24px;text-align:center">
-                                        <p style="color:#aaa;font-size:12px;margin:0">Social Network &bull; %s</p>
+                                        <p style="color:#aaa;font-size:12px;margin:0">everlink &bull; %s</p>
                                     </td>
                                 </tr>
                             </table>
