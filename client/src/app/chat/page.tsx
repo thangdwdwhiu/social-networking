@@ -44,6 +44,7 @@ export default function ChatPage() {
   const [greeting, setGreeting] = useState("");
   const [themeMap, setThemeMap] = useState<Record<number, ChatThemeResponse>>({});
   const [navbarHeight, setNavbarHeight] = useState(70);
+  const [aiThinkingGroupId, setAiThinkingGroupId] = useState<number | null>(null);
 
   // Giữ khung chat vừa đúng phần còn lại của màn hình (kể cả khi navbar xuống dòng
   // hoặc bàn phím ảo làm giảm chiều cao viewport trên mobile).
@@ -150,6 +151,25 @@ export default function ChatPage() {
     window.addEventListener("focus", handleFocus);
     return () => window.removeEventListener("focus", handleFocus);
   }, [fetchFriendsList]);
+
+  // === EverLink AI: trạng thái "đang suy nghĩ" ===
+  useEffect(() => {
+    setAiThinkingGroupId(null);
+  }, [activeGroup?.id]);
+
+  useEffect(() => {
+    if (aiThinkingGroupId === null || !activeGroup || activeGroup.id !== aiThinkingGroupId) return;
+    const last = messages[messages.length - 1];
+    if (last && last.sender.id !== currentUser?.id) {
+      setAiThinkingGroupId(null);
+    }
+  }, [messages, aiThinkingGroupId, activeGroup, currentUser?.id]);
+
+  useEffect(() => {
+    if (aiThinkingGroupId === null) return;
+    const timer = setTimeout(() => setAiThinkingGroupId(null), 90000);
+    return () => clearTimeout(timer);
+  }, [aiThinkingGroupId]);
 
   // === LOAD MESSAGES (paginated) ===
 
@@ -294,6 +314,9 @@ export default function ChatPage() {
   const handleSendMessage = async (text: string | null, imageFile?: File | null) => {
     if (!activeGroup || sendingRef.current || !currentUser) return;
     sendingRef.current = true;
+    const groupIdForSend = activeGroup.id;
+    const isAiSend = Boolean(activeGroup.isAi);
+    if (isAiSend) setAiThinkingGroupId(groupIdForSend);
 
     const tempId = dataSync.generateTempId();
     const tempMsg: ChatMessage = {
@@ -317,6 +340,7 @@ export default function ChatPage() {
       dataSync.updateGroupLatestMessage(activeGroup.id, realMsg);
     } catch (error) {
       dataSync.removeMessage(activeGroup.id, tempId);
+      if (isAiSend) setAiThinkingGroupId((prev) => (prev === groupIdForSend ? null : prev));
       const message = error instanceof Error ? error.message : "Không thể gửi tin nhắn";
       toast.error(message);
       throw error;
@@ -514,6 +538,7 @@ export default function ChatPage() {
           greeting={greeting}
           onClearGreeting={clearGreeting}
           themeValue={activeGroup ? themeMap[activeGroup.id] : undefined}
+          aiTyping={Boolean(activeGroup.isAi) && aiThinkingGroupId === activeGroup.id}
         />
       ) : (
         <div className={styles.emptyState}>

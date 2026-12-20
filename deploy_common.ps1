@@ -92,7 +92,8 @@ function Get-DeployConfig {
     # Mac dinh lay tu cau hinh san co cua du an (server/.env, client/.env)
     $serverEnv = Read-DotEnv (Join-Path $ServerDir ".env")
     foreach ($key in @("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "CLOUDINARY_URL",
-                       "MAIL_USERNAME", "MAIL_PASSWORD", "APP_ADMIN_EMAILS", "APP_UPLOAD_DIR")) {
+                       "MAIL_USERNAME", "MAIL_PASSWORD", "APP_ADMIN_EMAILS", "APP_UPLOAD_DIR",
+                       "DEEPSEEK_API_KEY", "DEEPSEEK_API_URL", "DEEPSEEK_MODEL")) {
         if ($serverEnv.ContainsKey($key) -and $serverEnv[$key]) { $config[$key] = $serverEnv[$key] }
     }
 
@@ -634,7 +635,7 @@ function Start-CloudflareTunnel {
 
     $exe = Ensure-Cloudflared
     return Start-ManagedProcess -Name "tunnel" -FilePath $exe `
-        -Arguments @("tunnel", "--url", "http://127.0.0.1:$ProxyPort", "--no-autoupdate")
+        -Arguments @("tunnel", "--url", "http://127.0.0.1:$ProxyPort", "--no-autoupdate", "--protocol", "http2")
 }
 
 function Wait-DnsName {
@@ -788,7 +789,7 @@ function Invoke-Deployment {
 
     foreach ($key in @("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "MAIL_USERNAME",
                        "MAIL_PASSWORD", "CLOUDINARY_URL", "APP_ADMIN_EMAILS", "DEFAULT_AVATAR_URL",
-                       "APP_UPLOAD_DIR")) {
+                       "APP_UPLOAD_DIR", "DEEPSEEK_API_KEY", "DEEPSEEK_API_URL", "DEEPSEEK_MODEL")) {
         if ($config[$key]) { Set-Item -Path "env:$key" -Value $config[$key] }
     }
 

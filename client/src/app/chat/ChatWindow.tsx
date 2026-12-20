@@ -31,6 +31,7 @@ interface ChatWindowProps {
   greeting?: string;
   onClearGreeting?: () => void;
   themeValue?: { type: string; value: string } | null;
+  aiTyping?: boolean;
 }
 
 export default function ChatWindow({
@@ -48,12 +49,14 @@ export default function ChatWindow({
   friends = [],
   greeting,
   onClearGreeting,
-  themeValue
+  themeValue,
+  aiTyping = false
 }: ChatWindowProps) {
   const { userStatuses } = useSocket();
   const { startCall, callState } = useVideoCall();
+  const isAiChat = Boolean(activeGroup.isAi);
   const otherUserId = activeGroup.isPrivate ? activeGroup.otherUserId : null;
-  const isOnline = otherUserId ? (userStatuses[otherUserId] ?? activeGroup.online ?? false) : false;
+  const isOnline = isAiChat ? true : (otherUserId ? (userStatuses[otherUserId] ?? activeGroup.online ?? false) : false);
   const isFriend = otherUserId ? friends.some(f => f.id === otherUserId) : false;
   const [messageText, setMessageText] = useState("");
   const [mentionMembers,setMentionMembers]=useState<GroupMember[]>([]);
@@ -86,7 +89,7 @@ export default function ChatWindow({
     setBlockedByMe(false);
     setHasBlockedMe(false);
     setBlockNotice("");
-    if (!otherUserId || !activeGroup.isPrivate) return;
+    if (isAiChat || !otherUserId || !activeGroup.isPrivate) return;
     userService.getUserProfile(otherUserId)
       .then((profile) => {
         if (!active) return;
@@ -97,7 +100,7 @@ export default function ChatWindow({
     return () => {
       active = false;
     };
-  }, [otherUserId, activeGroup.isPrivate, activeGroup.id]);
+  }, [otherUserId, activeGroup.isPrivate, activeGroup.id, isAiChat]);
 
   useEffect(() => {
     if (!chatMenuOpen) return;
@@ -171,7 +174,7 @@ export default function ChatWindow({
         container.scrollTop = container.scrollHeight;
       }
     });
-  }, [messages, loadingMoreMessages, loadingMessages, scrollContainerRef]);
+  }, [messages, loadingMoreMessages, loadingMessages, scrollContainerRef, aiTyping]);
 
   const handleScroll = useCallback(() => {
     const container = scrollContainerRef.current;
@@ -311,30 +314,35 @@ export default function ChatWindow({
             }} />
           )}
         </div>
-        <div className={styles.chatHeaderInfo} style={{ cursor: "pointer", minWidth: 0 }} onClick={onShowGroupInfo}>
+        <div className={styles.chatHeaderInfo} style={{ cursor: isAiChat ? "default" : "pointer", minWidth: 0 }} onClick={isAiChat ? undefined : onShowGroupInfo}>
           <div className={styles.chatTitleRow}>
             <h5 className={`mb-0 fw-bold ${styles.chatTitle}`}>{activeGroup.name}</h5>
-            {activeGroup.isPrivate && otherUserId && (
+            {isAiChat ? (
+              <span className={`${styles.relationBadge} ${styles.relationAi}`}>
+                <i className="bi bi-stars"></i>
+                AI
+              </span>
+            ) : activeGroup.isPrivate && otherUserId && (
               <span className={`${styles.relationBadge} ${isFriend ? styles.relationFriend : styles.relationStranger}`}>
                 <i className={`bi ${isFriend ? "bi-people-fill" : "bi-person-plus"}`}></i>
                 {isFriend ? "Bạn bè" : "Người lạ"}
               </span>
             )}
-            {!activeGroup.isPrivate && (
+            {!isAiChat && !activeGroup.isPrivate && (
               <span className={`${styles.relationBadge} ${styles.relationGroup}`}>
                 <i className="bi bi-people"></i>
                 Nhóm
               </span>
             )}
           </div>
-          {otherUserId && (
+          {(otherUserId || isAiChat) && (
             <div className={styles.chatStatusLine}>
               <span className={`${styles.statusDot} ${isOnline ? styles.statusOnline : ""}`}></span>
-              {getStatusText(isOnline, activeGroup.lastSeen)}
+              {isAiChat ? "Trợ lý AI · Luôn sẵn sàng" : getStatusText(isOnline, activeGroup.lastSeen)}
             </div>
           )}
         </div>
-        {activeGroup.isPrivate && otherUserId && (
+        {!isAiChat && activeGroup.isPrivate && otherUserId && (
           <button
             className="btn btn-light rounded-circle ms-2"
             style={{ width: 38, height: 38, minWidth: 38, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
@@ -345,7 +353,7 @@ export default function ChatWindow({
             <i className="bi bi-camera-video fs-6"></i>
           </button>
         )}
-        {activeGroup.isPrivate && otherUserId && (
+        {!isAiChat && activeGroup.isPrivate && otherUserId && (
           <div className={styles.chatHeaderMenuWrap} ref={chatMenuRef}>
             <button
               type="button"
@@ -429,7 +437,9 @@ export default function ChatWindow({
         {loadingMessages ? (
           <div className="text-center p-3"><div className="spinner-border text-primary" role="status"></div></div>
         ) : messages.length === 0 ? (
-          <div className="text-center p-4 text-muted mt-auto mb-auto">Hãy là người đầu tiên nhắn tin!</div>
+          <div className="text-center p-4 text-muted mt-auto mb-auto">
+            {isAiChat ? "Hãy hỏi EverLink AI điều bạn muốn biết!" : "Hãy là người đầu tiên nhắn tin!"}
+          </div>
         ) : (
           messages.map((msg) => {
             const isOwn = msg.sender.id === currentUser?.id;
@@ -437,10 +447,10 @@ export default function ChatWindow({
               <div key={msg.id} className={`${styles.messageWrapper} ${isOwn ? styles.ownMessage : ""}`}>
                 {!isOwn && (
                   <img
-                    onClick={() => navigate.push(`profile/${msg.sender.id}`)}
+                    onClick={() => { if (!isAiChat) navigate.push(`profile/${msg.sender.id}`); }}
                     src={renderAvatar(msg.sender.avatarUrl, msg.sender.fullName)}
                     className={styles.messageAvatar}
-                    style={{ cursor: "pointer" }}
+                    style={{ cursor: isAiChat ? "default" : "pointer" }}
                   />
                 )}
                 <div>
@@ -454,7 +464,11 @@ export default function ChatWindow({
                         onClick={() => window.open(getImageUrl(msg.imageUrl!), "_blank")}
                       />
                     )}
-                    {msg.content && <span>{msg.content?.replace(/@\[([^\]]+)\]\(\d+\)/g,"@$1")}</span>}
+                    {msg.content && (
+                      <span style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                        {msg.content?.replace(/@\[([^\]]+)\]\(\d+\)/g,"@$1")}
+                      </span>
+                    )}
                   </div>
                   <span className={styles.messageTime}>{formatDateToVietnam(msg.createdAt)}</span>
                 </div>
@@ -462,10 +476,45 @@ export default function ChatWindow({
             );
           })
         )}
+        {isAiChat && aiTyping && (
+          <div className={styles.messageWrapper}>
+            <img
+              src={renderAvatar(activeGroup.avatarUrl, activeGroup.name)}
+              className={styles.messageAvatar}
+              alt=""
+            />
+            <div>
+              <span className={styles.messageSender}>{activeGroup.name}</span>
+              <div className={`${styles.messageContent} ${styles.aiTypingBubble}`}>
+                <span className={styles.aiTypingText}>Đang suy nghĩ</span>
+                <span className={styles.typingDots} aria-hidden="true">
+                  <span></span><span></span><span></span>
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
         <div ref={messagesEndRef} />
       </div>
 
       <div className={styles.chatFooter}>
+        {isAiChat && (
+          <div className={styles.aiPromptBar}>
+            {["Tóm tắt đoạn văn này", "Giải thích kiến thức", "Viết đoạn văn ngắn", "EverLink có bao nhiêu người dùng?"].map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                className={styles.aiPromptChip}
+                onClick={() => {
+                  setMessageText(prompt);
+                  inputRef.current?.focus();
+                }}
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+        )}
         <form onSubmit={handleSendText} className={styles.inputGroup}>
           <button
             type="button"
@@ -519,7 +568,7 @@ export default function ChatWindow({
             <textarea
               ref={inputRef}
               className={styles.inputField}
-              placeholder="Nhập tin nhắn..."
+              placeholder={isAiChat ? "Hỏi EverLink AI bất cứ điều gì..." : "Nhập tin nhắn..."}
               value={messageText}
               onChange={(e) => setMessageText(e.target.value)}
               onKeyDown={handleKeyDown}

@@ -37,6 +37,23 @@ public class MessageRepository implements PanacheRepository<Message> {
                 .getResultList();
     }
 
+    public List<Message> findRecentByGroupId(Long groupId, int limit) {
+        List<Message> desc = getEntityManager()
+                .createQuery("""
+                        select m
+                        from Message m
+                        left join fetch m.sender
+                        where m.group.id = :groupId
+                        order by m.createdAt desc, m.id desc
+                        """, Message.class)
+                .setParameter("groupId", groupId)
+                .setMaxResults(limit)
+                .getResultList();
+        java.util.List<Message> asc = new java.util.ArrayList<>(desc);
+        java.util.Collections.reverse(asc);
+        return asc;
+    }
+
     public List<Message> findLatestByGroupIds(List<Long> groupIds) {
         if (groupIds == null || groupIds.isEmpty()) return List.of();
         return getEntityManager()

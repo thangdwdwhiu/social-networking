@@ -24,5 +24,6 @@ public class ChatGroupResponse {
     private long unreadCount;
     private boolean pinned;
     private boolean online;
+    private Boolean isAi;
 
 }

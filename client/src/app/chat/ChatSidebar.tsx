@@ -90,12 +90,21 @@ export default function ChatSidebar({
     setSearchFriendText("");
   };
 
-  const matchingGroups = useMemo(
-    () => searchText.trim()
-      ? chatGroups.filter(g => g.name.toLowerCase().includes(searchText.toLowerCase()))
-      : [],
-    [searchText, chatGroups]
-  );
+  const aiGroup = useMemo(() => chatGroups.find(g => g.isAi), [chatGroups]);
+
+  const matchingGroups = useMemo(() => {
+    const q = searchText.trim().toLowerCase();
+    if (!q) return [];
+    return chatGroups.filter(g => !g.isAi && g.name.toLowerCase().includes(q));
+  }, [searchText, chatGroups]);
+
+  const aiMatches = useMemo(() => {
+    const q = searchText.trim().toLowerCase();
+    if (!aiGroup || !q) return false;
+    if (aiGroup.name.toLowerCase().includes(q)) return true;
+    const aliases = ["ai", "ever", "everlink", "everlink ai", "trợ lý", "tro ly", "trợ lý ai", "tro ly ai", "assistant"];
+    return aliases.some(alias => alias.includes(q) || (q.length >= 2 && q.includes(alias)));
+  }, [aiGroup, searchText]);
 
   const handleSearch = (value: string) => {
     setSearchText(value);
@@ -131,7 +140,7 @@ export default function ChatSidebar({
   };
 
   const showSearchDropdown = Boolean(searchText.trim()) && (
-    userSearchResults.length > 0 || matchingGroups.length > 0 || searchingUsers
+    aiMatches || userSearchResults.length > 0 || matchingGroups.length > 0 || searchingUsers
   );
 
   const submitCreateGroup = () => {
@@ -180,7 +189,7 @@ export default function ChatSidebar({
             <input
               type="text"
               className={styles.searchInput}
-              placeholder="Tìm người dùng, nhóm..."
+              placeholder="Tìm người dùng, nhóm, EverLink AI..."
               value={searchText}
               onChange={(e) => handleSearch(e.target.value)}
             />
@@ -203,6 +212,26 @@ export default function ChatSidebar({
                 <div className="text-center py-3">
                   <div className="spinner-border spinner-border-sm text-primary" role="status" />
                 </div>
+              )}
+
+              {aiMatches && aiGroup && (
+                <>
+                  <div className={styles.searchDropdownLabel}>Trợ lý AI</div>
+                  <div className={`${styles.searchDropdownItem} ${styles.aiSearchItem}`} onClick={() => handleSelectGroup(aiGroup)}>
+                    <img
+                      src={aiGroup.avatarUrl || "/everlink-ai.svg"}
+                      alt=""
+                      className={styles.friendAvatar}
+                    />
+                    <div className={styles.memberInfo}>
+                      <span className={styles.memberName}>
+                        {aiGroup.name} <span className={styles.aiBadge}>AI</span>
+                      </span>
+                      <span className={styles.memberRole}>Trợ lý AI · Trò chuyện ngay</span>
+                    </div>
+                    <i className="bi bi-stars text-primary"></i>
+                  </div>
+                </>
               )}
 
               {userSearchResults.length > 0 && (
@@ -245,7 +274,7 @@ export default function ChatSidebar({
                 </>
               )}
 
-              {!searchingUsers && userSearchResults.length === 0 && matchingGroups.length === 0 && (
+              {!searchingUsers && !aiMatches && userSearchResults.length === 0 && matchingGroups.length === 0 && (
                 <div className="text-center py-3 text-muted" style={{ fontSize: "0.85rem" }}>
                   Không tìm thấy kết quả
                 </div>
@@ -320,17 +349,19 @@ export default function ChatSidebar({
         ) : (
           [...chatGroups]
             .sort((a, b) => {
+              if (a.isAi && !b.isAi) return -1;
+              if (!a.isAi && b.isAi) return 1;
               if (a.pinned && !b.pinned) return -1;
               if (!a.pinned && b.pinned) return 1;
               return 0;
             })
             .map((group) => {
               const otherUserId = group.isPrivate ? group.otherUserId : null;
-              const isGroupOnline = otherUserId ? (userStatuses[otherUserId] ?? group.online ?? false) : false;
+              const isGroupOnline = group.isAi ? true : (otherUserId ? (userStatuses[otherUserId] ?? group.online ?? false) : false);
               return (
                 <div
                   key={group.id}
-                  className={`${styles.chatItem} ${activeGroup?.id === group.id ? styles.active : ""}`}
+                  className={`${styles.chatItem} ${group.isAi ? styles.aiChatItem : ""} ${activeGroup?.id === group.id ? styles.active : ""}`}
                   onClick={() => onSelectGroup(group)}
                 >
                   <div className={styles.avatar} style={{ position: "relative" }}>
@@ -344,13 +375,16 @@ export default function ChatSidebar({
                         className={`${styles.presenceDot} ${isGroupOnline ? styles.online : ""}`}
                       />
                     )}
-                    {group.pinned && (
+                    {group.pinned && !group.isAi && (
                       <span className={styles.pinBadge} title="Đã ghim">📌</span>
                     )}
                   </div>
                   <div className={styles.chatInfo}>
                     <div className={styles.chatInfoTop}>
-                      <h6 className={styles.chatName}>{group.name}</h6>
+                      <h6 className={styles.chatName}>
+                        {group.name}
+                        {group.isAi && <span className={styles.aiBadge}>AI</span>}
+                      </h6>
                       {group.unreadCount && group.unreadCount > 0 ? (
                         <span className={styles.unreadBadge}>{group.unreadCount > 99 ? "99+" : group.unreadCount}</span>
                       ) : null}

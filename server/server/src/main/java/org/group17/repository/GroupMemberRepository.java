@@ -25,6 +25,19 @@ public class GroupMemberRepository implements PanacheRepository<GroupMember> {
                 .getResultList();
     }
 
+    public List<GroupMember> findByGroupId(Long groupId) {
+        return getEntityManager()
+                .createQuery("""
+                        select gm
+                        from GroupMember gm
+                        left join fetch gm.user
+                        where gm.group.id = :groupId
+                        order by gm.id
+                        """, GroupMember.class)
+                .setParameter("groupId", groupId)
+                .getResultList();
+    }
+
     public boolean existsByGroupIdAndUserId(Long groupId, Long userId) {
         return find("group.id = ?1 AND user.id = ?2", groupId, userId).count() > 0;
     }

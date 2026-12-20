@@ -67,8 +67,18 @@ public class ChatGroupService {
     @Inject
     PrivacyService privacyService;
 
+    @Inject
+    EverLinkAiService aiService;
+
     @Transactional
     public List<ChatGroupResponse> getChatGroups(Long userId) {
+        if (aiService != null) {
+            try {
+                aiService.ensureAiConversation(userId);
+            } catch (Exception e) {
+                LOG.warnf("Cannot ensure EverLink AI conversation for user %d: %s", userId, e.getMessage());
+            }
+        }
         List<GroupMember> memberships = groupMemberRepository.findByUserId(userId);
         List<Long> groupIds = memberships.stream()
                 .map(m -> m.getGroup().getId())
@@ -83,6 +93,7 @@ public class ChatGroupService {
                     String name = resolveGroupName(group, userId);
                     String avatarUrl = resolveGroupAvatar(group, userId);
                     Message latest = latestMessageMap.get(group.getId());
+                    boolean isAi = isAiGroup(group);
                     return ChatGroupResponse.builder()
                             .id(group.getId())
                             .name(name)
@@ -92,19 +103,20 @@ public class ChatGroupService {
                             .latestMessageAt(latest != null ? toUtcOffset(latest.getCreatedAt()).toString() : null)
                             .latestMessageSenderId(latest != null && latest.getSender() != null ? latest.getSender().getId() : null)
                             .latestMessageSender(latest != null && latest.getSender() != null ? latest.getSender().getFullName() : null)
-                            .online(resolveOtherUserId(group,userId)!=null && connectionRegistry.isUserOnline(resolveOtherUserId(group,userId)))
+                            .online(isAi || (resolveOtherUserId(group,userId)!=null && connectionRegistry.isUserOnline(resolveOtherUserId(group,userId))))
                             .otherUserId(resolveOtherUserId(group, userId))
                             .lastSeen(resolveLastSeen(group, userId))
                             .unreadCount(countUnread(group.getId(), userId))
-                            .pinned(Boolean.TRUE.equals(m.getPinned()))
+                            .pinned(Boolean.TRUE.equals(m.getPinned()) || isAi)
+                            .isAi(isAi)
                             .build();
                 })
                 .sorted(Comparator
-                        .comparing(ChatGroupResponse::isPinned).reversed()
+                        .comparing((ChatGroupResponse r) -> Boolean.TRUE.equals(r.getIsAi()) ? 0 : (r.isPinned() ? 1 : 2))
                         .thenComparing((a, b) -> {
-                            boolean aHasUnread = a.getUnreadCount() > 0;
-                            boolean bHasUnread = b.getUnreadCount() > 0;
-                            if (aHasUnread != bHasUnread) return aHasUnread ? -1 : 1;
+                            boolean aUnread = a.getUnreadCount() > 0;
+                            boolean bUnread = b.getUnreadCount() > 0;
+                            if (aUnread != bUnread) return aUnread ? -1 : 1;
                             String aAt = a.getLatestMessageAt();
                             String bAt = b.getLatestMessageAt();
                             if (aAt == null && bAt == null) return 0;
@@ -113,6 +125,22 @@ public class ChatGroupService {
                             return bAt.compareTo(aAt);
                         }))
                 .toList();
+    }
+
+    private List<GroupMember> membersOf(ChatGroup group) {
+        if (group == null || group.getId() == null) return List.of();
+        try {
+            if (group.getMembers() != null && !group.getMembers().isEmpty()) {
+                return group.getMembers();
+            }
+        } catch (Exception ignored) { }
+        List<GroupMember> loaded = groupMemberRepository.findByGroupId(group.getId());
+        return loaded != null ? loaded : List.of();
+    }
+
+    private boolean isAiGroup(ChatGroup group) {
+        return membersOf(group).stream().anyMatch(m ->
+                m.getUser() != null && EverLinkAiService.AI_ROLE.equals(m.getUser().getRole()));
     }
 
     @Transactional
@@ -247,10 +275,21 @@ public class ChatGroupService {
                     "Người dùng này hiện không thể nhận tin nhắn từ bạn");
         }
 
+        User other = userRepository.findByIdOptional(otherId)
+                .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "User not found"));
+
+        if (EverLinkAiService.AI_ROLE.equals(other.getRole()) && aiService != null) {
+            ChatGroup aiGroup = aiService.ensureAiConversation(userId);
+            if (aiGroup != null) {
+                boolean pinned = groupMemberRepository.findByGroupIdAndUserId(aiGroup.getId(), userId)
+                        .map(m -> Boolean.TRUE.equals(m.getPinned()))
+                        .orElse(true);
+                return aiService.toAiConversationResponse(aiGroup, other, userId, pinned);
+            }
+        }
+
         Long existingId = groupMemberRepository.findExistingPrivateChatId(userId, otherId).orElse(null);
         if (existingId != null) {
-            User other = userRepository.findByIdOptional(otherId)
-                    .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "User not found"));
             boolean pinned = groupMemberRepository.findByGroupIdAndUserId(existingId, userId)
                     .map(m -> Boolean.TRUE.equals(m.getPinned()))
                     .orElse(false);
@@ -265,9 +304,6 @@ public class ChatGroupService {
                     .pinned(pinned)
                     .build();
         }
-
-        User other = userRepository.findByIdOptional(otherId)
-                .orElseThrow(() -> new AppException(ErrorCode.VALIDATION_ERROR, "User not found"));
 
         Long minId = Math.min(userId, otherId);
         Long maxId = Math.max(userId, otherId);
@@ -302,7 +338,7 @@ public class ChatGroupService {
         if (group == null) {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Group not found");
         }
-        return group.getMembers().stream()
+        return membersOf(group).stream()
                 .map(m -> GroupMemberResponse.builder()
                         .id(m.getUser().getId())
                         .fullName(m.getUser().getFullName())
@@ -435,8 +471,8 @@ public class ChatGroupService {
         if (group == null) {
             throw new AppException(ErrorCode.VALIDATION_ERROR, "Group not found");
         }
-        if (Boolean.TRUE.equals(group.getIsPrivate()) && privacyService != null) {
-            Long otherUserId = group.getMembers() == null ? null : group.getMembers().stream()
+        if (Boolean.TRUE.equals(group.getIsPrivate()) && privacyService != null && !isAiGroup(group)) {
+            Long otherUserId = membersOf(group).stream()
                     .filter(m -> m.getUser() != null && !userId.equals(m.getUser().getId()))
                     .map(m -> m.getUser().getId())
                     .findFirst()
@@ -463,7 +499,7 @@ public class ChatGroupService {
                 .build();
         messageRepository.persist(msg);
 
-        List<Long> memberIds = group.getMembers().stream()
+        List<Long> memberIds = membersOf(group).stream()
                 .map(m -> m.getUser().getId())
                 .toList();
 
@@ -517,8 +553,8 @@ public class ChatGroupService {
 
     private String resolveGroupName(ChatGroup group, Long userId) {
         if (!Boolean.TRUE.equals(group.getIsPrivate())) return group.getName();
-        return group.getMembers().stream()
-                .filter(m -> !m.getUser().getId().equals(userId))
+        return membersOf(group).stream()
+                .filter(m -> m.getUser() != null && !m.getUser().getId().equals(userId))
                 .findFirst()
                 .map(m -> m.getUser().getFullName())
                 .orElse(group.getName());
@@ -526,8 +562,8 @@ public class ChatGroupService {
 
     private String resolveGroupAvatar(ChatGroup group, Long userId) {
         if (!Boolean.TRUE.equals(group.getIsPrivate())) return null;
-        return group.getMembers().stream()
-                .filter(m -> !m.getUser().getId().equals(userId))
+        return membersOf(group).stream()
+                .filter(m -> m.getUser() != null && !m.getUser().getId().equals(userId))
                 .findFirst()
                 .map(m -> m.getUser().getAvatarUrl())
                 .orElse(null);
@@ -535,8 +571,8 @@ public class ChatGroupService {
 
     private Long resolveOtherUserId(ChatGroup group, Long userId) {
         if (!Boolean.TRUE.equals(group.getIsPrivate())) return null;
-        return group.getMembers().stream()
-                .filter(m -> !m.getUser().getId().equals(userId))
+        return membersOf(group).stream()
+                .filter(m -> m.getUser() != null && !m.getUser().getId().equals(userId))
                 .findFirst()
                 .map(m -> m.getUser().getId())
                 .orElse(null);
@@ -544,8 +580,8 @@ public class ChatGroupService {
 
     private String resolveLastSeen(ChatGroup group, Long userId) {
         if (!Boolean.TRUE.equals(group.getIsPrivate())) return null;
-        return group.getMembers().stream()
-                .filter(m -> !m.getUser().getId().equals(userId))
+        return membersOf(group).stream()
+                .filter(m -> m.getUser() != null && !m.getUser().getId().equals(userId))
                 .findFirst()
                 .map(m -> m.getUser().getLastSeen())
                 .filter(ls -> ls != null)

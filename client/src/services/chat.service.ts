@@ -14,6 +14,7 @@ export interface ChatGroup {
   unreadCount?: number;
   pinned?: boolean;
   online?: boolean;
+  isAi?: boolean;
 }
 
 export interface ChatMessage {

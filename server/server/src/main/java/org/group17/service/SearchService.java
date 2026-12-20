@@ -28,6 +28,7 @@ public class SearchService {
         if (keyword == null || keyword.isBlank()) return List.of();
         return userRepository.searchByFullName(keyword.trim()).stream()
                 .filter(u -> !u.getId().equals(currentUserId))
+                .filter(u -> !"AI".equals(u.getRole()))
                 .filter(u -> userBlockRepository == null
                         || !userBlockRepository.existsEitherDirection(currentUserId, u.getId()))
                 .map(u -> SearchUserResponse.builder()

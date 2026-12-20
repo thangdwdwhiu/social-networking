@@ -17,7 +17,9 @@ import org.group17.dto.request.CreateChatGroupRequest;
 import org.group17.dto.request.UpdateChatGroupNameRequest;
 import org.group17.security.Authenticated;
 import org.group17.security.CurrentUser;
+import org.group17.dto.response.GroupMessageResponse;
 import org.group17.service.ChatGroupService;
+import org.group17.service.EverLinkAiService;
 import org.jboss.resteasy.reactive.RestForm;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
 
@@ -31,6 +33,9 @@ public class ChatGroupController {
 
     @Inject
     CurrentUser currentUser;
+
+    @Inject
+    EverLinkAiService everLinkAiService;
 
     @GET
     @Authenticated
@@ -58,7 +63,12 @@ public class ChatGroupController {
             @RestForm("content") String content,
             @RestForm("image") FileUpload image
     ) {
-        return Response.ok(chatGroupService.sendMessage(groupId, currentUser.getUserId(), content, image)).build();
+        Long userId = currentUser.getUserId();
+        GroupMessageResponse response = chatGroupService.sendMessage(groupId, userId, content, image);
+        if (everLinkAiService != null && everLinkAiService.isAiConversation(groupId)) {
+            everLinkAiService.triggerReplyAsync(groupId, userId, content, response.getImageUrl() != null);
+        }
+        return Response.ok(response).build();
     }
 
     @POST
